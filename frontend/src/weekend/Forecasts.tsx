@@ -52,8 +52,8 @@ const issued = (m: Moment) => m.route === 'pre_weekend' ? 'Issued before the wee
 const when = (m: Moment) => m.route === 'pre_weekend' ? 'Before the weekend' : m.route === 'after_grid' ? 'Final grid' : `After ${/^FP/.test(m.short) ? m.short : m.short.toLowerCase()}`
 
 const ZONES = [['Win', 1, 'text-[#ffd66b] light:text-[#8a6d00]', 'bg-ink/8'], ['Podium', 2, '', 'bg-ink/5'], ['Points', 7, '', 'bg-ink/3'], ['No points', 99, '', '']] as const
-/** The share of the towers' area a driver's likeliest place takes. */
-const HIGH = 72
+/** The height of the tallest tower: it stays inside its driver's row (66 px). */
+const HIGH = 56
 
 /** Dry or rain, where the two differ. */
 const SkyChoice = ({ m, sky, set }: { m: Moment; sky?: Sky; set: (s: Sky) => void }) => m.dry && m.wet
@@ -130,14 +130,14 @@ function EmptyRace({ day, missed }: { day: string; missed: Moment[] }) {
     </div></section>
 }
 
-export const EmptySmall = ({ pole }: { pole: boolean }) => <section className="card flex flex-col"><header className="card-head"><div><p className="eyebrow">{pole ? 'Qualifying forecast' : 'Title forecast'}</p><h2>{pole ? 'Who is fastest in qualifying' : 'Who becomes champion'}</h2></div></header>
+export const EmptySmall = ({ pole }: { pole: boolean }) => <section className="card flex flex-col"><header className="card-head"><div><p className="eyebrow">{pole ? 'Qualifying forecast' : 'Title forecast'}</p><h2>{pole ? 'Who could be fastest in qualifying' : 'Who becomes champion'}</h2></div></header>
   <div className="relative mt-2 flex-1 grid">
     {pole ? <svg className="w-full h-full min-h-64" viewBox="0 0 600 256" preserveAspectRatio="none" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <rect key={i} x="0" y={i * 52} width="600" height="48" rx="10" className="fill-ink" opacity={.07 - i * .01}/>)}</svg>
       : <div className="content-start gap-5 grid" aria-hidden="true"><i className="h-14.5 rounded-[10px] bg-ink/7"/>{[0, 1, 2, 3].map(i => <i key={i} className="h-6 rounded-[8px] bg-ink/4"/>)}</div>}
     <Waiting>{pole ? 'The chance of being fastest in qualifying, session by session, appears here with the first qualifying forecast.' : 'Every driver’s chance of the title, and how each winner here would change it, appears here with the first title forecast.'}</Waiting>
   </div></section>
 
-/** Who is fastest in qualifying (not who starts first: a grid penalty can change that): the chance after every session, as bands. `first`: who stands first in qualifying while it runs. */
+/** Who could be fastest in qualifying (not who starts first: a grid penalty can change that): the chance after every session, as bands. `first`: who stands first in qualifying while it runs. */
 export function PoleForecast({ forecast, shades, season, frozen, first }: { forecast?: WeekendForecast | null; shades: Shades; season: number; frozen: boolean; first?: string }) {
   const [sky, setSky] = useState<Sky>()
   const made = forecast?.qualifying.filter(m => m.state === 'made') ?? [], m = made.at(-1), v = versionOf(m, sky)
@@ -150,13 +150,13 @@ export function PoleForecast({ forecast, shades, season, frozen, first }: { fore
   for (const b of bands) edges.push(edges.at(-1)!.map((y, j) => y + chance(steps[j], b.id) * H))
   const run = (p: [number, number][]) => p.slice(1).map((q, i) => { const mid = (p[i][0] + q[0]) / 2; return `C${mid} ${p[i][1]} ${mid} ${q[1]} ${q[0]} ${q[1]}` }).join('')
   const band = (i: number) => { const a = x.map((v, j): [number, number] => [v, edges[i][j]]), b = x.map((v, j): [number, number] => [v, edges[i + 1][j]]).reverse(); return `M${a[0]}${run(a)}L${b[0]}${run(b)}Z` }
-  return <Card className="flex flex-col" eyebrow={`Qualifying forecast${frozen ? ' · frozen when qualifying began' : ''}`} title="Who is fastest in qualifying"
+  return <Card className="flex flex-col" eyebrow={`Qualifying forecast${frozen ? ' · frozen when qualifying began' : ''}`} title="Who could be fastest in qualifying"
     actions={<span className="chip" {...tip({ who: when(m), text: `Made ${dayTime(m.issued_at!)}` })}>{issued(m)}</span>}
     table={sheet(v.drivers, { Driver: d => who.get(d.id)!.name, Team: d => teamDisplayName(who.get(d.id)!.team, season), ...Object.fromEntries(made.map(s => [`${s.short} (%)`, (d: Chances) => chance(s, d.id) * 100])) })}>
     <div className="mt-3 gap-6.5 grid grid-cols-[minmax(0,285fr)_minmax(0,290fr)] upto-760:grid-cols-1">
       <div><div className="relative h-82.5 overflow-hidden rounded-[14px] bg-ink/6">
         <svg className="absolute inset-0 size-full" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="The chance of being fastest in qualifying, after each session">
-          {bands.map((b, i) => <path key={b.id} d={band(i)} className="tint fill-(--series) stroke-(--card-solid,#0e1016)" strokeWidth="2" vectorEffect="non-scaling-stroke" style={paint(who.get(b.id)!, season, shades)} {...tip({ who: who.get(b.id)!.name, rows: made.map(s => [s.short, `${percent(chance(s, b.id), 1)} %`] as const) })}/>)}
+          {bands.map((b, i) => <path key={b.id} d={band(i)} className="tint fill-(--series) stroke-(--card-solid,#0e1016) light:stroke-[#f4f4f7]" strokeWidth="2" vectorEffect="non-scaling-stroke" style={paint(who.get(b.id)!, season, shades)} {...tip({ who: who.get(b.id)!.name, rows: made.map(s => [s.short, `${percent(chance(s, b.id), 1)} %`] as const) })}/>)}
           {made.length > 2 && x.slice(1, -1).map(v => <path key={v} d={`M${v} 0V${H}`} className="stroke-white" opacity=".16" vectorEffect="non-scaling-stroke"/>)}</svg>
         {bands.map((b, i) => { const a = edges[i].at(-1)!, z = edges[i + 1].at(-1)!; return z - a > 40 && <span key={b.id} className={`tint absolute right-3 -translate-y-1/2 text-[24px] font-light tabular-nums pointer-events-none ${INK}`} style={{ ...paint(who.get(b.id)!, season, shades), top: (a + z) / 2 }}>{percent(b.win, 1)} %</span> })}</div>
         <div className="relative mt-2 h-4.5 text-muted text-[12px]" aria-hidden="true">{made.map((s, j) => <span key={s.route} className={`absolute whitespace-nowrap ${j === made.length - 1 ? 'text-ink font-bold' : ''} ${j === 0 && made.length > 1 ? '' : j === made.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`} style={{ left: `${made.length > 1 ? j / (made.length - 1) * 100 : 100}%` }}>{s.short}</span>)}</div></div>

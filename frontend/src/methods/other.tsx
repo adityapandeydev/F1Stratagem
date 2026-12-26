@@ -94,7 +94,7 @@ export const raceForecast = method({ id: 'race-forecast', area: 'Weekend', card:
   ['Out', 'The car does not finish: a failure, an accident or a disqualification. At most moments the figure is nearly the same for everyone: the forecast cannot tell whose car will fail.'],
   ['Dry or rain', 'Two versions, one for a dry race and one for a race in rain. The card opens on the one the weather forecast makes more likely. Before the weekend both are the same.'],
   ['When it is made', 'Before the weekend and again after every session, and once more with the final grid. When the race starts it is frozen and never changed.']] })
-export const poleForecast = method({ id: 'pole-forecast', area: 'Weekend', card: 'Who is fastest in qualifying', at: '/', parts: () => [
+export const poleForecast = method({ id: 'pole-forecast', area: 'Weekend', card: 'Who could be fastest in qualifying', at: '/', parts: () => [
   ['The chance', 'Qualifying is simulated tens of thousands of times with what the sessions before it showed. The figure is how often the driver was the quickest.'],
   ['The bands', 'Each band is one driver. Its width is their chance before the weekend and after each session, so it shows who gained. The grey rest is everybody else.'],
   ['Grid penalties', 'This is the fastest driver in qualifying, not pole position. Pole goes to the driver who starts first, so a driver with a grid penalty can be fastest here and start further back.'],
