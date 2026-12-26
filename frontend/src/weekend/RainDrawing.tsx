@@ -6,8 +6,9 @@ const HIGH = 200, WIDE = 340
 const DROPS = Array.from({ length: 190 }, (_, i) => { const f = (k: number) => { const v = Math.sin((i + 1) * k) * 43758.5453; return v - Math.floor(v) }
   return { x: 40 + f(12.9898) * (WIDE + 20), y: f(78.233) * HIGH, l: 9 + f(37.719) * 17, o: .3 + f(4.1414) * .55 } })
 
-/** Falling rain behind a session: the higher the chance, the denser. */
+/** Falling rain behind a session where rain is as likely as not (50 % or more): the higher the chance, the denser. */
 export function RainDrawing({ chance }: { chance: number }) {
+  if (chance < 50) return null
   const drops = DROPS.slice(0, Math.round(chance * 1.9))
   return <span className="absolute inset-0 overflow-hidden pointer-events-none [mask-image:linear-gradient(90deg,transparent_15%,#000_70%)]" aria-hidden="true" data-own-motion="">
     <i className="absolute inset-0 bg-[linear-gradient(90deg,transparent,#5fb2ff_80%)]" style={{ opacity: chance / 380 }}/>
