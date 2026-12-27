@@ -4,7 +4,7 @@ Job `ratings.all_time` gives every driver since 1950 one rating for the whole ca
 race: after each contest its drivers win points from each other or lose them, and the points are added to the rating. A race uses only what was known before it,
 so a later race never changes an earlier rating.
 
-**The scale.** 1500 is the average driver on the grid. 400 points more than an opponent, in equal cars, means ten wins to one.
+**The scale.** 1500 is the average driver on the grid once every driver has settled in. 400 points more than an opponent, in equal cars, means ten wins to one.
 
 | In this document | |
 |---|---|
@@ -48,7 +48,8 @@ A driver without a proper lap in a part of qualifying (no time, or one more than
 
 - A driver's and a car's level become a little less certain from race to race; a car's more, so it can change during a season.
 - Over a winter a driver's level becomes less certain. A car keeps 82 % of its distance to the average car.
-- Before every season all drivers are moved by the same amount, so that the average driver on the grid of the season before is at 1500 again.
+- Before every season all drivers are moved by the same amount, so that the average driver on the grid of the season before is at 1500 again, not counting
+  what new drivers have still to learn.
 - A driver who was away for more than three seasons returns with the level and the uncertainty held at the last race.
 
 ## Special rules
@@ -66,7 +67,14 @@ everyone who finished, a collision 0.127.
 **Places lost before the start.** A driver who starts further back than the place in qualifying (a penalty, a start from the pit lane) has a harder race:
 `50 × √places` points. Qualifying does not count for a driver whose heavy penalty was known before it.
 
-**Newcomers.** A new driver starts at 1440, a new car 154 points below the average. In the first five races a weekend moves a driver by less than 60 points.
+**Newcomers.** A new driver is weaker at first and learns with every race: after `n` races `200 × e^(-n / 30)` points are still missing. The driver's own level is the one
+to be reached and starts at the average. What is missing is taken off wherever a result is expected, in the race and in qualifying, so beating a newcomer earns less and
+losing to one costs more. The published rating is the level driven at right now, the driver's level without what is missing; the level to be reached is not shown.
+
+- Nobody who raced in 1950 is a newcomer: how long they had raced before is not known.
+- In the teammate rule the missing points count for where the car belongs, not for the chance of beating the teammate.
+- In the first five races a weekend moves a driver by less than 60 points.
+- A new car starts 154 points below the average.
 
 **Shared cars.** Until 1964 the drivers who shared a car count by their share of it.
 
@@ -75,12 +83,12 @@ everyone who finished, a collision 0.127.
 | Table | Holds |
 |---|---|
 | `all_time_ratings` | Every driver: seasons, races, how they ended, peak and final rating with range, race and team of each |
-| `all_time_changes` | Every change of every driver, in eight parts that add up to it: race and qualifying against the teammate and the field, the gaps at the flag, the newcomer limit, the teammate rule |
+| `all_time_changes` | Every change of every driver, in eight parts that add up to it: race and qualifying against the teammate and the field, the gaps at the flag, the newcomer limit, the teammate rule; and what a new driver has still to learn |
 
 - **Peak:** the highest rating held after a race, from the driver's 20th race on. Only drivers with 25 races or more have one, and a place.
 - **Current or final:** the rating after the driver's last race. It is the peak or below it.
-- **Likely range:** 1.28 standard deviations either way. For a peak the true level lies inside it in about three of four cases, for a current or final rating
-  in about nine of ten.
+- **Likely range:** 1.28 standard deviations either way, 1.41 for a peak, because it is the highest of many ratings. For a peak the true level lies inside it in about
+  four of five cases, for a current or final rating in about nine of ten.
 
 The API serves the ranked drivers at `GET /ratings/all-time`; the site shows no points of a single race, because its race ratings answer another question: what
 a driver did with the car that weekend.
@@ -91,7 +99,8 @@ Fixed in `services/analysis/src/all_time/rating.rs`; every driver, team and seas
 
 | Setting | Value |
 |---|---:|
-| New driver, uncertainty (SD) | -60 to the average, 131 |
+| New driver: level to be reached, uncertainty (SD) | the average, 131 |
+| New driver: missing at the debut, races until about a third is left | 200, 30 |
 | New car, uncertainty (SD) | -154 to the average, 197 |
 | Driver: added uncertainty from race to race, over a winter (SD) | 9.4, 59.2 |
 | Car: added uncertainty from race to race (SD) | 20 |

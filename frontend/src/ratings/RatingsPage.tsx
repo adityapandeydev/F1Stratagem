@@ -57,7 +57,7 @@ function SeasonPage({ year, career, round: r, years }: { year: number; career: b
     <header className="champ-heading">
       <div><p className="eyebrow">{career ? `All time · 1950 to ${all.status === 'ok' && all.data ? `the ${all.data.race} ${all.data.season}` : 'today'}` : <>{year} · {shown ? `round ${shown.round} · ${shown.name}` : !here && season.status !== 'error' ? 'season' : `${races.length} Grands Prix rated${races.length ? ' · after the ' + races[races.length - 1].name : ''}`}</>}</p>
         <h1 id="ratings-title">Ratings</h1>
-        <p className={`mt-2 ${career ? 'max-w-[500px]' : 'max-w-[640px]'} text-muted text-[15px] leading-[1.5]`}>{career ? 'One rating for a whole career, from every race since 1950. 1500 is the average driver on the grid.'
+        <p className={`mt-2 ${career ? 'max-w-[500px]' : 'max-w-[640px]'} text-muted text-[15px] leading-[1.5]`}>{career ? 'One rating for a whole career, from every race since 1950. 1500 is the average driver on the grid, once settled in.'
           : 'What each driver did with the car they had, out of 10. The line is an average drive in that car: blades above it are better, below it worse.'}</p></div>
       <div className="champ-actions analysis-pickers gap-2 flex flex-wrap items-center justify-end relative z-3 [&&]:upto-1080:justify-start">
         {career && all.status === 'ok' && all.data && <AllTimeSwitches data={all.data} list={list}/>}

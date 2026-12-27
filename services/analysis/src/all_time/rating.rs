@@ -1,6 +1,6 @@
 //! The rating itself: every driver and every car has a level with its uncertainty, and each race moves them.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use anyhow::{Context, Result};
 use nalgebra::{DMatrix, DVector};
@@ -12,11 +12,13 @@ const SCALE: f64 = std::f64::consts::LN_10 / 400.0;
 /// The average driver on the grid.
 pub const AVERAGE: f64 = 1500.0;
 
-/// A newcomer's start against the average, and how unsure it is (SD); the same for a car.
-const NEW_DRIVER: f64 = -60.061253947533146;
+/// A new driver is expected to settle at the average, and how unsure that is (SD). A car's start against the average, and how unsure it is.
 const NEW_DRIVER_SD: f64 = 131.3378091860305;
 const NEW_CAR: f64 = -153.597838859887;
 const NEW_CAR_SD: f64 = 196.87187162690927;
+/// What a new driver still has to learn: points weaker at the debut, and the races after which about a third of it is left.
+const TO_LEARN: f64 = 200.0;
+const LEARNING: f64 = 30.0;
 /// How far a level may move by itself: a driver from race to race and over a winter, a car from race to race (SD).
 const DRIVER_RACE: f64 = 9.409314706865132;
 const DRIVER_WINTER: f64 = 59.22265842348063;
@@ -77,7 +79,10 @@ pub struct Change {
     pub driver: String,
     pub team: String,
     pub end: End,
+    /// The level driven at right now: without what a new driver has still to learn.
     pub rating: f64,
+    /// Points a new driver has still to learn.
+    pub to_learn: f64,
     /// How unsure the rating is (SD).
     pub sd: f64,
     pub change: f64,
@@ -222,6 +227,11 @@ fn harder(c: &Contest, z: &DVector<f64>) -> DVector<f64> {
     })
 }
 
+/// Points a new driver still lacks after so many races.
+fn to_learn(races: usize) -> f64 {
+    TO_LEARN * (-(races as f64) / LEARNING).exp()
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Id {
     Driver(usize),
@@ -280,6 +290,9 @@ pub fn rate(contests: &[Contest]) -> Result<Vec<Change>> {
     let mut last: HashMap<Id, i64> = HashMap::new();
     let mut races: HashMap<usize, usize> = HashMap::new();
     let mut starts: BTreeMap<usize, f64> = BTreeMap::new();
+    // who raced in the first season followed: how long before is not known, so nobody there is new
+    let first = contests.first().map(|c| c.season);
+    let settled: HashSet<&str> = contests.iter().take_while(|c| Some(c.season) == first).flat_map(|c| c.field.iter().map(|x| x.driver.as_str())).collect();
     let mut year = None;
     let mut out = Vec::new();
     for (k, c) in contests.iter().enumerate() {
@@ -315,7 +328,7 @@ pub fn rate(contests: &[Contest]) -> Result<Vec<Change>> {
         for &d in &who {
             *starts.entry(d).or_default() += 1.0;
             if !s.at.contains_key(&Id::Driver(d)) {
-                let (level, var) = left.get(&d).copied().unwrap_or((NEW_DRIVER * SCALE, (NEW_DRIVER_SD * SCALE).powi(2)));
+                let (level, var) = left.get(&d).copied().unwrap_or((0.0, (NEW_DRIVER_SD * SCALE).powi(2)));
                 new.push((Id::Driver(d), level, var));
             }
         }
@@ -331,6 +344,8 @@ pub fn rate(contests: &[Contest]) -> Result<Vec<Change>> {
         let before = s.level.clone();
         let z0 = together(&before);
         let back = harder(c, &z0);
+        let lacks = |i: usize, races: usize| if settled.contains(c.field[i].driver.as_str()) { 0.0 } else { to_learn(races) };
+        let new = DVector::from_fn(n, |i, _| lacks(i, races.get(&who[i]).copied().unwrap_or(0)) * SCALE);
         let race = Meeting::race(&c.field, gaps[k].as_ref(), usual[&c.season]);
         let mut meetings = vec![race];
         if !c.sprint && c.field.iter().filter(|x| x.qualifying.is_some()).count() >= 6 {
@@ -342,7 +357,7 @@ pub fn rate(contests: &[Contest]) -> Result<Vec<Change>> {
             let by = m.counts() * if c.sprint { SPRINT } else { 1.0 };
             M::from_fn(n, n, |i, j| m.weight[(i, j)] * by * (FIELD / (n as f64 - 1.0).max(1.0) * between(before[ci[i]], before[ci[j]]) + TEAMMATE * mates[(i, j)]))
         }).collect();
-        let expected = |m: &Meeting, z: &DVector<f64>| chances(&if m.qualifying { z.clone() } else { z - &back });
+        let expected = |m: &Meeting, z: &DVector<f64>| chances(&if m.qualifying { z - &new } else { z - &back - &new });
 
         // the levels that explain this contest best, given what was known before it
         let pa = M::from_fn(s.ids.len(), n, |i, j| s.var[(i, di[j])] + s.var[(i, ci[j])]);
@@ -400,7 +415,7 @@ pub fn rate(contests: &[Contest]) -> Result<Vec<Change>> {
             let most = NEWCOMER_LIMIT * SCALE;
             if races.get(d).copied().unwrap_or(0) < NEWCOMER_RACES { most * (x / most).tanh() } else { x }
         }).collect();
-        let forgiven = forgiven(&meetings[0], &mates, &di.iter().map(|&i| before[i]).collect::<Vec<_>>(), &DVector::from_fn(n, |i, _| before[ci[i]] - back[i]));
+        let forgiven = forgiven(&meetings[0], &mates, &di.iter().map(|&i| before[i]).collect::<Vec<_>>(), &new, &DVector::from_fn(n, |i, _| before[ci[i]] - back[i]));
         let change = settle(&limited, &meetings, &mates, &forgiven);
         // only those who took part move
         let fitted = std::mem::replace(&mut level, before.clone());
@@ -419,18 +434,20 @@ pub fn rate(contests: &[Contest]) -> Result<Vec<Change>> {
             left.insert(who[i], (l, v));
             last.insert(Id::Driver(who[i]), c.season);
             last.insert(Id::Car(car[i]), c.season);
-            *races.entry(who[i]).or_default() += usize::from(!c.sprint);
-            let x = &c.field[i];
-            out.push(Change { contest: k, driver: x.driver.clone(), team: x.team.clone(), end: x.end, rating: AVERAGE + l / SCALE, sd: v.sqrt() / SCALE,
-                change: change[i] / SCALE, parts: parts[i] });
+            let driven = races.entry(who[i]).or_default();
+            *driven += usize::from(!c.sprint);
+            let (x, to_learn) = (&c.field[i], lacks(i, *driven));
+            out.push(Change { contest: k, driver: x.driver.clone(), team: x.team.clone(), end: x.end, rating: AVERAGE + l / SCALE - to_learn, to_learn,
+                sd: v.sqrt() / SCALE, change: change[i] / SCALE, parts: parts[i] });
         }
     }
     Ok(out)
 }
 
 /// The part of a loss that is taken away from a driver who beat the teammate: all of it when the driver finished at least where the
-/// car would have with an average driver; otherwise the less likely that win was, the more (even or less: all, 90 %: a fifth).
-fn forgiven(race: &Meeting, mates: &M, driver: &[f64], car: &DVector<f64>) -> Vec<f64> {
+/// car would have with an average driver; otherwise the less likely that win was, the more (even or less: all, 90 %: a fifth). `new`:
+/// what the drivers lack for being new, which counts for where the car belongs and not for the win over the teammate.
+fn forgiven(race: &Meeting, mates: &M, driver: &[f64], new: &DVector<f64>, car: &DVector<f64>) -> Vec<f64> {
     let n = driver.len();
     (0..n).map(|i| {
         let others: Vec<usize> = (0..n).filter(|&j| j != i && mates[(i, j)] > 0.0).collect();
@@ -438,7 +455,7 @@ fn forgiven(race: &Meeting, mates: &M, driver: &[f64], car: &DVector<f64>) -> Ve
         let (mut met, mut above) = (0.0, 0.0);
         for j in (0..n).filter(|&j| mates[(i, j)] == 0.0) {
             met += race.weight[(i, j)];
-            above += race.weight[(i, j)] * (race.plain[(i, j)] - 1.0 / (1.0 + (driver[j] + car[j] - car[i]).exp()));
+            above += race.weight[(i, j)] * (race.plain[(i, j)] - 1.0 / (1.0 + (driver[j] - new[j] + car[j] - car[i]).exp()));
         }
         if met > 0.0 && above >= 0.0 { 1.0 } else { (2.0 * (1.0 - win)).min(1.0) }
     }).collect()
@@ -486,7 +503,7 @@ mod tests {
     fn who_beat_the_teammate_and_brought_the_car_where_it_belongs_loses_nothing() {
         // equal cars; C1 is far better than an average driver, so more was expected of him than of the car
         let (r, mates) = race(&["B1", "C1", "D1", "C2"]);
-        let part = forgiven(&r, &mates, &[0.0, 3.0, 0.0, 0.0], &DVector::zeros(4));
+        let part = forgiven(&r, &mates, &[0.0, 3.0, 0.0, 0.0], &DVector::zeros(4), &DVector::zeros(4));
         assert_eq!(part[1], 1.0, "one of the two others beaten: what the car was worth");
         let out = settle(&[0.3, -0.2, -0.05, -0.05], &[r], &mates, &part);
         assert_eq!(out[1], 0.0);
@@ -496,10 +513,17 @@ mod tests {
     #[test]
     fn below_the_car_the_loss_counts_the_more_the_surer_the_win_over_the_teammate_was() {
         let (r, mates) = race(&["B1", "D1", "C1", "C2"]);
-        let part = |own: f64| forgiven(&r, &mates, &[0.0, 0.0, own, 0.0], &DVector::zeros(4))[2];
+        let part = |own: f64| forgiven(&r, &mates, &[0.0, 0.0, own, 0.0], &DVector::zeros(4), &DVector::zeros(4))[2];
         assert_eq!(part(0.0), 1.0, "an even teammate");
         assert!((part(3f64.ln()) - 0.5).abs() < 1e-12, "a win three times in four");
         assert!((part(9f64.ln()) - 0.2).abs() < 1e-12, "nine times in ten");
+    }
+
+    #[test]
+    fn a_car_beaten_by_a_newcomer_did_not_finish_where_it_belongs() {
+        let (r, mates) = race(&["B1", "C1", "D1", "C2"]);
+        let part = |new: f64| forgiven(&r, &mates, &[0.0, 3.0, 0.0, 0.0], &DVector::from_vec(vec![new, 0.0, 0.0, 0.0]), &DVector::zeros(4))[1];
+        assert!(part(0.0) == 1.0 && part(1.0) < 1.0);
     }
 
     #[test]

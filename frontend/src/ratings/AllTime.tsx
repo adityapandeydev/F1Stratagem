@@ -202,7 +202,7 @@ function Ranking({ data, list }: { data: RatingsAllTime; list: List }) {
   const [sought, setSought] = useState(''), here = useRef<HTMLDivElement>(null)
   // one scale for everybody, so a line never changes with the filter
   const height: Height = { lo: Math.floor(Math.min(...data.drivers.map(d => Math.min(...d.line))) / 50) * 50, hi: Math.ceil(Math.max(...data.drivers.map(d => d.peak.rating)) / 50) * 50 }
-  const high: Height = { lo: 1300, hi: height.hi + 40 }
+  const high: Height = { lo: 1250, hi: height.hi + 40 }
   const place = (d: AllTimeDriver): Fact | undefined => racing ? ['Of all time', `No. ${order.indexOf(d) + 1}`, `of ${order.length}`] : undefined
   const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), q = plain(sought.trim())
   const rows = q ? all.filter(d => plain(d.driver.name).includes(q)) : all.slice(TOP, most), left = all.length - Math.max(most, TOP)

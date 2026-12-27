@@ -13,6 +13,8 @@
 //! - An own mistake and a collision count part of a defeat; whatever was not the driver's doing counts nothing.
 //! - A driver who beat the teammate loses nothing when the car finished at least where it belongs, and is forgiven part of the loss
 //!   otherwise ([`rating`]).
+//! - A new driver is weaker at first and learns with every race. Beating a newcomer earns less, losing to one costs more, and the
+//!   rating is the level driven at right now ([`rating`]).
 //! - A contest adds up to zero, uses only what was known before it, and is counted once: a new race never changes an earlier rating.
 //!
 //! The peak is the highest rating held after a race, from the 20th race on; drivers with 25 races or more have one. Every change is
@@ -37,8 +39,9 @@ use rating::Change;
 /// Races a driver needs for a place among the others, and the first one a peak can come from.
 pub const RANKED: usize = 25;
 const SETTLED: usize = 20;
-/// The likely range, in SDs of the rating either way.
+/// The likely range, in SDs of the rating either way. A peak is the highest of many ratings, so its range has to be wider.
 const RANGE: f64 = 1.28;
+const PEAK_RANGE: f64 = 1.1 * RANGE;
 
 const RACES: &str = "results.race";
 const SPRINTS: &str = "results.sprint";
@@ -143,17 +146,17 @@ impl Product for AllTime {
             let event = |c: &Change| contests[c.contest].event.clone();
             let season = |i: usize| contests[changes[x.races[i]].contest].season as i32;
             rows.add(&[&out_id, &driver, &(x.races.len() as i32), &season(0), &season(x.races.len() - 1), &ended(End::Ran), &ended(End::Own), &ended(End::Collision),
-                &ended(End::NotOwn), &peak.map(|p| p.rating), &peak.map(|p| p.rating - RANGE * p.sd), &peak.map(|p| p.rating + RANGE * p.sd), &peak.map(event),
+                &ended(End::NotOwn), &peak.map(|p| p.rating), &peak.map(|p| p.rating - PEAK_RANGE * p.sd), &peak.map(|p| p.rating + PEAK_RANGE * p.sd), &peak.map(event),
                 &peak.map(|p| p.team.clone()), &last.rating, &(last.rating - RANGE * last.sd), &(last.rating + RANGE * last.sd), &event(last), &last.team])?;
         }
         rows.save(tx)?;
         let mut rows = crate::rows::Rows::of(tx, "analysis.all_time_changes",
             "output_id, event_key, session, driver_id, rating, change, race_teammate, race_field, gap_teammate, gap_field,
-             qualifying_teammate, qualifying_field, newcomer_limit, teammate_rule")?;
+             qualifying_teammate, qualifying_field, newcomer_limit, teammate_rule, to_learn")?;
         for c in &changes {
             let (at, p) = (&contests[c.contest], &c.parts);
             rows.add(&[&out_id, &at.event, &if at.sprint { "sprint" } else { "race" }, &c.driver, &c.rating, &c.change, &p.race_teammate, &p.race_field, &p.gap_teammate,
-                &p.gap_field, &p.qualifying_teammate, &p.qualifying_field, &p.newcomer, &p.teammate_rule])?;
+                &p.gap_field, &p.qualifying_teammate, &p.qualifying_field, &p.newcomer, &p.teammate_rule, &c.to_learn])?;
         }
         rows.save(tx)?;
         Ok(())
@@ -206,6 +209,19 @@ mod tests {
         let h = history();
         let (all, before) = (rating::rate(&h).unwrap(), rating::rate(&h[..h.len() - 1]).unwrap());
         assert!(before.iter().zip(&all).all(|(a, b)| a.driver == b.driver && a.rating.to_bits() == b.rating.to_bits()));
+    }
+
+    #[test]
+    fn a_new_driver_is_weaker_at_first_and_who_raced_in_the_first_season_is_never_new() {
+        let mut h = history();
+        h.iter_mut().filter(|c| c.season > 2010).flat_map(|c| &mut c.field).filter(|x| x.driver == "D2").for_each(|x| x.driver = "D3".into());
+        let c = rating::rate(&h).unwrap();
+        assert!(c.iter().filter(|x| x.driver != "D3").all(|x| x.to_learn == 0.0));
+        let left: Vec<f64> = c.iter().filter(|x| x.driver == "D3").map(|x| x.to_learn).collect();
+        assert!(left.len() == 50 && left[0] < 200.0 && left.windows(2).all(|w| w[1] < w[0]) && left[49] > 0.0);
+        // the points of a race are won at the level to be reached; the rating is that level without what is missing
+        let at = |k: usize| of(&c, k, "D3");
+        assert!((21..30).all(|k| (at(k).rating + at(k).to_learn - at(k - 1).rating - at(k - 1).to_learn - at(k).change).abs() < 1e-9));
     }
 
     #[test]
