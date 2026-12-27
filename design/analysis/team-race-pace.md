@@ -209,7 +209,6 @@ The method is implemented in [`services/analysis`](../../services/analysis):
 
 ```powershell
 analysis race --event 2024-20
-analysis season --season 2024
 ```
 
 `--json` writes the full result, including every driver's figures, the ranges

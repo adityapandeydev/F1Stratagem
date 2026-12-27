@@ -59,7 +59,7 @@ the same luck and differ by the drivers alone, whatever the number of threads. T
 one season seen from two sides, simulated once.
 
 **What is stored**, one output per season since 2018 (`driver_swap_seasons`, `driver_swaps`, `driver_swap_races`): every driver in every
-car in the place of its lead (the driver with the most measured races in it, then qualifyings, then the fewest points), and every driver's own season simulated the same way, to
+car in the place of its lead (the driver with the most measured races in it, then qualifyings, then the fewest points, then the worse finishes), and every driver's own season simulated the same way, to
 compare with. For each: the chance of every place and of retiring at each race, the average finish over the races finished, the season's
 points (10, 50 and 90 % marks), and the chance of every championship place.
 

@@ -102,7 +102,7 @@ typically lost to experienced teammates), and that starting point is not present
 
 Two drivers who never were teammates are compared through the chain of teammates linking them: the difference of their
 skills and its uncertainty come from the same joint fit. When the stated SD of that difference is above 0.26 % of lap time
-(the weakest-linked chains), the range shown uses the SD widened 1.2x (`skills::chain_comparison_sd`), and the comparison
+(the weakest-linked chains), the range shown uses the SD widened 1.2x, and the comparison
 is labelled as an estimate through the teammate chain.
 
 ## Every driver-season (driver swap and comparison)

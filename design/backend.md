@@ -119,7 +119,7 @@ GET /seasons/{season}
 GET /seasons/{season}/{part}
     standings  stats  progression  races  points-systems  reliability  calendar  calendar.ics  calendar/route
     car-and-drivers  driver-pace  teammates  saturday-sunday  development  circuit-fit  circuit-passing
-    corners  cornering-style  envelope  envelope/rounds  top-speeds  fastest-laps  traffic  following
+    corners  corner-speeds  cornering-style  envelope  envelope/rounds  top-speeds  fastest-laps  traffic  following
     tyre-wear  pit-stops  undercuts  starts  race-events  car-updates  lap-explorer
 ```
 

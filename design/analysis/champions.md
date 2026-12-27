@@ -143,11 +143,6 @@ Every two drivers with 15 or more counted sessions together since 1996, in dry q
 Every season ranked by how far its middle team, and its last one, was behind the quickest, on team pace. A gap is given in percent
 and in seconds on an 80-second lap, with its 80 % range and the places it could hold. Shown under History, Seasons.
 
-## Checks
-
-`analysis fastest-drivers-check` predicts pairs of teammates left out of the fit. `analysis times-only-check` compares race pace from
-lap times alone with the full fit on 2018 to 2020, where both exist.
-
 ## What the figures do not show
 
 - Drivers are linked only through teammates. Where the chain is thin, the range is wide.

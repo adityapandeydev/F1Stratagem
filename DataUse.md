@@ -50,7 +50,7 @@ championship penalties, engine makers, tyre compounds, circuit layouts and turns
 
 | Page | Shows | From |
 |---|---|---|
-| **Weekend** | Schedule, chance of rain, live track map, timing, weather, race control | Current season |
+| **Weekend** | Schedule, chance of rain, live track map, timing, weather, race control; the forecasts | Current season |
 | **Championship** | Standings after any round, the championship race, points by team, engine and nationality | Every season |
 | **Race pace** | Team and car-only pace, development, qualifying against race pace | 2018 |
 | **Qualifying pace** | Team and car-only pace | 1996 |
@@ -76,7 +76,8 @@ championship penalties, engine makers, tyre compounds, circuit layouts and turns
 | **Best drives**, **Ratings** | Six categories for every Grand Prix drive | 2018 |
 | **Ratings, all time** | One rating for a whole career: its peak and where it stands today | 1950 |
 | **Cornering style** | Lowest speed, return to throttle, speed gained | 2018 |
-| **Driver swap** | Drivers since 1996 in cars since 2018: pace and place in the order | 2018 |
+| **Driver swap** | Any driver since 1996 in any car: qualifying pace | 1996 |
+| | Race pace, and the season simulated lap by lap | 2018 |
 | **History** | Seasons, races, drivers, constructors, engines, nations, circuits, points systems, closest grids | 1950 |
 | **Calendar** | The season, its route and the shortest order; the builder | 1950 |
 | **Lap explorer** | Qualifying laps and runs | 2018 |
@@ -102,4 +103,4 @@ Every page names its first season, and shows the reason for a figure that is mis
 - **Tyre temperatures and pressures** are not in any public feed.
 - **Why a team chose a strategy.** The pages show what each plan was worth, not the reason behind it.
 
-Forecasts come from the [prediction engine](design/prediction-engine.md), which is not connected to the website.
+Forecasts are not measurements: they come from the [prediction engine](design/prediction-engine.md), and the pages say so.

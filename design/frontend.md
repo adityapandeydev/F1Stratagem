@@ -60,7 +60,7 @@ A menu above every view holds the group (car, race, drivers), its views and the 
 | **Fastest laps** | Who was quickest at every race, over the lap and in each sector, in qualifying and in the race | Where every lap lost its time, sectors, qualifying part by part, speed traps |
 | **Tyre degradation** | Who is easier on the tyres, which races ate the tyres | Time lost as the tyres age, by compound; every stint |
 | **Strategies** | Pit crews, what a stop costs, stopping first or staying out | Every stint; every stop on one time line and car by car; what each plan was worth; the order before and after a safety car; stopping first or staying out |
-| **Overtaking** | Passes by driver and race, starts, where it is hard to pass, how closely cars can follow | Passes lap by lap and where on the track |
+| **Overtaking** | Passes by driver and race, starts, where it is hard to pass, how closely cars can follow | Who got away best, passes lap by lap and where on the track |
 | **Teammates** | Head to head and pace gap of every pair | The same up to that race, with the gap in every session of the weekend |
 | **Driver v Field** | Every driver measure by measure against the field, race pace standings | The same up to that race |
 | **Across eras** | Two drivers of any year compared, the teammate graph, the fastest drivers, teammate pairs, the best years of a career | |

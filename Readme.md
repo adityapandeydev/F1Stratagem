@@ -11,7 +11,7 @@ reason when it cannot be measured.
 
 | Section | Contents |
 |---|---|
-| **Weekend** | The current race weekend: countdown, session schedule, chance of rain, and during a session the live track map, timing and weather |
+| **Weekend** | The current race weekend: countdown, session schedule, chance of rain, and during a session the live track map, timing and weather; the qualifying, race and title forecasts |
 | **Championship** | Drivers, constructors, engines and nations after every round, the championship race as a chart, points by team, engine and nationality |
 | **Analysis** | 19 views in three groups (below), for a whole season or one race |
 | **History** | Every season, race, driver, constructor, engine, nation and circuit since 1950 |
@@ -53,8 +53,10 @@ flowchart LR
     api["API<br/>(Go)"]
     web["Website<br/>(React)"]
     live["Live timing bridge<br/>(Python)"]
+    pred["Prediction engine<br/>(Python + Rust)"]
 
     sources --> f1data --> archive --> analysis --> pg --> api --> web
+    archive --> pred -->|"forecasts, simulated races"| api
     live -->|"in memory only"| api
 ```
 
@@ -80,10 +82,7 @@ The full picture, with diagrams, is in [Architecture.md](Architecture.md).
 | Part | State |
 |---|---|
 | Data archive, analysis service, API, website, live timing bridge | Built |
-| Prediction engine | Built; runs from the command line; its forecasts are not connected to the website |
-
-The qualifying, race and championship forecasts (Weekend, Championship) open when the prediction engine is connected. Fan calendars are
-already raced with its simulated races.
+| Prediction engine | Built. Its qualifying, race and title forecasts are on Weekend and Championship; its race simulator runs the driver swaps and the fan calendars |
 
 The Community section also keeps a place for an F1 news feed, which is not built.
 

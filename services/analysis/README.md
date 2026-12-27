@@ -41,7 +41,7 @@ flowchart LR
 
 ## Jobs
 
-Fifty-two kinds of output.
+Fifty-one kinds of output.
 
 **Results and history** ([design](../../design/analysis/history.md))
 
@@ -84,7 +84,7 @@ Fifty-two kinds of output.
 
 | Kind | Holds | From |
 |---|---|---|
-| `pace.race`, `pace.season` | [Team race pace](../../design/analysis/team-race-pace.md) by race and season | 2018 |
+| `pace.race` | [Team race pace](../../design/analysis/team-race-pace.md) of every race | 2018 |
 | `pace.team_qualifying`, `pace.car_qualifying` | [Qualifying pace](../../design/analysis/qualifying-pace.md), team and car only | 1996 |
 | `pace.car_race` | [Car-only race pace](../../design/analysis/car-only-race-pace.md) | 2018 |
 | `pace.combined` | [Combined pace](../../design/analysis/combined-pace.md) | 2018 |
@@ -118,7 +118,7 @@ Fifty-two kinds of output.
 | `pipeline`, `store`, `cloud` | Kinds, fingerprints, plan and publication; database and migrations; the copy to the second database |
 | `table`, `archive` | Column access over Parquet; session lookup and per-session tables |
 | `laps`, `timing::*` | Lap rules; laps, weather, traffic, following, starts, race events, stops, undercuts, tyre wear, safety-car luck |
-| `pace`, `season`, `sprint_runs`, `calibrate` | The race pace fit; season summaries; sprints on dry and wet tyres; comparison with a reference table |
+| `pace`, `held_up`, `sprint_runs` | The race pace fit; what the laps behind other cars say; sprints on dry and wet tyres |
 | `tyre_history` | Tyre wear by layout and physical tyre, for races that cannot measure their own |
 | `corners`, `envelope`, `pass_places`, `race_laps`, `circuit_maps` | Telemetry measurements |
 | `teammates::*`, `skills`, `weekend_skills`, `season_skills`, `full_skills` | Teammate gaps and the skill models |
@@ -143,7 +143,7 @@ Fifty-two kinds of output.
 | `history/` | Settings of the 1996 to 2017 teammate gaps |
 
 Facts about the sport (scoring rules, penalties, engines, tyres, circuits, retirements, where the computed standings differ from the
-results source, the official race pace tables the fit is compared with) live in f1data's
+results source) live in f1data's
 `packages/f1data/src/f1data/config/` and are read from there.
 
 ## Commands
@@ -155,14 +155,10 @@ analysis db-status
 analysis db-sync-cloud                                          # copy the database to NEON_DATABASE_URL
 
 analysis race --event 2024-20 [--resamples 200] [--json race.json]
-analysis season --season 2024 [--resamples 100] [--json season.json]
-analysis calibrate --event 2024-20 --reference table.csv
 
 analysis driver-swap --season 2023 --driver hamilton --from 2016 [--car red_bull --replacing perez]   # simulate one more swap for the site
 
 analysis standings-check                                        # final standings against the results source
-analysis times-only-check                                       # race pace from lap times alone against the full fit
-analysis fastest-drivers-check                                  # the skill model on teammates left out
 
 analysis record-sweep --kind summer|year_end --season 2026 --through 2026-14
 analysis calibration-values [--all-seasons]
@@ -170,7 +166,7 @@ analysis calibration-values [--all-seasons]
 
 - `generate --preview` lists what would be computed and why. `--kind` selects kinds by the start of their name.
 - `generate --again` computes everything, also what has the same inputs. It is run after a change to how a figure is worked out.
-- `race` and `season` print the race pace of one race or season with the code behind the published figures.
+- `race` prints the race pace of one race with the code behind the published figures.
 - `record-sweep` marks a season's cards as covered by a full re-download of its data ([card
   status](../../design/analysis/published-tables.md)). From 2027 on, the year-end check also opens the season for driver swaps: run
   `generate` after it.

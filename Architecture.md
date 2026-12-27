@@ -8,7 +8,7 @@ they talk only through files, PostgreSQL and HTTP.
 | [System context](#system-context) | Who uses the system and where its data comes from |
 | [Components](#components) | The programs and what each one owns |
 | [Data flow](#data-flow) | From a race weekend to a published figure |
-| [Analysis pipeline](#analysis-pipeline) | How figures are computed, versioned and published |
+| [Analysis pipeline](#analysis-pipeline) | How figures are computed and published |
 | [Storage](#storage) | The archive and the database schemas |
 | [Request flows](#request-flows) | Reading a page, live timing, saving a calendar, sharing a card |
 | [Running the system](#running-the-system) | Processes, ports and configuration |
@@ -146,7 +146,7 @@ repeated safely: f1data skips files that verify, and the analysis recomputes onl
 
 ## Analysis pipeline
 
-The analysis service has 50 kinds of output (listed in [its README](services/analysis/README.md#jobs)). Each kind names its
+The analysis service has 51 kinds of output (listed in [its README](services/analysis/README.md#jobs)). Each kind names its
 targets, such as one session, one race, or a season as of a race, and the data each target reads.
 
 ```mermaid
@@ -222,7 +222,7 @@ since 2019. Every file is listed in a manifest with its SHA-256. Layout and inte
 
 | Schema | Written by | Holds |
 |---|---|---|
-| `analysis` | Analysis service | Every published figure, the laps and lap traces behind them, versions and reasons |
+| `analysis` | Analysis service | Every published figure, the laps and lap traces behind them, and the reasons for missing ones |
 | `app` | API | Accounts, login sessions, saved calendars and their revisions, rating reviews |
 | `ref` | API | Circuits, the official calendar, each season's route |
 | `ops` | API | Jobs, job logs, runners |
