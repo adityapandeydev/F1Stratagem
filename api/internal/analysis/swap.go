@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -73,7 +74,7 @@ type SwapCar struct {
 	Engine *string `json:"engine"`
 	// the car's place in the season's published order (OrderBasis); null when that figure does not rank it
 	Place *int `json:"place"`
-	// the car's drivers, the one with the most measured sessions in it first (the default to replace)
+	// the car's drivers, the default to replace first: the most measured races in it, then qualifyings, then the fewest points
 	Seats []SwapSeat `json:"seats"`
 }
 
@@ -192,7 +193,7 @@ type SwapMatrixResponse struct {
 type SwapMatrixCar struct {
 	Team   TeamRef `json:"team"`
 	Engine *string `json:"engine"`
-	// the driver a swap replaces: the most measured sessions in the car (with pace at the race, in one-race mode)
+	// the driver a swap replaces: the car's first seat (the first with pace at the race, in one-race mode)
 	Lead DriverRef `json:"lead"`
 }
 
@@ -634,13 +635,54 @@ func (s *Store) SwapSeason(ctx context.Context, season int) (SwapSeasonResponse,
 	return out, nil
 }
 
-// cars: the season's cars, the quickest first (by their best seat's measured pace), each with its seats, the most measured first.
+// fewestPoints: every car and driver of a season and its place in the order of the points scored in the car, the fewest first,
+// sprints included; of equal points the worse finishes in Grands Prix first. The analysis service has the same order (swap/job.rs).
+func (s *Store) fewestPoints(ctx context.Context, season int) (map[seatKey]int, error) {
+	rows, err := s.pool.Query(ctx, `select driver_id, constructor_id from analysis.event_results_current
+		where season = $1 and driver_id is not null and constructor_id is not null and not (event_key = any($2)) group by 1, 2
+		order by sum(coalesce(points, 0)), array_append(array_agg(position order by position) filter (where session = 'race' and position is not null), 99) desc, 1`,
+		season, sealed.Events())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[seatKey]int{}
+	for rows.Next() {
+		var k seatKey
+		if err := rows.Scan(&k.driver, &k.team); err != nil {
+			return nil, err
+		}
+		out[k] = len(out)
+	}
+	return out, rows.Err()
+}
+
+// orderSeats: the driver a swap replaces by default first: the most measured races, then qualifyings, then the fewest points.
+// Somebody who never started a race in the car comes last.
+func orderSeats(seats []SwapSeat, team string, points map[seatKey]int) {
+	place := func(s SwapSeat) int {
+		if p, ok := points[seatKey{s.Driver.ID, team}]; ok {
+			return p
+		}
+		return len(points)
+	}
+	slices.SortStableFunc(seats, func(a, b SwapSeat) int {
+		return cmp.Or(cmp.Compare(b.RaceSessions, a.RaceSessions), cmp.Compare(b.QualiSessions, a.QualiSessions),
+			cmp.Compare(place(a), place(b)), cmp.Compare(a.Driver.ID, b.Driver.ID))
+	})
+}
+
+// cars: the season's cars, the quickest first (by their best seat's measured pace), each with its seats (orderSeats).
 func (s *Store) cars(ctx context.Context, season int, p *seasonPeople) ([]SwapCar, string, error) {
 	race, err := s.measuredPace(ctx, "race", season)
 	if err != nil {
 		return nil, "", err
 	}
 	quali, err := s.measuredPace(ctx, "qualifying", season)
+	if err != nil {
+		return nil, "", err
+	}
+	points, err := s.fewestPoints(ctx, season)
 	if err != nil {
 		return nil, "", err
 	}
@@ -665,16 +707,7 @@ func (s *Store) cars(ctx context.Context, season int, p *seasonPeople) ([]SwapCa
 		add(seatKey{d, p.team[d].ID})
 	}
 	for t, ss := range seats {
-		sort.SliceStable(ss, func(i, j int) bool {
-			a, b := ss[i], ss[j]
-			if a.RaceSessions != b.RaceSessions {
-				return a.RaceSessions > b.RaceSessions
-			}
-			if a.QualiSessions != b.QualiSessions {
-				return a.QualiSessions > b.QualiSessions
-			}
-			return a.Driver.ID < b.Driver.ID
-		})
+		orderSeats(ss, t, points)
 		best := math.Inf(1)
 		for _, x := range ss {
 			for _, src := range []map[seatKey][]pacePoint{race, quali} {
@@ -1076,7 +1109,7 @@ func (s *Store) SwapMatrix(ctx context.Context, season int, round *int, visitor 
 			}
 		}
 	}
-	// the driver a swap replaces: the first seat (most measured sessions) with pace measured (at the race, in one-race mode)
+	// the driver a swap replaces: the first seat with pace measured (at the race, in one-race mode)
 	for _, c := range cars {
 		if len(c.Seats) == 0 {
 			continue

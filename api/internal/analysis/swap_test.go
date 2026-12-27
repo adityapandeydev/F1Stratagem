@@ -3,6 +3,7 @@ package analysis
 import (
 	"context"
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -123,5 +124,26 @@ func TestCombVarRefusesAMissingCovariance(t *testing.T) {
 	f.cov["race"][1] = []float64{0.001}
 	if _, err := (&Store{}).combVar(context.Background(), f, "race", map[int]float64{0: 1, 1: -1}); err == nil {
 		t.Fatal("a covariance row shorter than its parameters must be an error, not a panic")
+	}
+}
+
+// Of two drivers measured equally often the one with fewer points is replaced, whatever their names.
+func TestTheDriverWithFewerPointsIsReplaced(t *testing.T) {
+	seat := func(d string, race, quali int) SwapSeat {
+		return SwapSeat{Driver: DriverRef{ID: d}, RaceSessions: race, QualiSessions: quali}
+	}
+	points := map[seatKey]int{{"sainz", "williams"}: 0, {"albon", "williams"}: 1, {"albon", "red_bull"}: 2}
+	for want, seats := range map[string][]SwapSeat{
+		"sainz albon guest": {seat("guest", 20, 20), seat("albon", 20, 20), seat("sainz", 20, 20)},
+		"albon sainz":       {seat("sainz", 20, 20), seat("albon", 20, 21)},
+	} {
+		orderSeats(seats, "williams", points)
+		got := []string{}
+		for _, s := range seats {
+			got = append(got, s.Driver.ID)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%v, want %s", got, want)
+		}
 	}
 }

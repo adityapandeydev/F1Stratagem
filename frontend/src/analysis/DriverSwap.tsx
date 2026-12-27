@@ -584,10 +584,10 @@ function MatrixCard({ state, sim, year, round, selected, open }: {
     <div className="gap-x-4.5 gap-y-2.5 flex flex-wrap items-center text-muted text-[12px] leading-[1.5]">
       <span><i className="own mr-1.75 size-3.25 rounded-sm inline-block align-[-2px] [outline:1.5px_dashed_var(--muted)] -outline-offset-2"/>their own car</span><span><i className="sel mr-1.75 size-3.25 rounded-sm inline-block align-[-2px] [outline:2.5px_solid_var(--text)] -outline-offset-2"/>selected</span>
       {isSim ? <span>{sim.data && <>{round ? `Round ${round}` : `Over ${sim.data.races} races`}{!round && year === new Date().getFullYear() ? ` up to round ${Number(sim.data.as_of_event.slice(5))}` : ''}, {sim.data.draws.toLocaleString('en')} simulated seasons for every square. </>}
-        A theoretical what-if: the driver takes the place of the car's lead driver (the most measured sessions in it), who takes the driver's own car in exchange; the skill is carried over in full. Rose: the worse end of all squares; purple outline: the best driver in that car.
+        A theoretical what-if: the driver takes the place of the car's lead driver (the most measured races in it, then qualifyings, then the fewer points), who takes the driver's own car in exchange; the skill is carried over in full. Rose: the worse end of all squares; purple outline: the best driver in that car.
         {state.status === 'ok' && state.data.rows[0]?.visitor && <> The first row, {state.data.rows[0].driver.name} as in {state.data.rows[0].season}, is a driver of another season: the lead driver sits out.</>}</span>
       : <span>{round ? `Round ${round}.` : 'Season median over the races.'} Each square: the car's pace with its own drivers taken out, plus the driver's skill,
-        over the races of the car's lead driver (the most measured sessions in it), who takes the driver's own car in exchange. A
+        over the races of the car's lead driver (the most measured races in it, then qualifyings, then the fewer points), who takes the driver's own car in exchange. A
         driver's own car shows his measured pace; the rest of the grid keeps its measured pace. Rose: time lost, by each square's place among all squares; purple outline: the quickest driver in that car.
         {state.status === 'ok' && state.data.rows[0]?.visitor && <> The first row, {state.data.rows[0].driver.name} as in {state.data.rows[0].season}, is a
           driver of another season: in each car he takes the lead driver's place, who sits out, and the rest of the grid races as it did.</>}</span>}

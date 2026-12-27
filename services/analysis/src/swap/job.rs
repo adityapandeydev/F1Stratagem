@@ -2,10 +2,11 @@
 //! season simulated the same way to compare with. One output per season since 2018 for which the prediction engine has written how its
 //! races run.
 //!
-//! - The driver replaced is the car's lead: the one with the most measured races in it, then the most measured qualifyings.
+//! - The driver replaced is the car's lead: the one with the most measured races in it, then the most measured qualifyings. Of equal
+//!   ones the driver who scored fewer points in the car, and of equal points the one with the worse finishes ([`fewest_points`]).
 //! - A season takes minutes, and outputs further up change when nothing of the season did (a race of another season adds rows to the
-//!   same files). So an output carries a hash of all it was made from, this code and the simulator's included, and one with the same
-//!   hash is copied.
+//!   same files). So an output carries a hash of all it was made from, the simulation's code included, and the swaps of one with the
+//!   same hash are copied: only those it does not have are simulated.
 //!
 //! A season's cars and drivers are swapped once the season is over and checked for the last time on 31 December: a running season is not
 //! simulated (2026 is, it came before the rule).
@@ -13,6 +14,7 @@
 //! [`ask`] works out any other swap when somebody asks for it: another driver replaced, or a driver of another season. Those are
 //! kept with the season's output and go with it.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use anyhow::{Context, Result};
@@ -44,6 +46,26 @@ fn content(m: &Measured, settings: &str) -> Result<String> {
     Ok(sha256([code.join("\n"), made_from, settings.to_string()].join("\n").as_bytes()))
 }
 
+/// Every car and driver of the season, the fewest points in the car first, sprints included; of equal points the worse finishes in
+/// Grands Prix first, as a championship is decided.
+fn fewest_points(tx: &mut Transaction, inputs: &Inputs) -> Result<Vec<(String, String)>> {
+    let mut ids: Vec<i64> = vec![];
+    for kind in ["results.race", "results.sprint"] {
+        let fps: BTreeMap<String, String> =
+            inputs.iter().filter_map(|(k, f)| Some((k.strip_prefix(kind)?.strip_prefix('/')?.to_string(), f.clone()))).collect();
+        ids.extend(crate::champions::output_ids(tx, kind, &fps)?.into_values());
+    }
+    Ok(tx.query("select constructor_id, driver_id from analysis.event_results
+                 where output_id = any($1) and driver_id is not null and constructor_id is not null group by 1, 2
+                 order by sum(coalesce(points, 0)), array_append(array_agg(position order by position) filter (where session = 'race' and position is not null), 99) desc, 2",
+        &[&ids])?.iter().map(|r| (r.get(0), r.get(1))).collect())
+}
+
+/// The driver replaced in a car: (driver, measured races, measured qualifyings), the one with fewer points first.
+fn lead<'a>(drivers: impl DoubleEndedIterator<Item = (&'a str, usize, usize)>) -> Option<&'a str> {
+    drivers.rev().max_by_key(|d| (d.1, d.2)).map(|d| d.0)
+}
+
 /// Who can be simulated, and in which cars.
 struct Field {
     /// Drivers with a race and a qualifying skill who started, and the car of most of their starts.
@@ -53,8 +75,9 @@ struct Field {
 }
 
 impl Field {
-    fn of(m: &Measured, replay: &Replay) -> Result<Field> {
-        let mut raced = std::collections::BTreeSet::new();
+    /// `points`: the cars and drivers of [`fewest_points`].
+    fn of(m: &Measured, replay: &Replay, points: &[(String, String)]) -> Result<Field> {
+        let mut raced = BTreeSet::new();
         for (measured, race) in replay.races() {
             raced.extend(replay.seats(measured, race)?.into_iter().map(|s| (s.original, s.team)));
         }
@@ -79,9 +102,12 @@ impl Field {
         teams.sort();
         teams.dedup();
         let leads = teams.into_iter().filter_map(|t| {
-            // of equal counts the first name
-            let lead = raced.iter().filter(|x| x.1 == *t).rev().max_by_key(|x| sessions(&x.0, t))?;
-            known(&lead.0).then(|| (t.clone(), lead.0.clone()))
+            let here = points.iter().filter(|(team, d)| team == t && raced.contains(&(d.clone(), t.clone())));
+            let lead = lead(here.map(|(_, d)| {
+                let (race, qualifying) = sessions(d, t);
+                (d.as_str(), race, qualifying)
+            }))?;
+            known(lead).then(|| (t.clone(), lead.to_owned()))
         }).collect();
         Ok(Field { drivers, leads })
     }
@@ -144,6 +170,26 @@ fn save(tx: &mut Transaction, output: i64, season: i64, swaps: &[(Key, Outcome)]
     Ok(())
 }
 
+/// Copies the swaps of the output `old` that are `wanted` or that somebody asked for. Returns the car, the driver replaced and the
+/// driver of each.
+fn copy(tx: &mut Transaction, old: i64, new: i64, wanted: &[Key]) -> Result<BTreeSet<(String, String, String)>> {
+    let column = |f: fn(&Key) -> String| wanted.iter().map(f).collect::<Vec<_>>();
+    let there = tx.query("insert into analysis.driver_swaps
+            select $1, s.season, s.team_id, s.replaced_id, s.driver_id, s.driver_season, s.skills_output, case when w.car is null then s.asked_at end, s.races,
+                   s.average_finish, s.retired_rate, s.place_probs, s.points_p10, s.points_p50, s.points_p90, s.title_probs
+            from analysis.driver_swaps s left join unnest($3::text[], $4::text[], $5::text[]) w(car, replaced, driver)
+                 on (w.car, w.replaced, w.driver) = (s.team_id, s.replaced_id, s.driver_id)
+            where s.output_id = $2 and s.skills_output is null and (w.car is not null or s.asked_at is not null)
+            returning team_id, replaced_id, driver_id",
+        &[&new, &old, &column(|k| k.car.into()), &column(|k| k.replaced.into()), &column(|k| k.driver.into())])?;
+    tx.execute("insert into analysis.driver_swap_races
+            select $1, r.team_id, r.replaced_id, r.driver_id, r.driver_season, r.event_key, r.place_probs, r.retired_prob, r.average_finish, r.points
+            from analysis.driver_swap_races r join analysis.driver_swaps s on s.output_id = $1
+                 and (s.team_id, s.replaced_id, s.driver_id, s.driver_season) = (r.team_id, r.replaced_id, r.driver_id, r.driver_season)
+            where r.output_id = $2", &[&new, &old])?;
+    Ok(there.iter().map(|r| (r.get(0), r.get(1), r.get(2))).collect())
+}
+
 /// Whether the season is over and its numbers are final: its year-end check of the source data is recorded and covers its last race
 /// (`record-sweep`).
 fn is_final(season: i64) -> Result<bool> {
@@ -203,21 +249,18 @@ impl Product for SeasonSwaps {
         let content = content(&m, &data.table(&settings_file(season))?)?;
         tx.execute("insert into analysis.driver_swap_seasons (output_id, season, as_of_event, draws, content) values ($1, $2, $3, $4, $5)",
             &[&out_id, &(season as i32), &target.as_of_event, &(DRAWS as i32), &content])?;
-        if let Some(r) = tx.query_opt("select output_id from analysis.driver_swap_seasons_current where season = $1 and content = $2", &[&(season as i32), &content])? {
-            let old: i64 = r.get(0);
-            tx.execute("insert into analysis.driver_swaps select $1, season, team_id, replaced_id, driver_id, driver_season, skills_output, asked_at, races, average_finish, retired_rate,
-                            place_probs, points_p10, points_p50, points_p90, title_probs
-                        from analysis.driver_swaps where output_id = $2 and skills_output is null", &[&out_id, &old])?;
-            tx.execute("insert into analysis.driver_swap_races select $1, r.team_id, r.replaced_id, r.driver_id, r.driver_season, r.event_key, r.place_probs, r.retired_prob, r.average_finish, r.points
-                        from analysis.driver_swap_races r join analysis.driver_swaps s using (output_id, team_id, replaced_id, driver_id, driver_season)
-                        where r.output_id = $2 and s.skills_output is null", &[&out_id, &old])?;
-            return Ok(());
-        }
         let replay = replay(&m, &settings, None)?;
-        let field = Field::of(&m, &replay)?;
+        let field = Field::of(&m, &replay, &fewest_points(tx, &target.inputs)?)?;
         let mut todo: Vec<Key> = field.drivers.iter().map(|(d, car)| Key { car, replaced: d, driver: d, year: season }).collect();
         for (d, own) in &field.drivers {
             todo.extend(field.leads.iter().filter(|(car, lead)| car != own && lead != d).map(|(car, lead)| Key { car, replaced: lead, driver: d, year: season }));
+        }
+        if let Some(r) = tx.query_opt("select output_id from analysis.driver_swap_seasons_current where season = $1 and content = $2", &[&(season as i32), &content])? {
+            let there = copy(tx, r.get(0), out_id, &todo)?;
+            todo.retain(|k| !there.contains(&(k.car.into(), k.replaced.into(), k.driver.into())));
+        }
+        if todo.is_empty() {
+            return Ok(());
         }
         let seasons = seasons(&replay, &todo)?;
         let outcomes = crate::threads::in_parallel(&seasons, |one| {
@@ -251,6 +294,7 @@ pub fn ask(client: &mut Client, root: &Path, a: &Asked) -> Result<usize> {
         .with_context(|| format!("the races of {} are not simulated", a.season))?;
     let (output, inputs): (i64, Inputs) = (r.get(0), serde_json::from_value(r.get(1))?);
     let m = measured::read(&mut tx, &inputs, a.season)?;
+    let points = fewest_points(&mut tx, &inputs)?;
     let settings: Settings = read_settings(root, a.season)?;
     let guest: Option<(Guest, i64)> = if a.from == a.season { None } else { Some(measured::guest(&mut tx, root, a.season, a.driver, a.from)?) };
     let here: Vec<(String, String)> = tx.query("select team_id, replaced_id from analysis.driver_swaps where output_id = $1 and driver_id = $2 and driver_season = $3",
@@ -259,7 +303,7 @@ pub fn ask(client: &mut Client, root: &Path, a: &Asked) -> Result<usize> {
     let replay = replay(&m, &settings, guest.as_ref().map(|g| &g.0))?;
     let seats: Vec<(String, String)> = match (a.car, a.replacing) {
         (Some(car), Some(d)) => vec![(car.into(), d.into())],
-        _ => Field::of(&m, &replay)?.leads,
+        _ => Field::of(&m, &replay, &points)?.leads,
     };
     let pool = rayon::ThreadPoolBuilder::new().num_threads(crate::threads::count()).build()?;
     let mut made = 0;
@@ -273,4 +317,16 @@ pub fn ask(client: &mut Client, root: &Path, a: &Asked) -> Result<usize> {
         made += 1;
     }
     Ok(made)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lead;
+
+    #[test]
+    fn of_two_equally_measured_the_one_with_fewer_points_is_replaced() {
+        assert_eq!(lead([("sainz", 20, 20), ("albon", 20, 20)].into_iter()), Some("sainz"));
+        assert_eq!(lead([("sainz", 20, 20), ("albon", 20, 21)].into_iter()), Some("albon"));
+        assert_eq!(lead([("sainz", 20, 20), ("albon", 21, 18)].into_iter()), Some("albon"));
+    }
 }

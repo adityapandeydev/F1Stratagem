@@ -59,11 +59,12 @@ the same luck and differ by the drivers alone, whatever the number of threads. T
 one season seen from two sides, simulated once.
 
 **What is stored**, one output per season since 2018 (`driver_swap_seasons`, `driver_swaps`, `driver_swap_races`): every driver in every
-car in the place of its lead (the driver with the most measured races in it), and every driver's own season simulated the same way, to
+car in the place of its lead (the driver with the most measured races in it, then qualifyings, then the fewest points), and every driver's own season simulated the same way, to
 compare with. For each: the chance of every place and of retiring at each race, the average finish over the races finished, the season's
 points (10, 50 and 90 % marks), and the chance of every championship place.
 
-An output carries a hash of everything it was made from, the code included, and is copied while that is the same.
+An output carries a hash of everything it was made from, the simulation's code included. While that is the same its swaps are copied,
+and only those it does not have are simulated.
 
 **Any other swap**, another driver replaced or a driver of another season, is simulated when somebody asks for it: `analysis driver-swap`,
 run by the [job runner](../backend.md#jobs), a few seconds a seat. The latest 2,000 are kept with the season's output.
