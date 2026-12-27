@@ -206,7 +206,7 @@ TIME` does only that, for whatever else reads the data root; `f1data` refuses to
 there. Let the clock only go forward: the forecasts already written stay.
 
 The clock stops before a weekend of a sealed round (`f1data`'s `config/sealed-rounds.json`)
-until `rehearsal-open 2026-21 --data-root ... --source data/sealed/2026-21-22` opens it and
+until `rehearsal-open 2026-21 --data-root ... --source FOLDER` opens it and
 names the folder that keeps it; its sessions then appear one by one.
 
 To rehearse trouble: `"withhold": {"2026-20-4": "2026-11-08T06:00Z"}` in `REHEARSAL.json`
