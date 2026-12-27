@@ -108,6 +108,6 @@ export const titleForecast = method({ id: 'title-forecast', area: 'Weekend', car
   ['When it is made', 'Before each weekend and after each race.'],
   ['What it does not know', 'Upgrades to come, and penalties not yet given.']] })
 export const weekendStakes = method({ id: 'weekend-stakes', area: 'Weekend', card: 'What the race can change', at: '/', parts: () => [
-  ['The bar', "From a driver's points before the weekend to the points with a win; on a sprint weekend with both wins."],
-  ['The mark', "The points before the weekend and those the newest race forecast gives the driver on average. A sprint's points are not in it."],
+  ['The bar', "From a driver's points before the weekend to the points with a win; on a sprint weekend with both wins. Once the sprint's official result is published, from the points with the sprint's to the points with a win in the race."],
+  ['The mark', "The points at the start of the bar and those the newest race forecast gives the driver on average. A sprint still to come is not in it."],
   ['The figure on the right', 'The points the driver gains in the race on average over the same simulated races.']] })

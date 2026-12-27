@@ -605,6 +605,19 @@ func TestDriverSwapCommand(t *testing.T) {
 	}
 }
 
+// The forecasts go out first; then the sprint's result a capture brought, which counts before its race.
+func TestACapturePublishesTheSprint(t *testing.T) {
+	c, _ := commands.Default().Get("predictor.capture")
+	if len(c.Then) != 2 || !c.Then[0].First || c.Then[0].Command != "forecasts.publish" || c.Then[1].Command != "analysis.generate" {
+		t.Fatalf("%+v", c.Then)
+	}
+	generate, _ := commands.Default().Get("analysis.generate")
+	args := c.Then[1].Request(map[string]string{"event": "2027-02"})
+	if got := strings.Join(generate.Argv("ROOT", args)[1:], " "); got != "generate --kind results.sprint --no-cloud-sync" {
+		t.Fatal(got)
+	}
+}
+
 func TestRaceDownloadCommand(t *testing.T) {
 	t.Setenv("F1DATA_PYTHON", `C:\venv\python.exe`)
 	dl, ok := commands.Default().Get("f1data.race-download")

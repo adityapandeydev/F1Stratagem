@@ -30,7 +30,10 @@ export function WeekendPage() {
   // a session of something else on the feed (a test) is shown without the calendar's weekend
   const own = next && (!current || !snap.event || snap.event.season === next.season && snap.event.round === next.weekend.round) ? next : null
   const season = own?.season, round = own?.weekend.round
-  const stakes = useApi(async signal => near && season && round ? await getJson<WeekendStakes>(`/api/v1/seasons/${season}/rounds/${round}/stakes`, signal) : null, [near, season, round])
+  // the sprint's official result comes some hours after it: asked for every quarter of an hour until the race
+  const sprint = sessions.find(s => s.name === 'Sprint'), sprintRun = !!sprint && sessionOver(sprint, now)
+  const turn = sprintRun && !sessions.some(s => s.name === 'Race' && Date.parse(s.start_utc) <= now) ? Math.floor(now / 900_000) : 0
+  const stakes = useApi(async signal => near && season && round ? await getJson<WeekendStakes>(`/api/v1/seasons/${season}/rounds/${round}/stakes`, signal) : null, [near, season, round, turn])
   const shades = useMemo(() => shadesOf(stakes.status === 'ok' ? stakes.data : null, snap), [stakes, snap])
   const forecast = useForecast(near ? season : undefined, round), titles = useTitleChances(near ? season : undefined)
   useTitle(next?.weekend.name, 'Weekend')
@@ -39,7 +42,7 @@ export function WeekendPage() {
   const outlook = (places: Map<string, number>, first?: string) => own && w && <>
     <RaceForecast day={raceDay(own)} forecast={forecast} shades={shades} season={own.season} now={places} started={begun('Race')}/>
     <div className="gap-[inherit] grid grid-cols-2 upto-960:grid-cols-[minmax(0,1fr)]"><PoleForecast forecast={forecast} shades={shades} season={own.season} frozen={begun('Qualifying')} first={first}/><TrackFacts circuit={w.circuit.id} place={w.circuit.locality} day={raceDay(own)}/>
-      {w.round && <Stakes got={stakes.status === 'ok' ? stakes.data ? { status: 'ok', data: stakes.data } : { status: 'loading' } : stakes} shades={shades} season={own.season} day={raceDay(own)} forecast={forecast}/>}<TitleForecast chances={titles} shades={shades} season={own.season} round={w.round} day={raceDay(own)}/></div>
+      {w.round && <Stakes got={stakes.status === 'ok' ? stakes.data ? { status: 'ok', data: stakes.data } : { status: 'loading' } : stakes} shades={shades} season={own.season} day={raceDay(own)} forecast={forecast} sprintRun={sprintRun}/>}<TitleForecast chances={titles} shades={shades} season={own.season} round={w.round} day={raceDay(own)}/></div>
   </>
   const page = (id: string, cards: ReactNode) => <main id="weekend" className="weekend" aria-labelledby="weekend-title"><Hold id={id}>{cards}</Hold></main>
   // the feed turns to the first session before it starts: the countdown runs to its end all the same

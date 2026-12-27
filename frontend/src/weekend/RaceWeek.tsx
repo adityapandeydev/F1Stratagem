@@ -122,7 +122,7 @@ export function TrackFacts({ circuit, place, day }: { circuit: string; place: st
 }
 
 /** What the weekend can change in the championship: the first six, their points today, on average after the simulated races and with a full weekend. */
-export function Stakes({ got, shades, season, day, forecast }: { forecast?: WeekendForecast | null; got: ApiState<WeekendStakes>; shades: Shades; season: number; day: string }) {
+export function Stakes({ got, shades, season, day, forecast, sprintRun }: { sprintRun: boolean; forecast?: WeekendForecast | null; got: ApiState<WeekendStakes>; shades: Shades; season: number; day: string }) {
   const d = got.status === 'ok' ? got.data : null, shown = d?.drivers.slice(0, 6) ?? [], lo = shown.at(-1)?.points ?? 0, hi = (shown[0]?.points ?? 0) + (d?.most ?? 0), span = Math.max(1, hi - lo)
   const expected = racePoints(forecast)
   const x = (v: number) => 4 + (v - lo) / span * 92
@@ -140,7 +140,7 @@ export function Stakes({ got, shades, season, day, forecast }: { forecast?: Week
           <span className="absolute top-6.25 -translate-x-1/2 text-[12px] font-bold tabular-nums" style={{ left: `${x(s.points)}%` }}>{fmt(s.points)}</span>
           <span className="absolute top-6.25 -translate-x-full upto-760:hidden text-muted text-[12px] tabular-nums" style={{ left: `${x(s.points + d.most)}%` }}>{fmt(s.points + d.most)}</span>
         </div>{expected.size > 0 && <b className="leading-5.5 text-right text-[16px] font-[650] tabular-nums">{expected.has(s.id) ? `+${Math.round(expected.get(s.id)!)}` : '–'}</b>}</li>)}</ol>
-      <p className="mt-3 mb-3 text-muted text-[12.5px]">From today’s points to {d.sprint ? 'a win in the sprint and the race' : 'a win'}.{expected.size > 0 && ' The mark and the figure on the right: the points our simulated races give on average.'}</p></>}
+      <p className="mt-3 mb-3 text-muted text-[12.5px]">From today’s points to {d.sprint ? 'a win in the sprint and the race' : 'a win'}.{d.sprint && sprintRun && ' The sprint is over; its points are added here once its official result is published.'}{expected.size > 0 && ' The mark and the figure on the right: the points our simulated races give on average.'}</p></>}
     <span className="mt-auto"/>{shown.length > 0 && <Method m={weekendStakes}/>}
   </Card>
 }

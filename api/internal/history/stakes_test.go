@@ -13,3 +13,18 @@ func TestWeekendStakes(t *testing.T) {
 		t.Error("before the first race there is nothing to change")
 	}
 }
+
+func TestStakesAfterTheSprint(t *testing.T) {
+	before := []DriverStakes{{ID: "ant", Position: 1, Points: 198, Team: "Mercedes"}, {ID: "ver", Position: 2, Points: 192, Team: "Red Bull"}, {ID: "nor", Position: 3, Points: 190, Team: "McLaren"}}
+	got := afterSprint(before, []sprintResult{{ID: "nor", Team: "McLaren", Points: 8}, {ID: "ver", Team: "Racing Bulls", Points: 7}, {ID: "new", Name: "A New", Team: "Audi", Code: "NEW"}, {ID: "ant", Team: "Mercedes"}})
+	order := ""
+	for i, d := range got {
+		if order += d.ID + " "; d.Position != i+1 {
+			t.Errorf("%s in place %d, want %d", d.ID, d.Position, i+1)
+		}
+	}
+	// ant and nor have 198 each: ant was ahead
+	if order != "ver ant nor new " || got[0].Points != 199 || got[0].Team != "Racing Bulls" || got[2].Points != 198 || got[3].Points != 0 || got[3].Code != "NEW" {
+		t.Errorf("the points with the sprint's: %+v", got)
+	}
+}

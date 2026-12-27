@@ -552,6 +552,47 @@ func TestASprintBeforeItsRaceIsNotTheLatestEvent(t *testing.T) {
 		t.Fatalf("next points at a weekend without a race: %s", *last.Next)
 	}
 	want(t, b.do("GET", "/api/v1/events/2024-03", ""), 404, "not_found")
+	if races := get[history.RacesResponse](t, b, "/api/v1/seasons/2024/races", "season-races").Races; len(races) != 2 {
+		t.Fatalf("a race of the season that was not run: %+v", races)
+	}
+}
+
+// The points before a race have its sprint's in them as soon as its result is published.
+func TestTheSprintCountsBeforeItsRace(t *testing.T) {
+	e := newHistory(t)
+	f := &fixture{t: t, e: e, ctx: context.Background()}
+	if err := e.pool.QueryRow(f.ctx, `select max(id) from analysis.jobs`).Scan(&f.job); err != nil {
+		t.Fatal(err)
+	}
+	f.exec(`with c as (insert into ref.circuits(id, name, country) values ('test_track', 'Test Track', 'Nowhere') returning id)
+		insert into ref.calendar_events(season, planned_round, round, name, circuit_id, race_date, sessions, origin, source)
+		select 2024, 3, 3, 'Test Grand Prix', id, '2024-03-24', '[{"name": "Sprint", "start_utc": "2024-03-23T03:00:00Z"}, {"name": "Race", "start_utc": "2024-03-24T03:00:00Z"}]', 'planned', 'test' from c`)
+	s := history.NewStore(e.pool)
+	before, err := s.Stakes(f.ctx, 2024, 3)
+	if err != nil || !before.Sprint || before.Most != 34 || len(before.Drivers) != 3 {
+		t.Fatalf("before the sprint: %+v %v", before, err)
+	}
+	points := map[string]float64{}
+	for _, d := range before.Drivers {
+		points[d.ID] = d.Points
+	}
+	e5 := ev{"2024-03", 2024, 3, "Test Grand Prix", "test_track", "2024-03-24"}
+	sp := f.output("results.sprint", e5.key, true)
+	f.result(sp, "sprint", e5, ham, mer, 1, 8)
+	f.result(sp, "sprint", e5, ver, rbr, 2, 7)
+	after := get[history.WeekendStakes](t, e.browser(), "/api/v1/seasons/2024/rounds/3/stakes", "weekend-stakes")
+	if after.Sprint || after.Most != 26 || len(after.Drivers) != 3 {
+		t.Fatalf("after the sprint: %+v", after)
+	}
+	for _, d := range after.Drivers {
+		if won := d.Points - points[d.ID]; won != map[string]float64{"hamilton": 8, "max_verstappen": 7}[d.ID] {
+			t.Errorf("%s gained %v", d.ID, won)
+		}
+	}
+	f.result(f.output("results.race", e5.key, true), "race", e5, ver, rbr, 1, 25)
+	if sprint := get[history.ResultsResponse](t, e.browser(), "/api/v1/events/2024-03/results?session=sprint", "event-results"); len(sprint.Results) != 2 {
+		t.Fatalf("with its race the sprint is there as ever: %+v", sprint)
+	}
 }
 
 func TestHistoryDirectory(t *testing.T) {

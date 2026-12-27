@@ -273,7 +273,7 @@ through a shell.
 | Command | Runs | Attempts | Timeout |
 |---|---|---|---|
 | `f1data.race-download` | `f1data race download EVENT`, then `analysis.generate` | 3, 15 min apart | 12 h |
-| `predictor.capture` | `predictor weekend capture EVENT`: every forecast that is due, then `forecasts.publish` | 1 | 8 h |
+| `predictor.capture` | `predictor weekend capture EVENT`: every forecast that is due, then `forecasts.publish` and the sprint's result (`analysis.generate kind=results.sprint`), which counts on the Weekend page before its race | 1 | 8 h |
 | `predictor.score` | `predictor weekend score EVENT`, then `predictor.titles` | 1 | 8 h |
 | `predictor.titles` | `predictor weekend titles`, then `forecasts.publish` | 2 | 1 h |
 | `predictor.calendar` | `predictor calendar simulate EVENT`, then `calendar.import` | 2 | 2 h |

@@ -420,6 +420,8 @@ func Forecasts() []Command {
 	}
 	// a finished forecast goes on the site at once, before the longer jobs that wait
 	publish := FollowUp{Command: "forecasts.publish", Carry: map[string]string{"event": "event"}, First: true}
+	// a capture brings the sprint's result: the points before the race change the day before it
+	sprint := FollowUp{Command: "analysis.generate", Args: map[string]string{"kind": "results.sprint"}}
 	return []Command{
 		predictor(Command{
 			Name:        "predictor.capture",
@@ -430,7 +432,7 @@ func Forecasts() []Command {
 			Partial:     []int{TryLater},
 			Timeout:     8 * time.Hour,
 			Argv:        weekend("capture", ofEvent),
-			Then:        []FollowUp{publish},
+			Then:        []FollowUp{publish, sprint},
 		}),
 		predictor(Command{
 			Name:        "predictor.score",
