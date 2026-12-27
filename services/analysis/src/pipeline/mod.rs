@@ -16,7 +16,7 @@ pub mod versions;
 
 use anyhow::Result;
 
-pub use fingerprint::{fingerprint, Inputs};
+pub use fingerprint::Inputs;
 pub use plan::{plan, PlanItem, Status};
 pub use seal::{is_closed, is_sealed};
 pub use versions::DataVersions;
@@ -63,7 +63,7 @@ pub fn products() -> Vec<Box<dyn Product>> {
     use crate::history::results::EventTable;
     use crate::history::standings::{Standings, StandingsNotes};
     use crate::history::groups::GroupStandings;
-    use crate::timing::race_pace::{RacePaceRace, RacePaceSeason};
+    use crate::timing::race_pace::RacePaceRace;
     use crate::timing::session_laps::SessionLaps;
     use crate::history::stats::Stats;
     vec![Box::new(EventTable::race()), Box::new(EventTable::sprint()), Box::new(EventTable::qualifying()),
@@ -102,7 +102,6 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(crate::team_quali::TeamQualifyingPace::new()),
         Box::new(crate::teammates::race_history::TeammatesRaceHistory::new()),
         Box::new(RacePaceRace::new()),
-        Box::new(RacePaceSeason::new()),
         // after circuits.facts and pace.race: reads their exact outputs by fingerprint
         Box::new(crate::circuit_race_laps::CircuitRaceLaps),
         // after pace.race: reads the exact pace.race output its fingerprint names (made earlier in the same run)

@@ -21,7 +21,7 @@ use nalgebra::{DMatrix, DVector};
 use postgres::Transaction;
 
 use crate::car_race::percentile;
-use crate::fastest_drivers::{best_three, enough, fit, spread, years, FastestDrivers, Fit, Model, Pair, People, Year, SESSIONS};
+use crate::fastest_drivers::{best_three, enough, fit, spread, years, FastestDrivers, Fit, Pair, People, Year, SESSIONS};
 use crate::normals::Normals;
 use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
 use crate::skills::STARTED;
@@ -139,7 +139,7 @@ fn typical(key: &str, of: &BTreeMap<String, Vec<Year>>, t: &Table, knots: &[f64]
 
 /// One session's typical careers (by year in F1, by age), from a fit that assumes nothing about age or first seasons.
 fn typicals(session: &str, pairs: &[Pair], who: &People, first: &dyn Fn(&str, i64) -> i64) -> Result<[Option<Typical>; 2]> {
-    let plain = fit(pairs, who, Model { age: false, debut: false, ..Model::site() })?;
+    let plain = fit(pairs, who, false)?;
     let of = years(pairs, who, &plain);
     let t = table(&format!("{session}/plain"), &plain, &of, TYPICAL_DRAWS)?;
     Ok([
@@ -239,7 +239,7 @@ impl Product for Careers {
             }
             let usual: BTreeMap<i64, [f64; 3]> = typical[0].iter().flat_map(|t| t.at.iter().map(|x| (x.0, x.1))).collect();
 
-            let fit = fit(pairs, &who, Model::site())?;
+            let fit = fit(pairs, &who, true)?;
             let of = years(pairs, &who, &fit);
             let t = table(session, &fit, &of, DRAWS)?;
             let mut seen: BTreeMap<(&str, i64), i64> = BTreeMap::new();

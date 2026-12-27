@@ -89,7 +89,7 @@ fn conditions(archive: &Archive, session_id: &str) -> Result<(String, String)> {
     let label = |wet: usize, all: usize| if all == 0 { "unknown" } else if wet > 0 { "wet or mixed" } else { "dry" }.to_string();
     Ok((
         label(laps.iter().filter(|l| l.is_wet_tyre()).count(), laps.len()),
-        label(fit.iter().filter(|(l, _, _)| l.is_wet_tyre()).count(), fit.len()),
+        label(fit.iter().filter(|(l, _)| l.is_wet_tyre()).count(), fit.len()),
     ))
 }
 

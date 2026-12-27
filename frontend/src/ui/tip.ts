@@ -114,7 +114,7 @@ export function passClick(el: Element) {
 }
 
 /** The whole tooltip as one line, for screen readers. */
-export function said(t: Tip): string {
+function said(t: Tip): string {
   if (typeof t === 'string') return t
   return [[t.who, t.side].filter(Boolean).join(', '), t.why, t.text, [t.big, t.say].filter(Boolean).join(' '), t.tyre?.text, t.flag,
     t.steps?.map(([v, l]) => `${l} ${v}`).join(', '), t.rows?.map(([l, v]) => v == null ? l : `${l} ${v}`).join(', '), t.foot].filter(Boolean).join('. ')

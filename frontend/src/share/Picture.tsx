@@ -14,7 +14,7 @@ export type Picture = {
 }
 
 /** The address a picture sends people back to. */
-export const here = () => location.host + location.pathname.replace(/\/$/, '')
+const here = () => location.host + location.pathname.replace(/\/$/, '')
 
 /** The frame of every shared picture: who made it and when on top, what it says and the way back at the bottom. `team`: the
  *  colour of `colour()` it is lit with, instead of the site's. */

@@ -10,7 +10,6 @@
 //! Sprint laps are judged by the same rules. Qualifying laps are not race laps (`excluded` = not_a_race) and carry
 //! their part of qualifying (Q1-Q3, SQ1-SQ3) when the session's parts can be established.
 
-use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
 
@@ -33,7 +32,6 @@ pub enum Excluded {
     UnknownCompound,
     Deleted,
     NotAccurate,
-    AfterNeutral,
     Traffic,
     UnknownTraffic,
     NoTyreAge,
@@ -50,7 +48,6 @@ impl Excluded {
             Excluded::UnknownCompound => "unknown_compound",
             Excluded::Deleted => "deleted",
             Excluded::NotAccurate => "not_accurate",
-            Excluded::AfterNeutral => "after_neutral",
             Excluded::Traffic => "traffic",
             Excluded::UnknownTraffic => "unknown_traffic",
             Excluded::NoTyreAge => "no_tyre_age",
@@ -59,18 +56,10 @@ impl Excluded {
     }
 }
 
-fn is_neutralised(lap: &Lap) -> bool {
-    lap.track_status.as_deref().is_some_and(|s| s.contains(['4', '5', '6', '7']))
-}
-
 /// Each lap of one session judged by the standard lap rules: `None` when clean.
 /// The rules and their settings are the method's own ([`RaceFilter::standard`]).
 pub fn judge(session: &[Lap], gaps: &[[Gap; 3]]) -> Vec<Option<Excluded>> {
     let f = RaceFilter::standard();
-    let neutral: BTreeSet<u32> = session.iter().filter(|l| is_neutralised(l)).map(|l| l.lap_number).collect();
-    let after_neutral = |n: u32| {
-        f.skip_after_neutral > 0 && neutral.range(n.saturating_sub(f.skip_after_neutral)..n).next().is_some()
-    };
     session
         .iter()
         .enumerate()
@@ -94,8 +83,6 @@ pub fn judge(session: &[Lap], gaps: &[[Gap; 3]]) -> Vec<Option<Excluded>> {
                 Excluded::Deleted
             } else if f.accurate_only && !lap.accurate {
                 Excluded::NotAccurate
-            } else if after_neutral(lap.lap_number) {
-                Excluded::AfterNeutral
             } else {
                 let traffic = f.min_gap_s.and_then(|min| {
                     let status: Vec<Option<bool>> = gaps[i].iter().map(|g| g.clear_of(min)).collect();
@@ -274,6 +261,8 @@ impl Product for SessionLaps {
 mod tests {
     use super::*;
     use crate::archive::Archive;
+    use std::collections::BTreeSet;
+
     use crate::pace::race_laps;
 
     fn lap(driver: &str, n: u32, end: f64) -> Lap {
@@ -374,8 +363,8 @@ mod tests {
                 .collect();
             let pace: BTreeSet<(String, u32)> = race_laps(&session, &RaceFilter::standard())
                 .into_iter()
-                .filter(|(l, _, _)| l.tyre_life.is_some())
-                .map(|(l, _, _)| (l.driver.clone(), l.lap_number))
+                .filter(|(l, _)| l.tyre_life.is_some())
+                .map(|(l, _)| (l.driver.clone(), l.lap_number))
                 .collect();
             assert!(!pace.is_empty(), "{event} {kind}: no laps kept");
             assert_eq!(ours, pace, "{event} {kind}");
@@ -403,8 +392,8 @@ mod tests {
                 .collect();
             let pace: BTreeSet<(String, u32)> = race_laps(&session, &RaceFilter::standard())
                 .into_iter()
-                .filter(|(l, _, _)| l.tyre_life.is_some())
-                .map(|(l, _, _)| (l.driver.clone(), l.lap_number))
+                .filter(|(l, _)| l.tyre_life.is_some())
+                .map(|(l, _)| (l.driver.clone(), l.lap_number))
                 .collect();
             assert_eq!(ours, pace, "{}", s.session_id);
             sessions += 1;

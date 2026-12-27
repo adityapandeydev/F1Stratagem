@@ -65,24 +65,6 @@ pub struct TeamRow {
     pub s_gap_pct: Option<f64>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct SeasonRow {
-    pub measure: &'static str,
-    pub as_of: String,
-    pub view: &'static str,
-    pub team: String,
-    pub events: usize,
-    pub mean_pct: f64,
-    pub median_pct: f64,
-    pub mean_s: Option<f64>,
-    pub median_s: Option<f64>,
-    pub rebased_mean_pct: f64,
-    pub rebased_median_pct: f64,
-    pub rebased_mean_s: Option<f64>,
-    pub rebased_median_s: Option<f64>,
-    pub events_in_view: usize,
-}
-
 pub fn segment_order(s: &str) -> u8 {
     match s {
         "Q2" => 1,

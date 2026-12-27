@@ -33,7 +33,7 @@ export const rgb = (colour: string): V3 => {
 }
 /** Sequential ramp (slow or low gear to fast or high gear): one hue, dim to bright. */
 export const RAMP = ['#2a2f6e', '#3646a8', '#4a66e0', '#6f8cff', '#9fb3ff', '#d2dcff']
-export const ramp = (f: number): V3 => { const x = Math.max(0, Math.min(1, f)) * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(x)), a = hex(RAMP[i]), b = hex(RAMP[i + 1]); return a.map((v, k) => v + (b[k] - v) * (x - i)) as V3 }
+const ramp = (f: number): V3 => { const x = Math.max(0, Math.min(1, f)) * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(x)), a = hex(RAMP[i]), b = hex(RAMP[i + 1]); return a.map((v, k) => v + (b[k] - v) * (x - i)) as V3 }
 
 /** Where along the outline (in its points) every place of the road is, so that a metre driven is a metre of road: in points
  *  of the outline, and as a share of its length. The outline has a

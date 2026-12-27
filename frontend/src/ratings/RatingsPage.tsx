@@ -178,6 +178,6 @@ function RaceRatings({ round, season }: { round: number; season: RatingsSeasonRe
     </Card>
     <DriveCard d={sel} race={d.race} line={line} year={d.season} pickers={<span className="analysis-pickers inline-flex"><ChampionshipPicker docked={false} label="Driver" caption={sel.driver.name} value={sel.driver.id} options={d.drivers.map(x => ({ id: x.driver.id, label: x.driver.name }))} onChange={setOpen}/></span>}
       method={<Method m={ratingsDrive} c={{ rules: d.rules, race: sel, year: d.season }}/>}/>
-    <RaceHeadToHead key={round} drivers={rated} race={d.race} year={d.season} line={line}/>
+    <RaceHeadToHead key={round} drivers={rated} year={d.season} line={line}/>
   </>
 }

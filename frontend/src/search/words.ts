@@ -5,7 +5,7 @@ export const fold = (s: string) => Array.from(s, plain).join('')
 export const wordsOf = (s: string) => fold(s).split(/[^a-z0-9]+/).filter(Boolean)
 
 /** How well a typed word fits a word: 3 the whole word, 2 its beginning, 0 not at all. */
-export const fit = (typed: string, word: string) => word === typed ? 3 : word.startsWith(typed) ? 2 : 0
+const fit = (typed: string, word: string) => word === typed ? 3 : word.startsWith(typed) ? 2 : 0
 export const best = (typed: string, words: string[]) => { let b = 0; for (const w of words) { const f = fit(typed, w); if (f > b) b = f; if (b === 3) break } return b }
 
 /** A text in pieces, those that were typed marked. */

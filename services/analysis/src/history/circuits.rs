@@ -18,7 +18,6 @@ use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
 
 pub const FACTS: &str = include_str!("../../../../packages/f1data/src/f1data/config/history/circuit-facts.csv");
 pub const LAYOUT_EVENTS: &str = "track-layouts/events.csv";
-pub const LAYOUT_VERSIONS: &str = "track-layouts/versions.csv";
 
 const CIRCUIT: usize = 1;
 const DATE: usize = 2;

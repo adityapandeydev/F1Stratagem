@@ -29,14 +29,10 @@ pub const STRONG_SD: f64 = 0.25;
 #[derive(Debug, Clone)]
 pub struct RaceDriver {
     pub driver: String,
-    pub code: String,
     pub team: String,
     pub gap_pct: f64,
-    pub gap_s: f64,
     pub m2: f64,
-    /// Laps in the final race pace fit, and of those on intermediate or wet tyres; share = wet / laps.
-    pub laps: i32,
-    pub wet_laps: i32,
+    /// The share of the laps in the final race pace fit on intermediate or wet tyres.
     pub share: f64,
 }
 
@@ -356,22 +352,18 @@ pub fn race_drivers<C: GenericClient>(c: &mut C, pace_output: i64) -> Result<(Ve
     let r = c.query_one("select counted, percent_base_s from analysis.race_pace where output_id = $1", &[&pace_output])?;
     let (counted, base): (bool, Option<f64>) = (r.get(0), r.get(1));
     let drivers = c
-        .query("select driver_id, driver_code, team_id, gap_pct, gap_s, interval_pct_lo, interval_pct_hi, laps, wet_laps
+        .query("select driver_id, team_id, gap_pct, interval_pct_lo, interval_pct_hi, laps, wet_laps
                 from analysis.race_pace_drivers where output_id = $1 and driver_id is not null order by position", &[&pace_output])?
         .iter()
         .map(|x| {
-            let (lo, hi): (Option<f64>, Option<f64>) = (x.get(5), x.get(6));
-            let (laps, wet): (i32, Option<i32>) = (x.get(7), x.get(8));
+            let (lo, hi): (Option<f64>, Option<f64>) = (x.get(3), x.get(4));
+            let (laps, wet): (i32, Option<i32>) = (x.get(5), x.get(6));
             let wet = wet.context("race pace output without wet-lap counts")?;
             Ok(RaceDriver {
                 driver: x.get(0),
-                code: x.get(1),
-                team: x.get::<_, Option<String>>(2).unwrap_or_default(),
-                gap_pct: x.get(3),
-                gap_s: x.get(4),
+                team: x.get::<_, Option<String>>(1).unwrap_or_default(),
+                gap_pct: x.get(2),
                 m2: skills::range_var(hi.zip(lo).map(|(h, l)| h - l)),
-                laps,
-                wet_laps: wet,
                 share: if laps > 0 { wet as f64 / laps as f64 } else { 0.0 },
             })
         })

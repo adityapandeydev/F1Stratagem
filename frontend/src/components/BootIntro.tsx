@@ -24,7 +24,7 @@ export const shouldShowIntro = () => showIntro
 
 const DUR = 2500
 /** When the page starts to rise in behind the boot (ms). */
-export const REVEAL_AT = 1850
+const REVEAL_AT = 1850
 const T = {
   arcs: [0, 280], ticks: [250, 330], enter: [250, 350], lap: [350, 1000], carOut: [1000, 1060], inner: [960, 1340],
   hub: [1270, 1380], flash: [1330, 1520], f1: [1360, 1480], rule: [1400, 1500], name: [1430, 1720], sweep: [1460, 1720],

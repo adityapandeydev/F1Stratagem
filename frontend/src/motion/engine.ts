@@ -32,7 +32,7 @@ let seen: IntersectionObserver | null = null
 /** The card an element belongs to; outside the cards, the block of the page. */
 const unitOf = (el: Element) => el.closest('.route-panel .card') ?? el.closest('.route-panel main > *, .route-panel [data-layer] > *')
 const isUnit = (el: Element) => el.classList.contains('card') ? !el.parentElement?.closest('.card') : !el.querySelector('.card') && !el.hasAttribute('data-layer')
-export function unitsIn(root: ParentNode): HTMLElement[] {
+function unitsIn(root: ParentNode): HTMLElement[] {
   const all = [...root.querySelectorAll<HTMLElement>('.card, main > *, [data-layer] > *')]
   if (root instanceof HTMLElement && root.matches('[data-layer]')) for (const c of root.children) if (!all.includes(c as HTMLElement)) all.push(c as HTMLElement)
   return all.filter(isUnit)

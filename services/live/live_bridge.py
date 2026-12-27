@@ -277,7 +277,7 @@ class State:
         self.counts: dict[str, int] = {}
         self.last_message = 0.0
 
-    def apply(self, topic: str, data, ts=None):
+    def apply(self, topic: str, data):
         with self.lock:
             self.counts[topic] = self.counts.get(topic, 0) + 1
             self.last_message = self.now().timestamp()
@@ -417,7 +417,7 @@ class Bridge(SignalRClient):
                 for topic, data in (msg.result or {}).items():
                     self.state.apply(topic, data)
             elif isinstance(msg, list) and len(msg) >= 2:
-                self.state.apply(msg[0], msg[1], msg[2] if len(msg) > 2 else None)
+                self.state.apply(msg[0], msg[1])
         except Exception:
             LOG.exception("could not apply a live-timing message")
 

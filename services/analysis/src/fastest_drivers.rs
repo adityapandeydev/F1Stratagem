@@ -13,8 +13,7 @@
 //!
 //! Skill. gap(a, b) = step(season) x (skill b - skill a). A driver's skill in a season = their own level (prior SD 1 step, changing
 //! by [`DRIFT`] steps a year) + an age curve (straight lines between [`AGES`], smooth) + an effect of the first two seasons. All
-//! solved together. The settings and each part were chosen by how well they predict pairs of teammates left out
-//! ([`cross_validate`], `analysis fastest-drivers-check`).
+//! solved together. The settings and each part were chosen by how well they predict pairs of teammates left out.
 //!
 //! The ranking. A season's figure is the skill against the mean of that season's drivers (those with five or more comparisons), so
 //! a steady change of the whole field, which cannot be told from a steady change with age, does not enter. Best three: three
@@ -45,7 +44,7 @@ const AGE_BEND: f64 = 0.5;
 /// Prior SD of a knot of the age curve, and of a first-season effect (steps).
 const AGE_SD: f64 = 2.0;
 const DEBUT_SD: f64 = 1.0;
-/// The step where the model gives every era the same one (the check's comparison).
+/// The step of a season with too few pairs around it to measure one.
 const ONE_STEP: f64 = 0.375;
 /// Comparisons a pair needs to count in an era's step, and a driver needs for a measured season.
 const MIN_PAIR: i64 = 5;
@@ -80,26 +79,6 @@ pub struct People {
 impl People {
     fn age(&self, d: &str, season: i64) -> f64 {
         self.born.get(d).map_or(28.0, |b| season as f64 + 0.5 - b).clamp(AGES[0], AGES[AGES.len() - 1])
-    }
-}
-
-/// What the model holds; the site uses [`Model::site`], the others are the check's comparisons.
-#[derive(Debug, Clone, Copy)]
-pub struct Model {
-    /// Skills in steps of their era (otherwise the same step for every season).
-    pub era: bool,
-    pub age: bool,
-    pub debut: bool,
-    pub drift: f64,
-}
-
-impl Model {
-    pub fn site() -> Self {
-        Model { era: true, age: true, debut: true, drift: DRIFT }
-    }
-
-    fn step(&self, pairs: &[Pair], season: i64) -> f64 {
-        if self.era { spread(pairs, season).unwrap_or(ONE_STEP) } else { ONE_STEP }
     }
 }
 
@@ -157,27 +136,29 @@ pub struct Fit {
     at: BTreeMap<(String, i64), usize>,
     pub(crate) beta: DVector<f64>,
     pub(crate) chol: Cholesky<f64, Dyn>,
-    model: Model,
+    /// Whether the age curve and the first two seasons are in the fit.
+    ages: bool,
 }
 
 impl Fit {
     fn terms(&self, level: usize, d: &str, season: i64, who: &People) -> Terms {
-        terms(&self.model, self.at.len(), level, d, season, who)
+        terms(self.ages, self.at.len(), level, d, season, who)
     }
 }
 
 /// `n`: the driver-seasons, whose levels come first among the parameters; `level`: the place of this one's.
-fn terms(m: &Model, n: usize, level: usize, d: &str, season: i64, who: &People) -> Terms {
+fn terms(ages: bool, n: usize, level: usize, d: &str, season: i64, who: &People) -> Terms {
     let mut t = vec![(level, 1.0)];
-    if m.age {
-        let x = who.age(d, season);
-        let i = AGES.iter().rposition(|k| *k <= x).unwrap_or(0).min(AGES.len() - 2);
-        let f = (x - AGES[i]) / (AGES[i + 1] - AGES[i]);
-        t.push((n + i, 1.0 - f));
-        t.push((n + i + 1, f));
+    if !ages {
+        return t;
     }
+    let x = who.age(d, season);
+    let i = AGES.iter().rposition(|k| *k <= x).unwrap_or(0).min(AGES.len() - 2);
+    let f = (x - AGES[i]) / (AGES[i + 1] - AGES[i]);
+    t.push((n + i, 1.0 - f));
+    t.push((n + i + 1, f));
     let years = season - who.debut.get(d).copied().unwrap_or(season);
-    if m.debut && (0..2).contains(&years) {
+    if (0..2).contains(&years) {
         t.push((n + AGES.len() + years as usize, 1.0));
     }
     t
@@ -195,17 +176,18 @@ fn minus(b: Terms, a: Terms) -> Terms {
     t.into_iter().filter(|x| x.1 != 0.0).collect()
 }
 
-pub fn fit(pairs: &[Pair], who: &People, model: Model) -> Result<Fit> {
+/// `ages`: with the age curve and the effect of the first two seasons.
+pub fn fit(pairs: &[Pair], who: &People, ages: bool) -> Result<Fit> {
     let keys: BTreeSet<(String, i64)> = pairs.iter().flat_map(|p| [(p.a.clone(), p.season), (p.b.clone(), p.season)]).collect();
     let at: BTreeMap<(String, i64), usize> = keys.into_iter().zip(0..).collect();
     let n = at.len();
     let p = n + AGES.len() + 2;
     let seasons: BTreeSet<i64> = pairs.iter().map(|p| p.season).collect();
-    let steps: BTreeMap<i64, f64> = seasons.into_iter().map(|s| (s, model.step(pairs, s))).collect();
+    let steps: BTreeMap<i64, f64> = seasons.into_iter().map(|s| (s, spread(pairs, s).unwrap_or(ONE_STEP))).collect();
     let mut m = DMatrix::<f64>::zeros(p, p);
     let mut b = DVector::<f64>::zeros(p);
     for x in pairs {
-        let of = |d: &String| terms(&model, n, at[&(d.clone(), x.season)], d, x.season, who);
+        let of = |d: &String| terms(ages, n, at[&(d.clone(), x.season)], d, x.season, who);
         let row = minus(of(&x.b), of(&x.a));
         let k = steps[&x.season];
         for &(i, vi) in &row {
@@ -220,7 +202,7 @@ pub fn fit(pairs: &[Pair], who: &People, model: Model) -> Result<Fit> {
     for ((d, s), &i) in &at {
         match last {
             Some((ld, ls, j)) if ld == d => {
-                let w = 1.0 / (model.drift * model.drift * (s - ls) as f64);
+                let w = 1.0 / (DRIFT * DRIFT * (s - ls) as f64);
                 m[(i, i)] += w;
                 m[(j, j)] += w;
                 m[(i, j)] -= w;
@@ -246,40 +228,7 @@ pub fn fit(pairs: &[Pair], who: &People, model: Model) -> Result<Fit> {
     }
     let chol = m.cholesky().context("the fastest drivers' fit is not positive definite")?;
     let beta = chol.solve(&b);
-    Ok(Fit { at, beta, chol, model })
-}
-
-/// How well a model predicts teammates it has not seen: a tenth of the pair-seasons left out at a time (every tenth in their
-/// fixed order). (mean log likelihood, root mean square error in %, pair-seasons predicted).
-pub fn cross_validate(pairs: &[Pair], who: &People, model: Model) -> Result<(f64, f64, usize)> {
-    let folds: Vec<Result<Vec<(f64, f64)>>> = std::thread::scope(|s| {
-        let hs: Vec<_> = (0..10usize).map(|f| s.spawn(move || fold(pairs, who, model, f))).collect();
-        hs.into_iter().map(|h| h.join().expect("a fold of the check")).collect()
-    });
-    let all: Vec<(f64, f64)> = folds.into_iter().collect::<Result<Vec<_>>>()?.concat();
-    let n = all.len() as f64;
-    Ok((all.iter().map(|x| x.0).sum::<f64>() / n, (all.iter().map(|x| x.1).sum::<f64>() / n).sqrt(), all.len()))
-}
-
-/// (log likelihood, squared error) of each pair-season of one fold whose drivers are both in the others.
-fn fold(pairs: &[Pair], who: &People, model: Model, f: usize) -> Result<Vec<(f64, f64)>> {
-    let train: Vec<Pair> = pairs.iter().enumerate().filter(|(i, _)| i % 10 != f).map(|(_, p)| p.clone()).collect();
-    let fit = fit(&train, who, model)?;
-    // the driver's nearest fitted season (the earlier of two): (distance, season, place)
-    let closest = |d: &str, s: i64| fit.at.range((d.to_string(), i64::MIN)..=(d.to_string(), i64::MAX)).map(|(k, &i)| ((k.1 - s).abs(), k.1, i)).min();
-    let mut out = Vec::new();
-    for x in pairs.iter().skip(f).step_by(10) {
-        let (Some((da, _, ia)), Some((db, _, ib))) = (closest(&x.a, x.season), closest(&x.b, x.season)) else { continue };
-        let k = model.step(&train, x.season);
-        let mut v = DVector::<f64>::zeros(fit.beta.len());
-        for (i, w) in minus(fit.terms(ib, &x.b, x.season, who), fit.terms(ia, &x.a, x.season, who)) {
-            v[i] = k * w;
-        }
-        let err = x.gap - v.dot(&fit.beta);
-        let var = v.dot(&fit.chol.solve(&v)) + x.var + (model.drift * k).powi(2) * (da + db) as f64;
-        out.push((-0.5 * ((2.0 * std::f64::consts::PI * var).ln() + err * err / var), err * err));
-    }
-    Ok(out)
+    Ok(Fit { at, beta, chol, ages })
 }
 
 /// One driver's line of a ranking. Figures in steps ahead of the average driver of their seasons.
@@ -461,35 +410,6 @@ pub(crate) fn load(tx: &mut Transaction, root: &std::path::Path, unified: &[i64]
     Ok(([pairs(&quali), pairs(&race)], who))
 }
 
-/// Prints how well the site's model and its alternatives predict teammates left out (reads the current outputs).
-pub fn check(client: &mut postgres::Client, root: &std::path::Path) -> Result<()> {
-    let mut tx = client.transaction()?;
-    let mut current = |kind: &str| -> Result<Vec<i64>> {
-        Ok(tx.query("select id from analysis.outputs where kind = $1 and current order by id", &[&kind])?.iter().map(|r| r.get(0)).collect())
-    };
-    let (uni, results) = (current("teammates.unified")?, current("results.race")?);
-    let (all, who) = load(&mut tx, root, &uni, &results)?;
-    let site = Model::site();
-    let plain = Model { era: false, age: false, debut: false, drift: 0.27 };
-    for (session, pairs) in SESSIONS.iter().zip(&all) {
-        println!("{session}: {} pairs of teammates over a season, each left out once", pairs.len());
-        for (label, m) in [
-            ("one step for every era, no age", plain),
-            ("+ first seasons", Model { debut: true, ..plain }),
-            ("+ the era's own step", Model { age: false, drift: 0.25, ..site }),
-            ("+ age", Model { drift: 0.25, ..site }),
-            ("yearly change 0.35", Model { drift: 0.35, ..site }),
-            ("yearly change 0.5 (the site's)", site),
-            ("yearly change 0.7", Model { drift: 0.7, ..site }),
-            ("yearly change 1.0", Model { drift: 1.0, ..site }),
-        ] {
-            let (ll, e, n) = cross_validate(pairs, &who, m)?;
-            println!("  {label:34} log likelihood {ll:8.4}   error {e:.3} %   {n} predicted");
-        }
-    }
-    Ok(())
-}
-
 pub struct FastestDrivers {
     /// teammates.unified (season), results.race (event)
     up: crate::threads::Once<[BTreeMap<String, String>; 2]>,
@@ -565,7 +485,7 @@ impl Product for FastestDrivers {
                     driver_spread_rows.add(&[&out_id, session, &(season as i32), &step, &lo, &hi])?;
                 }
             }
-            let fit = fit(pairs, &who, Model::site())?;
+            let fit = fit(pairs, &who, true)?;
             for (span, best) in [("best3", true), ("career", false)] {
                 for x in board(session, pairs, &who, &fit, best)? {
                     fastest_drivers_rows.add(&[&out_id, session, &span, &x.rank, &x.driver, &(x.first as i32), &(x.last as i32), &x.steps, &x.lo, &x.hi, &x.rank_lo, &x.rank_hi,
@@ -611,7 +531,7 @@ mod tests {
         let all = pairs(&[ring(1960, 0.8), ring(2010, 0.2)].concat());
         assert!(spread(&all, 1962).unwrap() / spread(&all, 2012).unwrap() > 3.9);
         let who = People::default();
-        let fit = fit(&all, &who, Model::site()).unwrap();
+        let fit = fit(&all, &who, true).unwrap();
         let b = board("test", &all, &who, &fit, false).unwrap();
         let at = |d: &str| b.iter().find(|x| x.driver == d).unwrap();
         assert!((at("1960-0").steps - at("2010-0").steps).abs() < 0.05, "{} {}", at("1960-0").steps, at("2010-0").steps);
@@ -626,7 +546,7 @@ mod tests {
         g.extend((0..45).map(|k| (2010 + k % 3, "2010-0".to_string(), "guest".to_string(), -0.5 + 0.01 * (k % 2) as f64, 1.0)));
         let all = pairs(&g);
         let who = People::default();
-        let f = fit(&all, &who, Model::site()).unwrap();
+        let f = fit(&all, &who, true).unwrap();
         let b = board("test", &all, &who, &f, true).unwrap();
         assert!(b.len() == 5 && b.iter().all(|x| x.driver != "guest"), "45 comparisons, but three seasons only");
     }
@@ -634,10 +554,10 @@ mod tests {
     #[test]
     fn age_and_the_first_seasons_enter_a_drivers_terms() {
         let who = People { born: [("a".to_string(), 1990.0)].into(), debut: [("a".to_string(), 2010)].into() };
-        let t = terms(&Model::site(), 10, 4, "a", 2011, &who);
+        let t = terms(true, 10, 4, "a", 2011, &who);
         // 21.5 years: between the knots 18 and 22; the second season
         assert_eq!(t.iter().map(|x| x.0).collect::<Vec<_>>(), [4, 10, 11, 10 + AGES.len() + 1]);
         assert!((t[2].1 - 0.875).abs() < 1e-12);
-        assert_eq!(terms(&Model::site(), 10, 4, "a", 2012, &who).len(), 3);
+        assert_eq!(terms(true, 10, 4, "a", 2012, &who).len(), 3);
     }
 }

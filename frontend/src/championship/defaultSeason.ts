@@ -7,7 +7,7 @@ const DAY = 86_400_000
 
 /** The UTC moment the Championship page moves to a season: two weeks before the first day of its first race weekend
  *  (its first session; without session times, two days before the race). */
-export function switchMoment(firstWeekendStart: number): number {
+function switchMoment(firstWeekendStart: number): number {
   return firstWeekendStart - LEAD_DAYS * DAY
 }
 

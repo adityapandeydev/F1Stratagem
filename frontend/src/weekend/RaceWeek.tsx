@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { surname } from '../analysis/picked'
 import { getJson } from '../api/client'
 import type { CircuitRaces } from '../api/types/circuit-races'

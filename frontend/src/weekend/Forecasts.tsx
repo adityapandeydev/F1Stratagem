@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { ApiError, getJson } from '../api/client'
 import type { TitleChances } from '../api/types/title-chances'
-import type { Chances, Driver, Moment, WeekendForecast } from '../api/types/weekend-forecast'
+import type { Chances, Moment, WeekendForecast } from '../api/types/weekend-forecast'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { poleForecast, raceForecast } from '../methods/other'
@@ -16,7 +16,6 @@ import type { Shades } from './shades'
 
 /** "23", "0.4", "<0.1": a chance in percent, without the sign. */
 export const percent = (p: number, digits = p < .01 ? 1 : 0) => p > 0 && p < .001 ? '<0.1' : (p * 100).toFixed(p === 0 ? 0 : digits)
-const family = (name: string) => name.split(' ').slice(1).join(' ') || name
 
 /** Asked for again every minute: a new forecast appears by itself. What is on screen stays until the new one is there; null = none yet. */
 function useFresh<T>(url: string | null): T | null | undefined {

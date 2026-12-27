@@ -435,24 +435,6 @@ pub fn m6(event: &str, ri: Option<&RaceIngredients>, race_counted: bool, qi: Opt
     Ok(rows)
 }
 
-#[derive(Debug, Clone)]
-pub struct SeasonRow {
-    pub measure: &'static str,
-    pub as_of: String,
-    pub view: &'static str,
-    pub team: String,
-    pub weekends: usize,
-    pub mean_pct: f64,
-    pub median_pct: f64,
-    pub median_equal_weight: Option<f64>,
-    pub median_common_weight: Option<f64>,
-    pub mean_w_qualifying: Option<f64>,
-    pub rebased_mean_pct: f64,
-    pub rebased_median_pct: f64,
-    pub rebased_median_equal_weight: Option<f64>,
-    pub rebased_median_common_weight: Option<f64>,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -574,18 +556,6 @@ pub fn load_e16<C: postgres::GenericClient>(c: &mut C, inp: &mut Inputs, outputs
     }
     Ok(())
 }
-
-/// One weekend row as CSV (the reference layout's key and figures).
-pub fn csv_row(r: &Row) -> String {
-    let f = |v: Option<f64>| v.map(|x| format!("{x:.17e}")).unwrap_or_default();
-    let i = |v: Option<i32>| v.map(|x| x.to_string()).unwrap_or_default();
-    format!("{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}", r.event, r.measure, r.team, r.input, f(Some(r.gap_pct)),
-            f(r.w_qualifying), f(r.q_ref), f(r.r_ref), f(r.contrib_qualifying), f(r.contrib_race), f(r.lo80), f(r.hi80), f(r.p_quickest),
-            i(r.rank_lo80), i(r.rank_hi80), f(r.gap_equal_weight), f(r.gap_common_weight), f(r.vs_leader_lo80), f(r.vs_leader_hi80),
-            r.both_rules_pass, f(r.source_gap_pct), f(r.source_lo80), f(r.source_hi80))
-}
-
-pub const CSV_HEADER: &str = "event,measure,team,input,gap_pct,w_qualifying,q_ref,r_ref,contrib_qualifying,contrib_race,lo80,hi80,p_quickest,rank_lo80,rank_hi80,gap_equal_weight,gap_common_weight,vs_combined_leader_lo80,vs_combined_leader_hi80,both_rules_pass,source_gap_pct,source_lo80,source_hi80";
 
 // ---------- pipeline output: `pace.combined`, one target per season from 2018 ----------
 pub struct CombinedPace {

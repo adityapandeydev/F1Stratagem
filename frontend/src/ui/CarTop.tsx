@@ -7,7 +7,7 @@ export type Zone = { id: string; name: string; draw: ReactNode; at: [x: number, 
 /** What is said about a place: its colour, how bright it shines (0 to 1) and the figure on its label. */
 export type Lit = { colour: string; strength: number; value: number | string; tip?: Tip }
 
-export const both = (half: ReactNode) => <>{half}<g transform="translate(0,360) scale(1,-1)">{half}</g></>
+const both = (half: ReactNode) => <>{half}<g transform="translate(0,360) scale(1,-1)">{half}</g></>
 const bar = (d: string, width: number) => both(<path d={d} fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round"/>)
 const area = (d: string) => both(<path d={d}/>)
 const LINE = { fill: 'none', stroke: '#0b0d14', strokeOpacity: .5, strokeWidth: 2 } as const

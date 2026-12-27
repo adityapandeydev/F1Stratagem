@@ -110,7 +110,7 @@ function Apart({ rows, a, b, tones, shared, open, pick }: { rows: Row[]; a: Side
 // ---- one race
 
 /** One Grand Prix: any two of its rated drivers side by side. */
-export function RaceHeadToHead({ drivers, race, year, line }: { drivers: RatingRaceDriver[]; race: RatingRace; year: number; line: Line }) {
+export function RaceHeadToHead({ drivers, year, line }: { drivers: RatingRaceDriver[]; year: number; line: Line }) {
   const [ids, setIds] = useState<[string, string] | null>(null)
   const find = (id?: string) => drivers.find(d => d.driver.id === id)
   const a = find(ids?.[0]) ?? drivers[0], b = find(ids?.[1]) ?? drivers.find(d => d !== a)

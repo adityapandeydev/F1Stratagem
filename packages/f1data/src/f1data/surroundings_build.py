@@ -479,7 +479,7 @@ def build_one(root, api, circuit, layout, line, sister=None):
     if name:
         rows = np.array([[float(v) for v in r] for r in csv.reader(open(folder / f"widths/{name}.csv", encoding="utf-8")) if r and not r[0].startswith("#")])
         _, t2, s2 = lay_over(rows[:, :2], fine)
-        t2, s2, d2 = settle(rows[:, :2], [np.vstack([fine, fine[:1]])], t2, s2)
+        t2, s2, _ = settle(rows[:, :2], [np.vstack([fine, fine[:1]])], t2, s2)
         z = rows[:, :2] @ [1, 1j] * t2 + s2
         real = np.c_[z.real, z.imag]
         o, which, left = beside(fine, [np.vstack([real, real[:1]])], 9.0)

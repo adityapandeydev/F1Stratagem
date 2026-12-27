@@ -16,21 +16,6 @@ use serde::Serialize;
 
 use crate::laps::{self, Lap};
 
-/// Team -> representative lap time in seconds.
-pub type TeamTimes = BTreeMap<String, f64>;
-
-/// How a team's cars combine into one number.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Agg {
-    /// Fit each driver, keep the quicker driver: the car's best demonstrated pace.
-    Best,
-    /// Fit each driver, take the mean of the drivers.
-    Mean,
-    /// On every lap number keep the team's quickest kept lap (either car), then fit
-    /// the team on those laps.
-    LapBest,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Compounds {
     /// Dry, intermediate and wet tyres (laps with no known compound are left out).
@@ -52,9 +37,6 @@ pub struct RaceFilter {
     pub skip_laps: u32,
     /// Keep only laps the timing feed marks accurate.
     pub accurate_only: bool,
-    /// Laps this many or fewer after a safety car, virtual safety car or red flag
-    /// are left out (restarts: cold tyres, bunched field). 0 keeps them.
-    pub skip_after_neutral: u32,
 }
 
 impl Default for RaceFilter {
@@ -64,39 +46,14 @@ impl Default for RaceFilter {
             min_gap_s: None,
             skip_laps: 1,
             accurate_only: true,
-            skip_after_neutral: 0,
         }
     }
 }
 
-/// How lap number and race time enter the fit: fuel burn and track evolution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LapTrend {
-    /// One slope for the race.
-    Linear,
-    /// One slope per compound.
-    LinearPerCompound,
-    /// A separate time for every lap number, shared by all cars.
-    PerLap,
-    /// A separate time for every block of race time (one median lap long), shared by
-    /// all cars, for track conditions; plus one slope on each car's own lap count for
-    /// fuel. A lapped car's lap meets the conditions of the moment it was driven.
-    TimeBlocks,
-}
+/// Drop laps whose residual exceeds this many robust standard deviations, then refit once (the lap minimum rechecked after it).
+const TRIM_SIGMA: f64 = 3.0;
 
-/// Terms of the per-race lap-time regression.
-#[derive(Debug, Clone, Copy)]
-pub struct RaceModel {
-    /// Tyre-age slope per team (else one per compound).
-    pub team_wear: bool,
-    pub lap_trend: LapTrend,
-    /// Drop laps whose residual exceeds this many robust standard deviations, then refit.
-    pub trim_sigma: Option<f64>,
-    /// Gap to the car ahead as a term (seconds lost when within 2 s), instead of filtering.
-    pub traffic_term: bool,
-}
-
-/// Laps a driver (or team) needs to be measured.
+/// Laps a driver needs to be measured.
 pub const MIN_LAPS: usize = 5;
 
 impl RaceFilter {
@@ -107,20 +64,10 @@ impl RaceFilter {
     }
 }
 
-impl RaceModel {
-    /// Standard fit: a time per lap number shared by all cars, one tyre-wear rate per
-    /// compound, one 3-sigma trim and refit (the lap minimum rechecked after it).
-    pub fn standard() -> Self {
-        Self { team_wear: false, lap_trend: LapTrend::PerLap, trim_sigma: Some(3.0), traffic_term: false }
-    }
-}
-
 /// A complete team race pace recipe.
 #[derive(Debug, Clone, Copy)]
 pub struct Recipe {
     pub filter: RaceFilter,
-    pub model: RaceModel,
-    pub agg: Agg,
     pub min_laps: usize,
     /// The laps behind other cars count too ([`crate::held_up`]), with these usual losses.
     pub held_up: Option<&'static crate::held_up::Usual>,
@@ -130,23 +77,13 @@ impl Recipe {
     /// The clear laps alone: standard laps and fit, quicker driver. What a lap would have taken in clear air, tyre wear and sprints
     /// are measured with it.
     pub fn standard() -> Self {
-        Self { filter: RaceFilter::standard(), model: RaceModel::standard(), agg: Agg::Best, min_laps: MIN_LAPS, held_up: None }
+        Self { filter: RaceFilter::standard(), min_laps: MIN_LAPS, held_up: None }
     }
 
     /// The race pace of a Grand Prix: the clear laps and the laps behind other cars.
     pub fn race(season: i64) -> Self {
         Self { held_up: Some(crate::held_up::usual(season)), ..Self::standard() }
     }
-}
-
-pub fn gaps_pct(times: &TeamTimes) -> BTreeMap<String, f64> {
-    let best = times.values().copied().fold(f64::INFINITY, f64::min);
-    times.iter().map(|(team, t)| (team.clone(), (t - best) / best * 100.0)).collect()
-}
-
-pub fn gaps_s(times: &TeamTimes) -> BTreeMap<String, f64> {
-    let best = times.values().copied().fold(f64::INFINITY, f64::min);
-    times.iter().map(|(team, t)| (team.clone(), t - best)).collect()
 }
 
 pub fn median(values: &mut [f64]) -> f64 {
@@ -165,10 +102,6 @@ fn quantile(sorted: &[f64], q: f64) -> f64 {
     sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo as f64)
 }
 
-fn is_neutralised(lap: &Lap) -> bool {
-    lap.track_status.as_deref().is_some_and(|s| s.contains(['4', '5', '6', '7']))
-}
-
 /// How the race's laps were used.
 #[derive(Debug, Clone, Copy, Default, Serialize)]
 pub struct LapCounts {
@@ -180,19 +113,13 @@ pub struct LapCounts {
     pub kept: usize,
 }
 
-/// The race laps a filter keeps, with each lap's gap to the car physically ahead at
-/// the finish line.
-pub fn race_laps<'a>(race: &'a [Lap], filter: &RaceFilter) -> Vec<(&'a Lap, f64, Option<f64>)> {
+/// The race laps a filter keeps, with their times.
+pub fn race_laps<'a>(race: &'a [Lap], filter: &RaceFilter) -> Vec<(&'a Lap, f64)> {
     select_laps(race, filter).0
 }
 
-fn select_laps<'a>(race: &'a [Lap], filter: &RaceFilter) -> (Vec<(&'a Lap, f64, Option<f64>)>, LapCounts) {
+fn select_laps<'a>(race: &'a [Lap], filter: &RaceFilter) -> (Vec<(&'a Lap, f64)>, LapCounts) {
     let line_gaps = laps::gaps_at_timing_lines(race);
-    let neutral: BTreeSet<u32> = race.iter().filter(|l| is_neutralised(l)).map(|l| l.lap_number).collect();
-    let after_neutral = |n: u32| {
-        filter.skip_after_neutral > 0
-            && neutral.range(n.saturating_sub(filter.skip_after_neutral)..n).next().is_some()
-    };
     let mut counts = LapCounts::default();
     let mut kept = Vec::new();
     for (i, lap) in race.iter().enumerate() {
@@ -207,8 +134,7 @@ fn select_laps<'a>(race: &'a [Lap], filter: &RaceFilter) -> (Vec<(&'a Lap, f64, 
             && !lap.is_pit_lap()
             && !lap.deleted
             && lap.lap_number > filter.skip_laps
-            && (!filter.accurate_only || lap.accurate)
-            && !after_neutral(lap.lap_number);
+            && (!filter.accurate_only || lap.accurate);
         if !eligible {
             continue;
         }
@@ -224,18 +150,14 @@ fn select_laps<'a>(race: &'a [Lap], filter: &RaceFilter) -> (Vec<(&'a Lap, f64, 
             }
         };
         if clear {
-            let finish = match line_gaps[i][2] {
-                laps::Gap::Behind(g) => Some(g),
-                _ => None,
-            };
-            kept.push((lap, t, finish));
+            kept.push((lap, t));
         }
     }
     counts.kept = kept.len();
     (kept, counts)
 }
 
-/// One lap entering the fit. `entity` is the driver, or the team for [`Agg::LapBest`].
+/// One lap entering the fit.
 #[derive(Debug, Clone)]
 struct Obs {
     entity: String,
@@ -244,47 +166,29 @@ struct Obs {
     age: f64,
     lap: u32,
     stint: u32,
-    /// Session time at the middle of the lap (NaN when unknown).
-    clock: f64,
     time: f64,
-    gap: Option<f64>,
 }
 
-fn observations(race: &[Lap], filter: &RaceFilter, agg: Agg, min_laps: usize) -> (Vec<Obs>, LapCounts) {
+fn observations(race: &[Lap], filter: &RaceFilter, min_laps: usize) -> (Vec<Obs>, LapCounts) {
     let teams = laps::driver_teams(race);
     let (kept, counts) = select_laps(race, filter);
     let mut obs: Vec<Obs> = kept
         .into_iter()
         // Tyre age is a fit input: a lap without it cannot be placed on the wear curve.
-        .filter(|(lap, _, _)| lap.tyre_life.is_some())
-        .map(|(lap, time, gap)| {
+        .filter(|(lap, _)| lap.tyre_life.is_some())
+        .map(|(lap, time)| {
             let team = teams.get(&lap.driver).cloned().unwrap_or_default();
             Obs {
-                entity: if agg == Agg::LapBest { team.clone() } else { lap.driver.clone() },
+                entity: lap.driver.clone(),
                 team,
                 compound: lap.compound.clone().unwrap_or_default(),
                 age: lap.tyre_life.expect("filtered above"),
                 lap: lap.lap_number,
                 stint: lap.stint.unwrap_or(0),
-                clock: lap.time.map_or(f64::NAN, |end| end - time / 2.0),
                 time,
-                gap,
             }
         })
         .collect();
-    if agg == Agg::LapBest {
-        let mut quickest: BTreeMap<(String, u32), Obs> = BTreeMap::new();
-        for o in obs {
-            let key = (o.team.clone(), o.lap);
-            match quickest.get(&key) {
-                Some(kept) if kept.time <= o.time => {}
-                _ => {
-                    quickest.insert(key, o);
-                }
-            }
-        }
-        obs = quickest.into_values().collect();
-    }
     retain_min_laps(&mut obs, min_laps);
     (obs, counts)
 }
@@ -299,25 +203,7 @@ fn retain_min_laps(obs: &mut Vec<Obs>, min_laps: usize) -> bool {
     obs.len() != before
 }
 
-/// Least-squares fit of every kept lap:
-/// lap time = entity + compound offset + wear x tyre age + lap trend (+ traffic).
-/// Entities are compared at a common reference (most-run compound, median tyre age
-/// and lap number, free air), so cars are compared on equal tyres and fuel. The
-/// returned time is the race's median kept lap plus the entity's fitted difference
-/// to the most comparable entity.
-///
-/// Tyre wear is measured from cars running different tyre ages on the same lap. This
-/// gives only the cars the wear-corrected fit can compare; [`race_pace`] also reports
-/// races whose cars can only be compared without the wear term, marked as such.
-pub fn race_model_team_times(race: &[Lap], filter: &RaceFilter, model: &RaceModel, agg: Agg, min_laps: usize) -> TeamTimes {
-    let (obs, _) = observations(race, filter, agg, min_laps);
-    if obs.is_empty() {
-        return TeamTimes::new();
-    }
-    team_times(&fit_cars(obs, model, true, min_laps).cars, agg)
-}
-
-/// A fitted driver (or team for [`Agg::LapBest`]).
+/// A fitted driver.
 #[derive(Debug, Clone)]
 struct CarFit {
     entity: String,
@@ -339,12 +225,12 @@ struct Measured {
     tyre_corrected: bool,
 }
 
-fn measure(obs: Vec<Obs>, model: &RaceModel, min_laps: usize) -> Measured {
-    let with_wear = fit_cars(obs.clone(), model, true, min_laps);
+fn measure(obs: Vec<Obs>, min_laps: usize) -> Measured {
+    let with_wear = fit_cars(obs.clone(), true, min_laps);
     if with_wear.all_compared {
         return Measured { fit: with_wear, tyre_corrected: true };
     }
-    let without_wear = fit_cars(obs, model, false, min_laps);
+    let without_wear = fit_cars(obs, false, min_laps);
     if without_wear.cars.len() > with_wear.cars.len() {
         Measured { fit: without_wear, tyre_corrected: false }
     } else {
@@ -352,45 +238,42 @@ fn measure(obs: Vec<Obs>, model: &RaceModel, min_laps: usize) -> Measured {
     }
 }
 
-fn team_times(cars: &[CarFit], agg: Agg) -> TeamTimes {
-    let mut by_team: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+/// A team's time is its quicker driver's.
+fn team_times(cars: &[CarFit]) -> BTreeMap<String, f64> {
+    let mut best: BTreeMap<String, f64> = BTreeMap::new();
     for c in cars {
-        by_team.entry(c.team.clone()).or_default().push(c.time);
+        let t = best.entry(c.team.clone()).or_insert(f64::INFINITY);
+        *t = t.min(c.time);
     }
-    by_team
-        .into_iter()
-        .map(|(team, ts)| {
-            let v = match agg {
-                Agg::Best | Agg::LapBest => ts.iter().copied().fold(f64::INFINITY, f64::min),
-                Agg::Mean => ts.iter().sum::<f64>() / ts.len() as f64,
-            };
-            (team, v)
-        })
-        .collect()
+    best
 }
 
-/// One fit: each comparable entity's time, and whether every entity was comparable.
-fn fit_cars(mut obs: Vec<Obs>, model: &RaceModel, wear_term: bool, min_laps: usize) -> FitResult {
-    if model.lap_trend == LapTrend::TimeBlocks {
-        obs.retain(|o| o.clock.is_finite());
-    }
+/// Least-squares fit of every kept lap:
+/// lap time = entity + compound offset + wear x tyre age + a time per lap number shared by all cars.
+/// Entities are compared at a common reference (most-run compound, median tyre age and lap number), so cars are compared on equal
+/// tyres and fuel. The returned time is the race's median kept lap plus the entity's fitted difference to the most comparable
+/// entity.
+///
+/// Tyre wear is measured from cars running different tyre ages on the same lap; without `wear_term` the cars are compared as
+/// they ran. Returns each comparable entity's time, and whether every entity was comparable.
+fn fit_cars(mut obs: Vec<Obs>, wear_term: bool, min_laps: usize) -> FitResult {
     let empty = || FitResult { cars: Vec::new(), all_compared: false, obs: Vec::new(), wear: BTreeMap::new() };
     if obs.is_empty() {
         return empty();
     }
     let mut trimmed = false;
     let (design, beta, svd) = loop {
-        let design = Design::new(&obs, model, wear_term);
+        let design = Design::new(&obs, wear_term);
         let (x, y) = design.matrix(&obs);
         let svd = x.clone().svd(true, true);
         let Ok(beta) = svd.solve(&y, 1e-10) else { return empty() };
         // Trim once, then refit; the final fit and its laps stay together.
-        if let (Some(k), false) = (model.trim_sigma, trimmed) {
+        if !trimmed {
             trimmed = true;
             let residuals = &y - &x * &beta;
             let mut abs: Vec<f64> = residuals.iter().map(|r| r.abs()).collect();
             let sigma = 1.4826 * median(&mut abs);
-            let keep: Vec<bool> = residuals.iter().map(|r| r.abs() <= k * sigma).collect();
+            let keep: Vec<bool> = residuals.iter().map(|r| r.abs() <= TRIM_SIGMA * sigma).collect();
             if !keep.iter().all(|&k| k) {
                 obs = obs.into_iter().zip(keep).filter_map(|(o, k)| k.then_some(o)).collect();
                 retain_min_laps(&mut obs, min_laps);
@@ -405,11 +288,9 @@ fn fit_cars(mut obs: Vec<Obs>, model: &RaceModel, wear_term: bool, min_laps: usi
 
     let mut ages: Vec<f64> = obs.iter().map(|o| o.age).collect();
     let mut laps_run: Vec<f64> = obs.iter().map(|o| o.lap as f64).collect();
-    let mut clocks: Vec<f64> = obs.iter().map(|o| o.clock).filter(|c| c.is_finite()).collect();
     let mut kept_times: Vec<f64> = obs.iter().map(|o| o.time).collect();
     let reference_age = median(&mut ages);
     let reference_lap = design.nearest_lap(median(&mut laps_run).round() as u32);
-    let reference_clock = if clocks.is_empty() { f64::NAN } else { median(&mut clocks) };
     let base = median(&mut kept_times);
 
     let mut counts: BTreeMap<&str, (usize, &str)> = BTreeMap::new();
@@ -424,9 +305,7 @@ fn fit_cars(mut obs: Vec<Obs>, model: &RaceModel, wear_term: bool, min_laps: usi
         age: reference_age,
         lap: reference_lap,
         stint: 0,
-        clock: reference_clock,
         time: 0.0,
-        gap: None,
     };
     let row_space = RowSpace::new(&svd);
     let rows: BTreeMap<&str, Vec<f64>> = counts.iter().map(|(e, (_, team))| (*e, design.row(&at(e, team)))).collect();
@@ -459,7 +338,7 @@ fn fit_cars(mut obs: Vec<Obs>, model: &RaceModel, wear_term: bool, min_laps: usi
         .collect();
     let all_compared = cars.len() == counts.len();
     let mut wear = BTreeMap::new();
-    if wear_term && !model.team_wear {
+    if wear_term {
         for (j, compound) in design.compounds.iter().enumerate() {
             let mut unit = vec![0.0; design.width()];
             unit[design.wear_start() + j] = 1.0;
@@ -603,18 +482,18 @@ fn race_pace_impl(
     fixed: Option<&[HistoricalWear]>,
 ) -> Option<RacePace> {
     let teams_in_race = laps::driver_teams(race).into_values().collect::<BTreeSet<_>>().len();
-    let (mut obs, counts) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
+    let (mut obs, counts) = observations(race, &recipe.filter, recipe.min_laps);
     let rates: Option<BTreeMap<&str, f64>> = fixed.map(|w| w.iter().map(|h| (h.compound.as_str(), h.rate)).collect());
     if obs.is_empty() {
         return None;
     }
     let measured = match &rates {
-        None => measure(obs.clone(), &recipe.model, recipe.min_laps),
+        None => measure(obs.clone(), recipe.min_laps),
         Some(rates) => {
             for o in obs.iter_mut() {
                 o.time -= rates.get(o.compound.as_str())? * o.age;
             }
-            let mut fit = fit_cars(obs.clone(), &recipe.model, false, recipe.min_laps);
+            let mut fit = fit_cars(obs.clone(), false, recipe.min_laps);
             // the anchor stays the race's real median kept lap, not the adjusted one
             let mut real: Vec<f64> = fit.obs.iter().map(|o| o.time + rates[o.compound.as_str()] * o.age).collect();
             let mut adjusted: Vec<f64> = fit.obs.iter().map(|o| o.time).collect();
@@ -629,7 +508,7 @@ fn race_pace_impl(
     if measured.fit.cars.is_empty() {
         return None;
     }
-    let teams = team_times(&measured.fit.cars, recipe.agg);
+    let teams = team_times(&measured.fit.cars);
     let quickest = teams.values().copied().fold(f64::INFINITY, f64::min);
     let mut base_laps: Vec<f64> = measured.fit.obs.iter().map(|o| o.time).collect();
     let base = median(&mut base_laps);
@@ -648,8 +527,8 @@ fn race_pace_impl(
                 .iter()
                 .map(|o| Obs { time: o.time - shift.get(o.compound.as_str()).copied().unwrap_or(0.0) * o.age, ..o.clone() })
                 .collect();
-            let fit = fit_cars(sample, &recipe.model, false, recipe.min_laps);
-            let draw_teams = team_times(&fit.cars, recipe.agg);
+            let fit = fit_cars(sample, false, recipe.min_laps);
+            let draw_teams = team_times(&fit.cars);
             let Some(reference) = draw_teams.get(&quickest_team).copied() else { continue };
             for (team, t) in &draw_teams {
                 wear_team.entry(team.clone()).or_default().push(t - reference);
@@ -698,11 +577,11 @@ fn race_pace_impl(
             if sample.is_empty() {
                 continue;
             }
-            let fit = fit_cars(sample, &recipe.model, measured.tyre_corrected, recipe.min_laps);
+            let fit = fit_cars(sample, measured.tyre_corrected, recipe.min_laps);
             if fit.cars.is_empty() {
                 continue;
             }
-            let draw_teams = team_times(&fit.cars, recipe.agg);
+            let draw_teams = team_times(&fit.cars);
             // Gaps are measured to the same reference team in every resample (the
             // quickest in the measurement itself); a resample without it is skipped.
             let Some(reference) = draw_teams.get(&quickest_team).copied() else { continue };
@@ -942,12 +821,12 @@ pub struct RaceWear {
 }
 
 pub fn race_wear(race: &[Lap], recipe: &Recipe) -> Option<RaceWear> {
-    let (obs, _) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
+    let (obs, _) = observations(race, &recipe.filter, recipe.min_laps);
     if obs.is_empty() {
         return None;
     }
     let compounds = obs.iter().map(|o| o.compound.clone()).collect();
-    let m = measure(obs, &recipe.model, recipe.min_laps);
+    let m = measure(obs, recipe.min_laps);
     if m.fit.cars.is_empty() {
         return None;
     }
@@ -991,12 +870,11 @@ pub const MIN_STINT_SPAN: f64 = 5.0;
 /// Every stint's tyre wear under the adopted fit (a time per lap number, one wear rate per compound). Only races that
 /// measure tyre wear themselves (cars on different tyre ages on the same lap) are measured; otherwise the reason.
 pub fn stint_wear(race: &[Lap], recipe: &Recipe) -> Result<RaceTyreWear, &'static str> {
-    assert!(recipe.model.lap_trend == LapTrend::PerLap && !recipe.model.team_wear && recipe.agg != Agg::LapBest);
-    let (obs, _) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
+    let (obs, _) = observations(race, &recipe.filter, recipe.min_laps);
     if obs.is_empty() {
         return Err("no driver had enough clean laps");
     }
-    let m = measure(obs, &recipe.model, recipe.min_laps);
+    let m = measure(obs, recipe.min_laps);
     if m.fit.cars.is_empty() {
         return Err("no driver had enough clean laps");
     }
@@ -1004,7 +882,7 @@ pub fn stint_wear(race: &[Lap], recipe: &Recipe) -> Result<RaceTyreWear, &'stati
         return Err("the laps cannot separate tyre wear from fuel and track: the cars stopped at about the same time");
     }
     let obs = m.fit.obs;
-    let design = Design::new(&obs, &recipe.model, true);
+    let design = Design::new(&obs, true);
     let (x, y) = design.matrix(&obs);
     let svd = x.svd(true, true);
     let beta = svd.solve(&y, 1e-10).map_err(|_| "the fit failed")?;
@@ -1066,17 +944,16 @@ pub fn stint_wear(race: &[Lap], recipe: &Recipe) -> Result<RaceTyreWear, &'stati
 /// cannot place: a driver without enough clean laps, a lap number or compound no clean lap had, or a combination
 /// the clean laps do not determine.
 pub fn clear_air_times(race: &[Lap], recipe: &Recipe, laps: &[&Lap]) -> Vec<Option<f64>> {
-    assert!(recipe.model.lap_trend == LapTrend::PerLap && !recipe.model.traffic_term && recipe.agg != Agg::LapBest);
     let none = || vec![None; laps.len()];
-    let (obs, _) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
+    let (obs, _) = observations(race, &recipe.filter, recipe.min_laps);
     if obs.is_empty() {
         return none();
     }
-    let m = measure(obs, &recipe.model, recipe.min_laps);
+    let m = measure(obs, recipe.min_laps);
     if m.fit.obs.is_empty() {
         return none();
     }
-    let design = Design::new(&m.fit.obs, &recipe.model, m.tyre_corrected);
+    let design = Design::new(&m.fit.obs, m.tyre_corrected);
     let (x, y) = design.matrix(&m.fit.obs);
     let svd = x.svd(true, true);
     let Ok(beta) = svd.solve(&y, 1e-10) else { return none() };
@@ -1095,9 +972,7 @@ pub fn clear_air_times(race: &[Lap], recipe: &Recipe, laps: &[&Lap]) -> Vec<Opti
                 age,
                 lap: l.lap_number,
                 stint: l.stint.unwrap_or(0),
-                clock: f64::NAN,
                 time: 0.0,
-                gap: None,
             };
             let row = design.row(&o);
             row_space.contains(&row).then(|| design.predict(&beta, &o))
@@ -1154,23 +1029,17 @@ impl RowSpace {
 }
 
 /// Column layout of the regression.
-struct Design<'a> {
-    model: &'a RaceModel,
+struct Design {
     /// Whether tyre age enters the fit.
     wear: bool,
     entities: Vec<String>,
     compounds: Vec<String>,
     reference_compound: String,
-    teams: Vec<String>,
     laps: Vec<u32>,
-    /// Time blocks ([`LapTrend::TimeBlocks`]): start clock and block length.
-    block_origin: f64,
-    block_length: f64,
-    blocks: Vec<i64>,
 }
 
-impl<'a> Design<'a> {
-    fn new(obs: &[Obs], model: &'a RaceModel, wear: bool) -> Self {
+impl Design {
+    fn new(obs: &[Obs], wear: bool) -> Self {
         let unique = |f: &dyn Fn(&Obs) -> String| -> Vec<String> {
             obs.iter().map(f).collect::<BTreeSet<_>>().into_iter().collect()
         };
@@ -1180,39 +1049,13 @@ impl<'a> Design<'a> {
         }
         let reference_compound =
             compound_counts.iter().max_by_key(|(_, n)| **n).map(|(c, _)| c.to_string()).unwrap_or_default();
-        let (block_origin, block_length) = if model.lap_trend == LapTrend::TimeBlocks {
-            let mut times: Vec<f64> = obs.iter().map(|o| o.time).collect();
-            let origin = obs.iter().map(|o| o.clock).fold(f64::INFINITY, f64::min);
-            (origin, median(&mut times))
-        } else {
-            (0.0, 1.0)
-        };
-        let mut design = Self {
-            model,
+        Self {
             wear,
             entities: unique(&|o| o.entity.clone()),
             compounds: unique(&|o| o.compound.clone()),
             reference_compound,
-            teams: unique(&|o| o.team.clone()),
             laps: obs.iter().map(|o| o.lap).collect::<BTreeSet<_>>().into_iter().collect(),
-            block_origin,
-            block_length,
-            blocks: Vec::new(),
-        };
-        if model.lap_trend == LapTrend::TimeBlocks {
-            design.blocks = obs.iter().map(|o| design.raw_block(o.clock)).collect::<BTreeSet<_>>().into_iter().collect();
         }
-        design
-    }
-
-    fn raw_block(&self, clock: f64) -> i64 {
-        ((clock - self.block_origin) / self.block_length).floor() as i64
-    }
-
-    /// Index of the block a clock time falls in (the nearest block that has laps).
-    fn block_index(&self, clock: f64) -> usize {
-        let b = self.raw_block(clock);
-        (0..self.blocks.len()).min_by_key(|&i| self.blocks[i].abs_diff(b)).unwrap_or(0)
     }
 
     fn nearest_lap(&self, lap: u32) -> u32 {
@@ -1226,31 +1069,14 @@ impl<'a> Design<'a> {
         self.offsets_start() + self.compounds.len() - 1
     }
     fn wear_columns(&self) -> usize {
-        if !self.wear {
-            0
-        } else if self.model.team_wear {
-            self.teams.len()
-        } else {
-            self.compounds.len()
-        }
+        if self.wear { self.compounds.len() } else { 0 }
     }
     fn trend_start(&self) -> usize {
         self.wear_start() + self.wear_columns()
     }
-    fn trend_columns(&self) -> usize {
-        match self.model.lap_trend {
-            LapTrend::Linear => 1,
-            LapTrend::LinearPerCompound => self.compounds.len(),
-            // The first lap number (or block) is the baseline; entity columns carry the level.
-            LapTrend::PerLap => self.laps.len().saturating_sub(1),
-            LapTrend::TimeBlocks => self.blocks.len().saturating_sub(1) + 1,
-        }
-    }
-    fn traffic_column(&self) -> usize {
-        self.trend_start() + self.trend_columns()
-    }
+    /// The first lap number is the baseline; entity columns carry the level.
     fn width(&self) -> usize {
-        self.traffic_column() + usize::from(self.model.traffic_term)
+        self.trend_start() + self.laps.len().saturating_sub(1)
     }
 
     fn row(&self, o: &Obs) -> Vec<f64> {
@@ -1262,31 +1088,12 @@ impl<'a> Design<'a> {
         if let Some(j) = others.iter().position(|c| **c == o.compound) {
             r[self.offsets_start() + j] = 1.0;
         }
-        let ci = self.compounds.iter().position(|c| *c == o.compound).unwrap_or(0);
-        let wear = if self.model.team_wear { self.teams.iter().position(|t| *t == o.team).unwrap_or(0) } else { ci };
         if self.wear {
-            r[self.wear_start() + wear] = o.age;
+            let compound = self.compounds.iter().position(|c| *c == o.compound).unwrap_or(0);
+            r[self.wear_start() + compound] = o.age;
         }
-        match self.model.lap_trend {
-            LapTrend::Linear => r[self.trend_start()] = o.lap as f64,
-            LapTrend::LinearPerCompound => r[self.trend_start() + ci] = o.lap as f64,
-            LapTrend::PerLap => {
-                if let Some(k) = self.laps.iter().position(|l| *l == o.lap).filter(|&k| k > 0) {
-                    r[self.trend_start() + k - 1] = 1.0;
-                }
-            }
-            LapTrend::TimeBlocks => {
-                let k = self.block_index(o.clock);
-                if k > 0 {
-                    r[self.trend_start() + k - 1] = 1.0;
-                }
-                // Fuel: the car's own lap count.
-                r[self.trend_start() + self.blocks.len().saturating_sub(1)] = o.lap as f64;
-            }
-        }
-        if self.model.traffic_term {
-            // Seconds of following: 2 s and more counts as free air.
-            r[self.traffic_column()] = o.gap.map_or(0.0, |g| (2.0 - g).max(0.0));
+        if let Some(k) = self.laps.iter().position(|l| *l == o.lap).filter(|&k| k > 0) {
+            r[self.trend_start() + k - 1] = 1.0;
         }
         r
     }
@@ -1522,41 +1329,10 @@ mod tests {
     }
 
     #[test]
-    fn time_blocks_follow_the_clock_not_the_lap_count() {
-        // A lapped car's lap 20 is driven during the leader's lap 21; conditions change
-        // by the clock. Time blocks recover the true gap.
-        let mut race = Vec::new();
-        for (driver, team, pace, behind) in [("A1", "Alpha", 0.0, 0.0), ("B1", "Beta", 2.0, 92.0), ("C1", "Gamma", 1.0, 40.0)] {
-            let mut clock = 3600.0 + behind;
-            for n in 1..=40u32 {
-                let grip = if clock > 3600.0 + 92.0 * 20.0 { -1.5 } else { 0.0 };
-                let t = 92.0 + pace + grip - 0.05 * n as f64;
-                clock += t;
-                let mut l = lap(driver, team, n, t, "MEDIUM", n as f64);
-                l.time = Some(clock);
-                race.push(l);
-            }
-        }
-        let model = RaceModel { lap_trend: LapTrend::TimeBlocks, trim_sigma: None, ..RaceModel::standard() };
-        let s = gaps_s(&race_model_team_times(&race, &RaceFilter::default(), &model, Agg::Best, MIN_LAPS));
-        assert!((s["Gamma"] - 1.0).abs() < 0.2 && (s["Beta"] - 2.0).abs() < 0.2, "{s:?}");
-    }
-
-    #[test]
-    fn teammate_mean_averages_drivers() {
-        let times = race_model_team_times(&synthetic_race(), &untimed().filter, &RaceModel::standard(), Agg::Mean, MIN_LAPS);
-        let gaps = gaps_s(&times);
-        assert!((gaps["Beta"] - 0.5).abs() < 1e-6, "Beta {}", gaps["Beta"]);
-        assert!((gaps["Gamma"] - 1.05).abs() < 1e-6, "Gamma {}", gaps["Gamma"]);
-    }
-
-    #[test]
-    fn neutralised_and_close_laps_are_left_out() {
+    fn neutralised_laps_are_left_out() {
         let mut race = synthetic_race();
         race[10].track_status = Some("14".into());
-        let filter = RaceFilter { skip_after_neutral: 2, ..untimed().filter };
-        let kept: Vec<u32> = race_laps(&race, &filter).iter().filter(|(l, _, _)| l.driver == "A1").map(|(l, _, _)| l.lap_number).collect();
-        assert!(!kept.contains(&1) && !kept.contains(&11) && !kept.contains(&12) && !kept.contains(&13));
-        assert!(kept.contains(&14));
+        let kept: Vec<u32> = race_laps(&race, &untimed().filter).iter().filter(|(l, _)| l.driver == "A1").map(|(l, _)| l.lap_number).collect();
+        assert!(!kept.contains(&1) && !kept.contains(&11) && kept.contains(&12));
     }
 }

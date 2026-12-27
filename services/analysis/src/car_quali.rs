@@ -174,23 +174,7 @@ impl Calibration {
         (meds, devs)
     }
 
-    /// Retrospective form (the research reference): every other session of the era, any class, defaults 0.3 / 0.2.
-    pub fn adjustments(&self, key: &SessKey, k: &Knockout) -> Vec<Adjustment> {
-        k.trans
-            .iter()
-            .map(|(tr, _)| {
-                let g = k.bubble_gains(tr);
-                let (meds, devs) = self.pool(k.era, tr, |s, _| s != key);
-                let fb = if meds.is_empty() { 0.0 } else { median(&meds) };
-                let fb_sd = if meds.len() > 1 { sd1(&meds) } else { 0.3 };
-                let ind = if devs.len() > 1 { sd1(&devs) } else { 0.2 };
-                let (a, se, source) = if g.len() >= 2 { (median(&g), ind / (g.len() as f64).sqrt(), "session") } else { (fb, fb_sd, "calibration") };
-                Adjustment { tr: tr.clone(), improvement: Some(a), se, source, own_drivers: g.len(), calibration_sessions: meds.len(), building: false }
-            })
-            .collect()
-    }
-
-    /// Production form: only DRY sessions of the same era at EARLIER events. With fewer than MIN_CAL of them (counted per
+    /// Only DRY sessions of the same era at EARLIER events. With fewer than MIN_CAL of them (counted per
     /// transition, sessions with >= 2 bubble drivers) the spreads are the documented defaults ("calibration still building"),
     /// and without the session's own improvement there is no fallback point: the transition is unavailable.
     pub fn production(&self, key: &SessKey, k: &Knockout) -> Vec<Adjustment> {
@@ -642,18 +626,6 @@ pub fn publication(results: &[SessionResult]) -> (usize, usize) {
     (dry.iter().map(|r| r.entered_teams).sum(), dry.iter().map(|r| r.cars.iter().filter(|c| c.strong && c.car_raw.is_some()).count()).sum())
 }
 
-#[derive(Debug, Clone)]
-pub struct SeasonRow {
-    pub as_of: String,
-    pub view: &'static str,
-    pub team: String,
-    pub sessions: usize,
-    pub mean_pct: f64,
-    pub median_pct: f64,
-    pub mean_s: f64,
-    pub median_s: f64,
-}
-
 // ---------- pipeline output: `pace.car_qualifying`, one target per season ----------
 const SESSIONS_TABLE: &str = "reference/sessions.parquet";
 const RACES_TABLE: &str = "external/jolpica/tables/races.parquet";
@@ -868,12 +840,6 @@ fn write_season(tx: &mut postgres::Transaction, out_id: i64, season: i64, result
         "output_id, event_key, season, round, session, team_id, class, basis, unmeasured, car_gap_pct,
          car_gap_s, lo80, hi80, p_quickest, rank_lo80, rank_hi80, drivers, flags, strongly_linked_c",
     )?;
-    let mut car_quali_adjustments_rows = crate::rows::Rows::of(
-        tx,
-        "analysis.car_quali_adjustments",
-        "output_id, event_key, session, transition, improvement_pct, se_pct, source, own_drivers,
-         calibration_sessions, calibration_building",
-    )?;
     let mut car_quali_ingredients_rows = crate::rows::Rows::of(
         tx,
         "analysis.car_quali_ingredients",
@@ -891,10 +857,6 @@ fn write_season(tx: &mut postgres::Transaction, out_id: i64, season: i64, result
             car_quali_pace_rows.add(&[&out_id, &r.event, &y, &round, &r.session, &c.team, &r.class, &r.basis, &c.unmeasured, &c.car_gap_pct, &c.car_gap_s, &c.lo80,
                   &c.hi80, &c.p_quickest, &c.rank_lo80, &c.rank_hi80, &c.drivers, &c.flags, &(c.strong && c.car_raw.is_some())])?;
         }
-        for a in &r.adjustments {
-            car_quali_adjustments_rows.add(&[&out_id, &r.event, &r.session, &format!("{}-{}", a.tr.0, a.tr.1), &a.improvement, &a.se, &a.source, &(a.own_drivers as i32),
-                  &(a.calibration_sessions as i32), &a.building])?;
-        }
         if let Some(ing) = &r.ingredients {
             car_quali_ingredients_rows.add(&[&out_id, &r.event, &r.session, &serde_json::to_string(ing)?])?;
         }
@@ -904,7 +866,6 @@ fn write_season(tx: &mut postgres::Transaction, out_id: i64, season: i64, result
         }
     }
     car_quali_pace_rows.save(tx)?;
-    car_quali_adjustments_rows.save(tx)?;
     car_quali_ingredients_rows.save(tx)?;
     car_quali_drivers_rows.save(tx)?;
     let (n, strong) = publication(results);

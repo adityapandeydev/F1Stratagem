@@ -35,6 +35,7 @@ pub struct Pair {
     pub second_stop: Stop,
 }
 
+#[cfg(test)]
 impl Pair {
     pub fn gain_s(&self) -> f64 {
         self.gap_before_s - self.gap_after_s

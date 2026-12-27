@@ -10,7 +10,7 @@ import { vColour } from './names'
 import { emptyPlan, fromDocument, fromSeason, regionShares, type Slot, type Venues } from './plan'
 
 /** The 42 weekends in small, the races in the colour of their part of the world. */
-export function Ribbon({ slots, venues }: { slots: Slot[]; venues: Venues }) {
+function Ribbon({ slots, venues }: { slots: Slot[]; venues: Venues }) {
   const at = new Map(slots.map(s => [s.weekend, s.circuits[0]]))
   return <div className="grid grid-cols-[repeat(42,1fr)] gap-0.5 h-14" aria-hidden="true">{WEEKENDS.map(w => <i key={w} className={`rounded-[2px] ${at.has(w) ? '' : 'bg-ink-6'}`} style={at.has(w) ? { background: vColour(venues.get(at.get(w)!)) } : undefined}/>)}</div>
 }

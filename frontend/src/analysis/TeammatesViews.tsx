@@ -37,7 +37,7 @@ const avgGap = (p: TeammatePair, sessions: string[], unit: Unit, how: How, keep:
 /** Races a pair needs to be shown among the regular ones after `rounds` races of the season: 5, and early in the season half of
  *  the races so far, so every regular pair is there from the first race and a stand-in is not. */
 export const racesNeeded = (rounds: number) => Math.min(5, Math.ceil(rounds / 2))
-export const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`
+const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`
 
 /** Teams that are not in a table because their two drivers did not both start. */
 export const noPairNote = (teams: NoPair[], year: number): Note | false => teams.length > 0 && ['Teams not shown',

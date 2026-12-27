@@ -10,7 +10,6 @@ use super::numeric::{mean, median, nanmean, pairwise_sum};
 use super::track::{self, braking_zones, lap_trace, reference_lap, CarData, PosData, Trace, Zone};
 use crate::table::Table;
 
-pub const SESSION_TYPES: [&str; 2] = ["Q", "SQ"];
 const WITHIN: f64 = 1.01;
 const PER_DRIVER: usize = 3;
 pub const REF_TRACES: usize = 5;

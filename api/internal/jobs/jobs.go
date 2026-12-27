@@ -99,8 +99,6 @@ func New(pool *pgxpool.Pool, reg *commands.Registry) *Service {
 	return &Service{pool: pool, reg: reg, wake: make(chan struct{})}
 }
 
-func (s *Service) Registry() *commands.Registry { return s.reg }
-
 // changed wakes everyone waiting for queue changes.
 func (s *Service) changed() {
 	s.mu.Lock()

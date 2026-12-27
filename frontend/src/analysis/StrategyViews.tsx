@@ -14,7 +14,7 @@ const smallStyle = 'absolute transform-[translateX(-50%)] text-muted text-[10.5p
 const cls = (c: string | null) => 'c-' + (c && c in TYRE_CODES ? c.toLowerCase() : 'unknown')
 
 /** A driver's stints: runs of laps on one stint number. */
-export const stintsOf = (d: Driver): Lap[][] =>
+const stintsOf = (d: Driver): Lap[][] =>
   [...new Set(d.laps.map(l => l.stint))].filter((s): s is number => s != null).map(s => d.laps.filter(l => l.stint === s))
 
 /** Every driver's race as bars of stints across the laps: compound and laps written in, used sets hatched, neutralised laps shaded,

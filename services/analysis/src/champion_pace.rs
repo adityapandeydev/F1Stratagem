@@ -20,7 +20,7 @@
 //! - 1996-2017: lap times and stop laps only, so the times-only fit of [`race_history`] (each driver's term of one race; the
 //!   team's is its quicker driver's) and the car figure of [`crate::car_race::race`] on it, with the skills that measure uses
 //!   before 2018. Dry races and races of undecided weather; wet and mixed races are left out (no tyre record). On 2018-2020
-//!   the times-only season figures agree with the site's (`times-only-check`); single races less so, so only season figures
+//!   the times-only season figures agree with the site's; single races less so, so only season figures
 //!   are used.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -384,7 +384,7 @@ pub fn history_race(archive: &Archive, rows: &[GapRow], starts: &HashMap<String,
             let gap = (v - best) / base * 100.0;
             let b = team.entry(t.clone()).or_insert(f64::INFINITY);
             *b = b.min(gap);
-            drivers.push(RaceDriver { code: d.clone(), driver: d, team: t, gap_pct: gap, gap_s: v - best, m2, laps: 0, wet_laps: 0, share: 0.0 });
+            drivers.push(RaceDriver { driver: d, team: t, gap_pct: gap, m2, share: 0.0 });
         }
         if drivers.is_empty() {
             return Ok(None);

@@ -9,7 +9,7 @@ const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math
 /** A closed way round the circuit on which a metre driven is a metre of picture. */
 export class Way {
   private p: Float64Array; private far: Float64Array; private m: number; private to: Float64Array; private k: number
-  constructor(private c: Course, private road: Road, share: number) {
+  constructor(c: Course, private road: Road, share: number) {
     const { n } = c, S = 16, m = this.m = n * S, p = this.p = new Float64Array(m * 3), side = (i: number) => c.off[((i % n) + n) % n] * share
     // a curve without a kink in its direction or its bend: a car that follows straight pieces or kinks is seen to tremble
     const curve = (w: number, x: number, y: number, z: number, t: number) => ((1 - t) ** 3 * w + (3 * t ** 3 - 6 * t * t + 4) * x + (-3 * t ** 3 + 3 * t * t + 3 * t + 1) * y + t ** 3 * z) / 6, up = (i: number) => c.mid[3 * (((i % n) + n) % n) + 2]

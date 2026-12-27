@@ -11,10 +11,8 @@ use crate::table::Table;
 #[derive(Debug, Clone)]
 pub struct Session {
     pub session_id: String,
-    pub event_key: String,
     /// FP1, FP2, FP3, SQ, S, Q, R (testing sessions have their own names).
     pub session_type: String,
-    pub event_format: String,
 }
 
 pub struct Archive {
@@ -45,7 +43,6 @@ impl Archive {
         let ids = table.strings("session_id")?;
         let events = table.strings("event_key")?;
         let types = table.strings("session_type")?;
-        let formats = table.strings("event_format")?;
         let slots = table.i64s("slot")?;
         let mut sessions: Vec<(i64, Session)> = (0..table.len())
             .filter(|&i| events[i].as_deref() == Some(event_key))
@@ -54,9 +51,7 @@ impl Archive {
                     slots[i].unwrap_or(0),
                     Session {
                         session_id: ids[i].clone().unwrap_or_default(),
-                        event_key: event_key.to_string(),
                         session_type: types[i].clone().unwrap_or_default(),
-                        event_format: formats[i].clone().unwrap_or_default(),
                     },
                 )
             })

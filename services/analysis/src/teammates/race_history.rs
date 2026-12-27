@@ -54,12 +54,9 @@ pub struct HistGap {
     pub condition: String,
 }
 
-/// Per race: the intermediate results (for checks) and the gaps.
+/// The gaps of one race and its median kept lap.
 #[derive(Debug, Default)]
 pub struct RaceResult {
-    pub stops: BTreeMap<String, Vec<i64>>,
-    pub neutral: BTreeSet<i64>,
-    pub kept: Vec<Kept>,
     pub gaps: Vec<(String, String, String, f64)>,
     pub base: f64,
 }
@@ -240,9 +237,8 @@ pub fn driver_terms(laps: &[HistLap], stops: &BTreeMap<String, Vec<i64>>, thresh
 
 /// Teammate gaps of one race: (team, driver_a, driver_b, gap in s) and the median kept lap.
 pub fn teammate_gaps(laps: &[HistLap], stops: &BTreeMap<String, Vec<i64>>, threshold: f64) -> RaceResult {
-    let kept_all = kept_laps(laps, stops, threshold);
-    let mut res = RaceResult { stops: stops.clone(), neutral: neutral_laps(laps, threshold), kept: kept_all.clone(), ..Default::default() };
-    let k = trimmed(kept_all);
+    let mut res = RaceResult::default();
+    let k = trimmed(kept_laps(laps, stops, threshold));
     if k.is_empty() {
         res.base = f64::NAN;
         return res;
@@ -342,9 +338,9 @@ pub fn load(archive: &Archive) -> Result<Vec<Race>> {
     Ok(out)
 }
 
-/// Every race 1996-2017 with recorded stops: (event, race result), and the teammate gaps.
-pub fn compute(archive: &Archive) -> Result<(BTreeMap<String, RaceResult>, Vec<HistGap>)> {
-    let (mut results, mut gaps) = (BTreeMap::new(), Vec::new());
+/// The teammate gaps of every race 1996-2017 with recorded stops.
+pub fn compute(archive: &Archive) -> Result<Vec<HistGap>> {
+    let mut gaps = Vec::new();
     for r in load(archive)? {
         let out = teammate_gaps(&r.laps, &r.stops, THRESHOLD);
         for (team, a, b, g) in &out.gaps {
@@ -361,9 +357,8 @@ pub fn compute(archive: &Archive) -> Result<(BTreeMap<String, RaceResult>, Vec<H
                 condition: r.condition.clone(),
             });
         }
-        results.insert(r.event, out);
     }
-    Ok((results, gaps))
+    Ok(gaps)
 }
 
 #[cfg(test)]
@@ -419,45 +414,6 @@ mod tests {
     }
 }
 
-// ---------- check export: intermediates and gaps (stops, neutral laps, kept laps, gaps) ----------
-pub fn write_check(results: &BTreeMap<String, RaceResult>, gaps: &[HistGap], dir: &std::path::Path) -> Result<()> {
-    std::fs::create_dir_all(dir)?;
-    let mut st = String::from("event,driver_id,stop_laps
-");
-    let mut ne = String::from("event,neutral_laps
-");
-    let mut ke = String::from("event,driver_id,team_id,lap,t,age
-");
-    for (ev, r) in results {
-        for (d, v) in &r.stops {
-            st += &format!("{ev},{d},{}
-", v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join("|"));
-        }
-        ne += &format!("{ev},{}
-", r.neutral.iter().map(|x| x.to_string()).collect::<Vec<_>>().join("|"));
-        let mut k = r.kept.clone();
-        k.sort_by(|a, b| (&a.driver, a.lap).cmp(&(&b.driver, b.lap)));
-        for x in &k {
-            ke += &format!("{ev},{},{},{},{:?},{}
-", x.driver, x.team.clone().unwrap_or_default(), x.lap, x.t, x.age);
-        }
-    }
-    std::fs::write(dir.join("stops.csv"), st)?;
-    std::fs::write(dir.join("neutral.csv"), ne)?;
-    std::fs::write(dir.join("kept.csv"), ke)?;
-    let mut g = String::from("event,season,round,team,driver_a,driver_b,gap_s,gap_pct,base_lap_s,eligibility
-");
-    let mut gs = gaps.to_vec();
-    gs.sort_by(|a, b| (&a.event, &a.team).cmp(&(&b.event, &b.team)));
-    for x in &gs {
-        g += &format!("{},{},{},{},{},{},{:?},{:?},{:?},{}
-", x.event, x.season, x.round, x.team, x.driver_a, x.driver_b, x.gap_s, x.gap_pct,
-                      x.base_lap_s, x.condition);
-    }
-    std::fs::write(dir.join("gaps.csv"), g)?;
-    Ok(())
-}
-
 // ---------- pipeline output: `teammates.race_history`, one target per season 1996-2017 ----------
 use crate::pipeline::fingerprint::{sha256, Inputs};
 use crate::pipeline::versions::DataVersions;
@@ -510,7 +466,7 @@ impl Product for TeammatesRaceHistory {
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
         self.out.get_or_make(|| {
             let archive = Archive::locate(Some(data.root()))?;
-            Ok(compute(&archive)?.1)
+            compute(&archive)
         })?;
         let season: i64 = target.scope_key.parse()?;
         let mut teammate_race_history_gaps_rows = crate::rows::Rows::of(

@@ -24,7 +24,7 @@ import (
 const (
 	z80 = 1.2816
 	// chainWeakSD and chainWiden: the stated range of a skill difference of two drivers who were not teammates that season is
-	// widened 1.2x when its SD is over 0.26 % (test 3a, adopted 2026-12-09; the analysis service's skills::chain_comparison_sd).
+	// widened 1.2x when its SD is over 0.26 %.
 	chainWeakSD = 0.26
 	chainWiden  = 1.2
 	// a driver's season pace in a car needs this many measured sessions in it
@@ -863,18 +863,6 @@ func (s *Store) Swap(ctx context.Context, x string, xs int, car string, season i
 		return out, err
 	}
 	return out, nil
-}
-
-func uniq(a ...int) []int {
-	m := map[int]bool{}
-	out := []int{}
-	for _, x := range a {
-		if !m[x] {
-			m[x] = true
-			out = append(out, x)
-		}
-	}
-	return out
 }
 
 func some[T any](v T) *T { return &v }

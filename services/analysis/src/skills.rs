@@ -20,17 +20,6 @@ use std::collections::{BTreeMap, HashMap};
 
 pub const Z80: f64 = 1.2816;
 
-/// Two drivers who never shared a team are compared through the chain of teammates linking them. Test 3a (adopted
-/// 2026-12-09): the stated 80 % range of such a skill difference holds (76-86 %) except for the weakest-linked chains (stated
-/// SD over 0.26 % of lap time: 72 %), whose SD is widened 1.2x before a range is stated.
-pub const CHAIN_WEAK_SD: f64 = 0.26;
-pub const CHAIN_WIDEN: f64 = 1.2;
-
-/// The SD to state for a cross-team skill difference whose posterior SD is `sd` (% of lap time).
-pub fn chain_comparison_sd(sd: f64) -> f64 {
-    if sd > CHAIN_WEAK_SD { sd * CHAIN_WIDEN } else { sd }
-}
-
 #[derive(Debug, Clone, Copy)]
 pub struct Settings {
     pub c: f64,
@@ -491,12 +480,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn weak_chains_are_widened() {
-        assert_eq!(chain_comparison_sd(0.2), 0.2);
-        assert!((chain_comparison_sd(0.3) - 0.36).abs() < 1e-12);
-    }
-
-    #[test]
     fn iso_times_round_trip() {
         let ns = 1_521_960_250_918_000_000;
         assert_eq!(iso_ns(&crate::teammates::race_modern::utc_iso(ns)), Some(ns));
@@ -606,12 +589,7 @@ pub fn history_m2(rows: &[GapRow]) -> f64 {
 }
 
 /// Race-skill observations: modern Grand Prix rows (dry and wet) and the older times-only rows (dry; wet, mixed or undecided
-/// weather as wet observations), the older rows' measurement variance from the data (research form; production uses the pinned calibration, `race_observations_with`).
-pub fn race_observations(rows: &[GapRow]) -> Vec<Obs> {
-    race_observations_with(rows, history_m2(rows), &crate::calibration::RACE_SKILL[0].value)
-}
-
-/// Race-skill observations with a given historical measurement variance and race skill settings (the pinned calibrations in
+/// weather as wet observations), with a given historical measurement variance and race skill settings (the pinned calibrations in
 /// force).
 pub fn race_observations_with(rows: &[GapRow], med: f64, s: &Settings) -> Vec<Obs> {
     rows.iter()

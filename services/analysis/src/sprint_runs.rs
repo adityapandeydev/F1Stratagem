@@ -20,7 +20,6 @@ pub enum Condition {
 /// One sprint measured in one condition.
 #[derive(Debug, Clone)]
 pub struct RaceRun {
-    pub event_key: String,
     pub condition: Condition,
     pub pace: RacePace,
 }
@@ -56,7 +55,7 @@ pub fn sprint_runs(archive: &Archive, event_key: &str) -> Result<Vec<RaceRun>> {
         let seed = pace::seed_for(&format!("{}-{condition:?}", s.session_id));
         let Some(p) = pace::race_pace(&laps, &condition_recipe(condition), RESAMPLES, seed) else { continue };
         if p.tyre_corrected && 2 * p.teams.len() >= p.teams_in_race {
-            runs.push(RaceRun { event_key: event_key.to_string(), condition, pace: p });
+            runs.push(RaceRun { condition, pace: p });
         }
     }
     Ok(runs)

@@ -136,10 +136,6 @@ def fetch_all_pages(client, path, directory, pages):
     return total
 
 
-def race_rounds(season_dir):
-    return sorted(race_dates(season_dir))
-
-
 def race_dates(season_dir):
     """{round: race date} from the season's stored race pages."""
     out = {}

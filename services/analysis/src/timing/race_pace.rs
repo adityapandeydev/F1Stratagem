@@ -1,14 +1,9 @@
 //! Team race pace in the pipeline: the adopted method ([`Recipe::race`]) run on
-//! every race from 2018 (`pace.race`, one output per race, with intervals), and the
-//! season tables as of every event (`pace.season`, one output per season and event).
+//! every race from 2018 (`pace.race`, one output per race, with intervals).
 //!
-//! Both kinds call the same code as the `race` and `season` commands; nothing of the
-//! method is decided here. A season table as of an event uses the races up to and
-//! including that event. The intervals do not change any gap, so the season tables
-//! are built from the races measured without resamples.
+//! It calls the same code as the `race` command; nothing of the method is decided here.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
 
 use anyhow::{Context, Result};
 
@@ -17,7 +12,6 @@ use crate::laps::{self, Lap};
 use crate::pace::{self, RacePace, Recipe};
 use crate::pipeline::versions::SessionInfo;
 use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
-use crate::season::{self, RaceEntry, SeasonTable};
 use crate::archive::Archive;
 use crate::table::Table;
 use crate::tyre_history::{self, WearHistory};
@@ -25,8 +19,6 @@ use crate::tyre_history::{self, WearHistory};
 const FIRST_SEASON: i64 = 2018;
 /// Stint resamples behind a race's intervals (the race command's default).
 pub const RACE_RESAMPLES: usize = 200;
-/// Why a race with no lap data in the archive is not in a season table.
-const NO_LAP_DATA: &str = "no lap data in the archive";
 
 fn round_of(event_key: &str) -> Result<i32> {
     Ok(event_key.split_once('-').context("event key")?.1.parse()?)
@@ -154,6 +146,18 @@ fn entrants<'a>(cell: &'a crate::threads::Once<Entrants>, data: &DataVersions) -
     cell.get_or_make(|| Entrants::load(data.root()))
 }
 
+/// Why a measured race does not count in a season, if it does not.
+fn not_counted(pace: Option<&RacePace>) -> Option<String> {
+    match pace {
+        None => Some("no laps could be measured".to_string()),
+        Some(p) if !p.tyre_corrected && p.historical_wear.is_none() => {
+            Some("cars could only be compared without the tyre-wear term".to_string())
+        }
+        Some(p) if 2 * p.teams.len() < p.teams_in_race => Some("fewer than half of the teams measured".to_string()),
+        Some(_) => None,
+    }
+}
+
 impl Product for RacePaceRace {
     fn kind(&self) -> &'static str {
         "pace.race"
@@ -184,7 +188,7 @@ impl Product for RacePaceRace {
         let m = measure(data, entrants(&self.entrants, data)?, self.tyres.history(data)?, info, RACE_RESAMPLES)?;
         let round = round_of(&info.event_key)?;
         let season = info.season as i32;
-        let reason = season::not_counted(m.pace.as_ref());
+        let reason = not_counted(m.pace.as_ref());
         let p = m.pace.as_ref();
         let int = |v: Option<usize>| v.map(|v| v as i32);
         tx.execute(
@@ -298,157 +302,6 @@ impl Product for RacePaceRace {
     }
 }
 
-/// `pace.season`: a season's team race pace tables as of one event.
-pub struct RacePaceSeason {
-    entrants: crate::threads::Once<Entrants>,
-    tyres: Tyres,
-    /// Races measured without resamples in this run, by session id.
-    measured: crate::threads::Kept<String, Measured>,
-}
-
-impl RacePaceSeason {
-    pub fn new() -> Self {
-        RacePaceSeason { entrants: crate::threads::Once::new(), tyres: Tyres::default(), measured: Default::default() }
-    }
-
-    fn measured(&self, data: &DataVersions, info: &SessionInfo) -> Result<Arc<Measured>> {
-        self.measured.get_or_make(&info.session_id, || measure(data, entrants(&self.entrants, data)?, self.tyres.history(data)?, info, 0))
-    }
-    /// The season tables over the races up to and including round `as_of_round`, and
-    /// each team's id (from its quicker driver; the latest race wins). Teams merged for the
-    /// season (f1data's `config/season-team-merges.csv`) are one team.
-    fn season_as_of(
-        &self,
-        data: &DataVersions,
-        season: i64,
-        as_of_round: i32,
-    ) -> Result<(season::SeasonPace, HashMap<String, Option<String>>)> {
-        let all = races_by_season(data)?;
-        let races = all.get(&season).context("season without races")?;
-        let mut entries: Vec<RaceEntry> = vec![];
-        let mut team_ids: HashMap<String, Option<String>> = HashMap::new();
-        for (_, info) in races.iter().filter(|(r, _)| *r <= as_of_round) {
-            if !data.session_versions.contains_key(&info.session_id) {
-                entries.push(RaceEntry {
-                    event_key: info.event_key.clone(),
-                    session_id: info.session_id.clone(),
-                    counted: false,
-                    reason: Some(NO_LAP_DATA.to_string()),
-                    pace: None,
-                });
-                continue;
-            }
-            let m = self.measured(data, info)?;
-            if let Some(p) = &m.pace {
-                for t in &p.teams {
-                    team_ids.insert(season::season_team(season, &t.team), m.cars.get(&t.driver).and_then(|c| c.team_id.clone()));
-                }
-            }
-            entries.push(season::race_entry(info.event_key.clone(), info.session_id.clone(), m.pace.clone()));
-        }
-        Ok((season::summarise(season, entries), team_ids))
-    }
-}
-
-impl Default for RacePaceSeason {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl Product for RacePaceSeason {
-    fn kind(&self) -> &'static str {
-        "pace.season"
-    }
-
-    fn stage(&self) -> Stage {
-        Stage::Measurement
-    }
-
-    fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
-        let entrants = entrants(&self.entrants, data)?;
-        let mut out = vec![];
-        let by_season = races_by_season(data)?;
-        let all: Vec<&SessionInfo> = by_season.values().flatten().map(|(_, i)| *i).collect();
-        for (season, races) in &by_season {
-            let season = *season;
-            let mut inputs = Inputs::new();
-            inputs.insert("config/season-team-merges".to_string(), season::merges_version(season));
-            for (_, info) in races {
-                race_inputs(&mut inputs, data, entrants, &info.session_id);
-                self.tyres.inputs(&mut inputs, data, &info.event_key, &all)?;
-                out.push(Target { scope_key: season.to_string(), as_of_event: info.event_key.clone(), inputs: inputs.clone() });
-            }
-        }
-        Ok(out)
-    }
-
-    fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
-        let season: i64 = target.scope_key.parse()?;
-        let as_of_round = round_of(&target.as_of_event)?;
-        let (s, team_ids) = self.season_as_of(data, season, as_of_round)?;
-        let season32 = season as i32;
-
-        let mut season_pace_rows = crate::rows::Rows::of(
-            tx,
-            "analysis.season_pace",
-            "output_id, season, as_of_event, as_of_round, races, position, team_name, team_id, races_measured,
-             races_in_table, pct_mean, pct_median, pct_mean_rebased, pct_median_rebased, s_mean, s_median,
-             s_mean_rebased, s_median_rebased",
-        )?;
-        let tables: [(&str, &SeasonTable); 2] = [("all", &s.all_races), ("common", &s.common_races)];
-        for (name, table) in tables {
-            for (k, t) in table.teams.iter().enumerate() {
-                season_pace_rows.add(&[
-                        &output_id,
-                        &season32,
-                        &target.as_of_event,
-                        &as_of_round,
-                        &name,
-                        &(k as i32 + 1),
-                        &t.team,
-                        &team_ids.get(&t.team).cloned().flatten(),
-                        &(t.races_measured as i32),
-                        &(table.races.len() as i32),
-                        &t.pct.mean,
-                        &t.pct.median,
-                        &t.pct.mean_rebased,
-                        &t.pct.median_rebased,
-                        &t.s.mean,
-                        &t.s.median,
-                        &t.s.mean_rebased,
-                        &t.s.median_rebased,
-                    ])?;
-            }
-        }
-        season_pace_rows.save(tx)?;
-        let mut season_pace_races_rows = crate::rows::Rows::of(
-            tx,
-            "analysis.season_pace_races",
-            "output_id, season, as_of_event, as_of_round, event_key, session_id, round, counted, reason,
-             in_common, teams_measured, historical_wear",
-        )?;
-        for r in &s.races {
-            season_pace_races_rows.add(&[
-                    &output_id,
-                    &season32,
-                    &target.as_of_event,
-                    &as_of_round,
-                    &r.event_key,
-                    &r.session_id,
-                    &round_of(&r.event_key)?,
-                    &r.counted,
-                    &r.reason,
-                    &s.common_races.races.contains(&r.event_key),
-                    &(r.pace.as_ref().map_or(0, |p| p.teams.len()) as i32),
-                    &r.pace.as_ref().is_some_and(|p| p.historical_wear.is_some()),
-                ])?;
-        }
-        season_pace_races_rows.save(tx)?;
-        Ok(())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -462,29 +315,6 @@ mod tests {
 
     fn json<T: serde::Serialize>(v: &T) -> String {
         serde_json::to_string(v).unwrap()
-    }
-
-    #[test]
-    fn season_targets_read_the_races_up_to_their_event_only() {
-        let (_, data) = data();
-        let targets = RacePaceSeason::new().targets(&data).unwrap();
-        let races: usize = races_by_season(&data).unwrap().values().map(Vec::len).sum();
-        assert_eq!(targets.len(), races, "one target per race from 2018");
-        assert!(targets.iter().all(|t| !crate::pipeline::is_sealed(&t.as_of_event)));
-        assert!(targets.iter().all(|t| t.inputs.keys().all(|k| k.rsplit_once('/').is_none_or(|(_, s)| !crate::pipeline::is_sealed(s.get(..7).unwrap_or(s))))));
-        let t = targets.iter().find(|t| t.as_of_event == "2024-05").unwrap();
-        let rounds: Vec<i32> = t
-            .inputs
-            .keys()
-            .filter_map(|k| k.strip_prefix("session/2024-"))
-            .map(|r| r.split('-').next().unwrap().parse().unwrap())
-            .collect();
-        assert_eq!(rounds, vec![1, 2, 3, 4, 5]);
-        // a session and an entrants version per race, the season's team merges, the tyre and
-        // layout tables, and earlier races on the same layouts
-        assert!(t.inputs.contains_key("config/tyres") && t.inputs.contains_key("config/season-team-merges"));
-        assert!(t.inputs.contains_key("session/2022-03-5") && t.inputs.contains_key("session/2018-01-5"), "earlier races lend wear");
-        assert!(!t.inputs.contains_key("session/2024-06-5"), "later races never do");
     }
 
     #[test]
@@ -516,64 +346,6 @@ mod tests {
         }
     }
 
-    fn same_as_season_command(archive: &Archive, data: &DataVersions, history: &WearHistory, season: i64) {
-        let product = RacePaceSeason::new();
-        let last = *races_by_season(data).unwrap()[&season].iter().map(|(r, _)| r).max().unwrap();
-        let (ours, ids) = product.season_as_of(data, season, last).unwrap();
-        let cli = season::season_pace(archive, season, &Recipe::race(season), 0, Some(history)).unwrap();
-        assert_eq!(json(&ours.all_races), json(&cli.all_races), "{season} all races");
-        assert_eq!(json(&ours.common_races), json(&cli.common_races), "{season} common races");
-        let keys = |s: &season::SeasonPace| s.races.iter().map(|r| (r.event_key.clone(), r.counted)).collect::<Vec<_>>();
-        assert_eq!(keys(&ours), keys(&cli), "{season} races");
-        assert!(ours.all_races.teams.iter().all(|t| ids.get(&t.team).is_some_and(|i| i.is_some())), "{season} team ids");
-    }
-
-    #[test]
-    fn season_tables_are_the_season_commands_tables() {
-        let (archive, data) = data();
-        let history = WearHistory::build(&archive, &Recipe::standard()).unwrap();
-        same_as_season_command(&archive, &data, &history, 2024);
-    }
-
-    #[test]
-    fn a_season_as_of_an_event_uses_only_the_races_so_far() {
-        let (_, data) = data();
-        let product = RacePaceSeason::new();
-        let (s, _) = product.season_as_of(&data, 2024, 5).unwrap();
-        let rounds: Vec<i32> = s.races.iter().map(|r| round_of(&r.event_key).unwrap()).collect();
-        assert_eq!(rounds, vec![1, 2, 3, 4, 5]);
-        assert!(s.all_races.races.iter().all(|e| round_of(e).unwrap() <= 5));
-    }
-
-    #[test]
-    fn force_india_and_racing_point_are_one_team_in_2018() {
-        let (_, data) = data();
-        let (s, ids) = RacePaceSeason::new().season_as_of(&data, 2018, 21).unwrap();
-        let names: Vec<&str> = s.all_races.teams.iter().map(|t| t.team.as_str()).collect();
-        assert!(names.contains(&"Racing Point Force India"), "{names:?}");
-        assert!(!names.contains(&"Force India") && !names.contains(&"Racing Point"), "{names:?}");
-        let rpfi = s.all_races.teams.iter().find(|t| t.team == "Racing Point Force India").unwrap();
-        assert_eq!(rpfi.races_measured, 20, "12 races as Force India and 8 as Racing Point");
-        assert!(!s.common_races.races.is_empty());
-        assert!(ids["Racing Point Force India"].is_some());
-        // races keep the name they were entered under
-        let r5 = s.races.iter().find(|r| r.event_key == "2018-05").unwrap();
-        assert!(r5.pace.as_ref().unwrap().teams.iter().any(|t| t.team == "Force India"));
-        // other seasons have no merges
-        assert_eq!(season::season_team(2019, "Racing Point"), "Racing Point");
-        assert_eq!(season::season_team(2018, "Racing Point"), "Racing Point Force India");
-    }
-
-    /// Every season from 2018 (about a minute in release mode).
-    #[test]
-    #[ignore]
-    fn every_season_table_is_the_season_commands_table() {
-        let (archive, data) = data();
-        let history = WearHistory::build(&archive, &Recipe::standard()).unwrap();
-        for season in races_by_season(&data).unwrap().keys() {
-            same_as_season_command(&archive, &data, &history, *season);
-        }
-    }
 }
 
 #[cfg(test)]
@@ -590,7 +362,7 @@ mod historical_wear {
         assert!(why.is_none() && !p.tyre_corrected);
         let w = p.historical_wear.as_ref().unwrap();
         assert!(w.iter().all(|h| h.from_event.as_deref() == Some("2019-10")), "{w:?}");
-        assert!(season::not_counted(Some(&p)).is_none());
+        assert!(not_counted(Some(&p)).is_none());
         // Monaco 2022 has no earlier race on the 18-inch tyres there, and measures its own wear (its tyre records are complete)
         let laps = archive.laps("2022-07-5").unwrap();
         let (p, why) = tyre_history::race_pace(&laps, &Recipe::race(2022), 0, 1, "2022-07", Some(&history));

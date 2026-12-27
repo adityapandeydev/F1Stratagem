@@ -16,7 +16,7 @@ export type Out = { car: ReliabilityCar; team: string; engine: string; at: numbe
 export const when = (c: ReliabilityCar) => !c.started ? 'before the start' : c.laps ? `after ${count(c.laps, 'lap')}` : 'on the first lap'
 
 /** Every car of the season that broke down, race by race and in the order they stopped. */
-export const outOf = (d: SeasonReliability): Out[] => d.makers.flatMap(m => m.teams.flatMap(t => t.rounds.flatMap((cars, at) => cars.flatMap(car => car?.outcome === 'broke' ? [{ car, team: t.team.name, engine: m.engine.name, at }] : []))))
+const outOf = (d: SeasonReliability): Out[] => d.makers.flatMap(m => m.teams.flatMap(t => t.rounds.flatMap((cars, at) => cars.flatMap(car => car?.outcome === 'broke' ? [{ car, team: t.team.name, engine: m.engine.name, at }] : []))))
   .sort((a, b) => a.at - b.at || Number(a.car.started) - Number(b.car.started) || a.car.laps - b.car.laps || a.car.driver.name.localeCompare(b.car.driver.name))
 const zoneOf = (part: string) => INSIDE.find(z => z.parts.includes(part))
 const tallied = (list: Out[]) => [...list.reduce((m, x) => m.set(x.car.part, (m.get(x.car.part) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1])

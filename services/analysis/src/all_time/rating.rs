@@ -65,6 +65,7 @@ pub struct Parts {
 }
 
 impl Parts {
+    #[cfg(test)]
     pub fn sum(&self) -> f64 {
         self.race_teammate + self.race_field + self.gap_teammate + self.gap_field + self.qualifying_teammate + self.qualifying_field + self.newcomer
             + self.teammate_rule
