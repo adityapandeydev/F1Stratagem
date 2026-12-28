@@ -162,6 +162,9 @@ export const envPair = method<{ clear: number; min: number }>({ id: 'car-pair', 
   ['Even', `A band is even when neither driver was better in at least ${c.clear != null ? c.clear * 100 : 'a set share'} % of the sessions; for the season a band needs ${c.min ?? 'a few'} sessions with both drivers measured.`],
   ['How sure', "One lap's band can be a few metres of track, so a single session's difference says less than the season's."]] })
 
+/** The pace pages' car-only figures and the Dominant cars page are one calculation. */
+const sameAsDominant = (session: 'race' | 'qualifying'): Part => ['Same as Dominant cars', `“Car only” here and the Dominant cars page use the same method and, ${session === 'race' ? 'from 2018' : 'from 1998 (it leaves out 2003-2005)'}, the same figure for every weekend. Only the season is put together differently: this page opens on the mean and leaves out weekends on which a car's drivers cannot be compared surely enough; Dominant cars takes the median, counts those weekends and writes the distance in usual teammate gaps (×). In a close season, such as 2018, the two can name a different car.`]
+
 export const paceTeamRace = method({ id: 'pace-team-race', area: 'Car', card: 'Race pace, team by team', at: at('race-pace'), parts: () => [
   ['The figure', "Each team's pace over the race from its quicker driver, as the gap to the quickest team in percent and seconds."],
   ['Which laps', <>Green flag, no pit laps. <T k="clean">Clean laps</T>, more than 2 seconds clear of the car ahead, count in full.</>],
@@ -170,13 +173,15 @@ export const paceTeamRace = method({ id: 'pace-team-race', area: 'Car', card: 'R
   ['Taken out', 'Laps are compared lap number by lap number, which takes out the changing track and fuel load.'],
   ['Tyre age', 'Corrected for where the race allows it; races where it could not be are flagged.'],
   ['Against their own average', "Each race against the team's own mean over the season's races that count in its average. Teal: closer to the fastest than usual for them; rose: further away."],
-  ['80 % range', 'How far the pace could be off with the laps this race gave. Wider for a car in traffic most of the race, and every car has one, the quickest too.']] })
+  ['80 % range', 'How far the pace could be off with the laps this race gave. Wider for a car in traffic most of the race, and every car has one, the quickest too.'],
+  sameAsDominant('race')] })
 
 export const paceCarRace = method({ id: 'pace-car-race', area: 'Car', card: 'Race pace, car only', at: at('race-pace'), parts: () => [
   ['The figure', <>An estimate of each car's <T k="racePace">race pace</T> after adjusting for its drivers' estimated contributions (<T k="carOnly">car-only pace</T>).</>],
   ['No look ahead', "Each driver's contribution is estimated only from teammate comparisons made before that weekend."],
   ['Against their own average', "Each race against the team's own mean over the season's races that count in its average. Teal: closer to the fastest than usual for them; rose: further away."],
-  ['80 % range', 'It and the chance of being the quickest car include the uncertainty of the race pace and of the driver estimates.']] })
+  ['80 % range', 'It and the chance of being the quickest car include the uncertainty of the race pace and of the driver estimates.'],
+  sameAsDominant('race')] })
 
 export const paceTeamQuali = method({ id: 'pace-team-quali', area: 'Car', card: 'One-lap pace, team by team', at: at('qualifying-pace'), parts: () => [
   ['The figure', "Each team's quickest valid lap across the eligible parts of qualifying, from either driver, as the gap to the quickest team."],
@@ -184,13 +189,15 @@ export const paceTeamQuali = method({ id: 'pace-team-quali', area: 'Car', card: 
   ['Changing conditions', 'When conditions changed during the session, only the part every team ran in the same conditions is compared.'],
   ['Range', 'A single lap has none.'],
   ['Against their own average', "Each race against the team's own mean over the season's races that count in its average. Teal: closer to the fastest than usual for them; rose: further away."],
-  ['Older seasons', 'Before 2018 these come from the official lap times. Before 2006 qualifying ran in a different format, so compare those seasons with each other rather than with later ones.']] })
+  ['Older seasons', 'Before 2018 these come from the official lap times. Before 2006 qualifying ran in a different format, so compare those seasons with each other rather than with later ones.'],
+  sameAsDominant('qualifying')] })
 
 export const paceCarQuali = method({ id: 'pace-car-quali', area: 'Car', card: 'One-lap pace, car only', at: at('qualifying-pace'), parts: () => [
   ['The figure', <>An estimate of each car's qualifying pace after adjusting for its drivers' estimated contributions (<T k="carOnly">car-only pace</T>).</>],
   ['Knocked out early', "A driver knocked out early has their lap moved to the final part of qualifying by how much the track improved for the drivers who went through."],
   ['Against their own average', "Each race against the team's own mean over the season's races that count in its average. Teal: closer to the fastest than usual for them; rose: further away."],
-  ['80 % range', 'It, the chance of being the quickest car and the rank range include the uncertainty of the driver estimates and of that track improvement.']] })
+  ['80 % range', 'It, the chance of being the quickest car and the rank range include the uncertainty of the driver estimates and of that track improvement.'],
+  sameAsDominant('qualifying')] })
 
 export const paceSplit = method({ id: 'pace-split', area: 'Car', card: 'What the car could do, and what the drivers made of it', at: at('race-pace'), parts: () => [
   ['Filled car', "The team's pace as in the card above: the gap to the quickest team, in qualifying from its quickest lap and in the race from its quicker driver."],
@@ -250,23 +257,28 @@ export const reliabilityRace = method({ id: 'reliability-race', area: 'Car', car
 const ALONE: Part = ['The car alone', 'Each driver’s own speed, known from teammates in the same car, is taken out of the lap times, so what is left is the car. From 1996 the race is measured from the lap times; before that from each finisher’s average speed, a lapped car counted half a lap further than its laps. Qualifying counts from 1950.']
 const RULER: Part = ['1×', 'The usual gap between two teammates of the time (the middle one of all pairs in the five seasons around the year). Fields were much further apart in 1950 than today, so a gap in % would only reward old seasons.']
 const TOGETHER: Part = ['Qualifying and race', 'Both count the same, and a car needs a figure in both. A car is counted when it was measured in at least half of the season’s Grands Prix. The Indianapolis 500 is left out.']
+const SAME: Part = ['Same as Race pace and Qualifying pace', 'The “Car only” view of those pages uses the same method and the same figure for every weekend: the race from 2018, qualifying from 1998 (not 2003-2005). Only the season is put together differently: this page takes the median, counts every weekend measured and writes the distance in usual teammate gaps (×); those pages open on the mean, in %, and leave out weekends on which a car’s drivers cannot be compared surely enough. In a close season, such as 2018, the two can name a different car.']
 const UNSURE: Part = ['Unsure figures count less', 'A car’s distance is drawn towards the middle of the field by how unsure it is, so a few odd weekends cannot make a dominant car.']
 
 export const dominantRoad = method({ id: 'dominant-road', area: 'Car', card: 'The most dominant cars', at: at('dominant-cars'), parts: () => [
   ['The road', 'Every car at its real distance behind the best one of its season. The coloured stretch is the clear road.'], ALONE, RULER, TOGETHER, UNSURE,
   ['The two leads', 'To the second best: how alone the car was. To the middle car: how far it stood from the ordinary car of its year. The lead in one session is over the best other car there, which can be a different one in qualifying and in the race.'],
   ['Likely', 'The lead lies in this range with 80 % certainty: 1,000 repeats of the season with its Grands Prix drawn at random.'],
-  ['Best car', 'In the full list: the share of those repeats in which the car was the best of its season.']] })
+  ['Best car', 'In the full list: the share of those repeats in which the car was the best of its season.'],
+  SAME] })
 
 export const dominantReigns = method({ id: 'dominant-reigns', area: 'Car', card: 'Who had the best car, and how alone it was', at: at('dominant-cars'), parts: () => [
-  ['The beams', 'From the best car down to the second best; the dots are the other cars of the season.'], ['The band', 'Seasons in a row with the same team’s car as the best.'], ALONE, RULER, TOGETHER] })
+  ['The beams', 'From the best car down to the second best; the dots are the other cars of the season.'], ['The band', 'Seasons in a row with the same team’s car as the best.'], ALONE, RULER, TOGETHER,
+  SAME] })
 
 export const dominantSeason = method({ id: 'dominant-season', area: 'Car', card: 'The season as it happened', at: at('dominant-cars'), parts: () => [
   ['The lines', 'Each car behind the best one, smoothed over about three Grands Prix; a weekend far off the line weighs little. The dots are the single weekends.'],
   ['The strip', 'The best car of that weekend alone, as measured. A weekend counts with whatever was measured: qualifying, the race or both.'],
-  ['The figures on top', 'Best car, most alone and beaten come from the single weekends; the biggest climb from the line, first Grand Prix to last, among the cars that end the season in the front half.'], ALONE, RULER] })
+  ['The figures on top', 'Best car, most alone and beaten come from the single weekends; the biggest climb from the line, first Grand Prix to last, among the cars that end the season in the front half.'], ALONE, RULER,
+  SAME] })
 
 export const dominantWins = method({ id: 'dominant-wins', area: 'Car', card: 'Did the best car win?', at: at('dominant-cars'), parts: () => [
   ['The map', 'To the right: more clear road to the second best car. Upwards: a larger share of the season’s Grands Prix won.'],
   ['Cars like it usually win', 'The average share of races won by the 15 best cars of other seasons with the closest lead.'],
-  ['Breakdowns', 'Starts of the car that ended because something on it broke.'], ['Title', 'Whether the drivers’ champion drove the best car for most of the season.'], ALONE, RULER] })
+  ['Breakdowns', 'Starts of the car that ended because something on it broke.'], ['Title', 'Whether the drivers’ champion drove the best car for most of the season.'], ALONE, RULER,
+  SAME] })
