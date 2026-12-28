@@ -75,9 +75,15 @@ Shown as km/h, or percent, slower than the best. Top speed shows the average of 
 
 **Braking points** come from the same laps: how far before the turn the driver begins to brake, and the speed there, for turns that take 30 km/h or more off.
 
-1. **One lap:** two readings of the same moment are averaged. One is the first brake signal after the throttle was last open (half a step before it); the other is where the
-   falling speed, drawn back, meets the speed before it, since under steady braking the square of the speed falls evenly with distance. Looked for up to 600 m back, never
-   past the turn before; a car still braking from that turn has no braking point.
+1. **One lap:** two readings of the same moment are averaged; their errors have different causes and partly cancel. One is the first brake signal after the throttle was last open (half a step before it); the other is where the
+   falling speed, drawn back, meets the speed before it. Under steady braking the square of the speed falls evenly with distance,
+
+   ```math
+   v^2 = v_0^2 - 2\,b\,x
+   ```
+
+   with $v_0$ the speed before, $b$ the braking and $x$ the distance since it began, so $v^2$ against distance is a straight line that can be drawn back to $v_0^2$; the
+   speed itself would be a curve. Looked for up to 600 m back, never past the turn before; a car still braking from that turn has no braking point.
 2. **One driver:** the middle one of the laps; none when under half of them braked. Two laps of one driver typically agree to 6.5 m, the middle of several is good to about 4 m.
 3. **The order:** by the measured distance, the latest braker first.
 
@@ -87,9 +93,12 @@ What a car does at each speed, from up to three laps per driver within 1 % of th
 
 | Group | Bands | Figure |
 |---|---|---|
-| Acceleration | 150-200, 200-250, 250-300, over 300 km/h | sum of dv / sum of dt at full throttle, DRS closed |
+| Acceleration | 150-200, 200-250, 250-300, over 300 km/h | $\sum \Delta v / \sum \Delta t$ at full throttle, DRS closed |
 | Braking | Entry over 250, 150-250, under 150 km/h | speed lost / time, from 95 % of the zone's top speed to its lowest |
 | Cornering | Slow, medium and fast turns | the [speed through the corners](#speed-through-the-corners) |
+
+The acceleration is all speed gained over all time taken, and not the mean of many small steps: between two samples the speed often does not change at all, and
+single steps are mostly rounding.
 
 Below 150 km/h a car is at full throttle for too short a time to be measured. Because the data is sampled about four times a second,
 absolute values read low. The cards show each car **against the session's median**, where that cancels: acceleration as km/h more

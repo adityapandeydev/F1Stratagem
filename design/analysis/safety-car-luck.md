@@ -14,7 +14,13 @@ A car's place counts the stops it still had to make: a car that has not stopped 
 1. The cost of a stop is the race's median time lost by a stop under green (`pits.stops`), long stops and stops with a penalty served
    left out: the figure of What a stop cost.
 2. Before: when the neutralisation started, each car's gap to the first car on its last completed lap, plus every stop it
-   still made afterwards at that cost.
+   still made afterwards at that cost:
+
+   ```math
+   \text{gap}_{\text{counted}} = \text{gap} + n_{\text{stops to come}} \cdot \text{cost}
+   ```
+
+   A car 15 s ahead that still owes a stop of 22 s is really 7 s behind.
 3. After: the same at the end of the first green lap after it, with only the stops it made from then on.
 4. Places are counted from 1 among the cars compared, and seconds from the first of them.
 
@@ -36,6 +42,9 @@ How each car took it: stopped under it; had just stopped (in the 8 laps before);
 | To the flag | still out at the finish |
 | No price | no usual stop under green in the race |
 | Too few cars | fewer than 8 cars compared |
+
+The limits (3 laps, 8 laps, three stops, 15 % and 5 %, 8 cars) are a judgement; each keeps out cases in which the stops do not follow a plan or
+too little is left to compare.
 
 The card also gives the time lost by the stops made under it against the green cost, from at least three **priced** stops (see
 [pit stops](laps-and-races.md#pit-stops)): made before the cars queued up behind the safety car, with a car that stayed out within 10 s,

@@ -13,8 +13,15 @@ Grands prix only.
 
 1. **Laps.** The racing laps of the clear-air and traffic measure: green flag, after lap 1, no pit lap, not deleted, accurate, a
    known tyre age, and not the two laps after a safety car, virtual safety car or red flag. Slick tyres only.
-2. **Time lost.** The lap's time less what the race pace fit gives for that driver, on that lap and those tyres, in clear air. In
-   seconds and as % of the race's median racing lap.
+2. **Time lost.** The lap's time $t$ less $\hat t$, what the race pace fit gives for that driver, on that lap and those tyres, in clear
+   air. In seconds and as % of the race's median racing lap $\tilde t$:
+
+   ```math
+   \text{lost} = 100 \cdot \frac{t - \hat t}{\tilde t}
+   ```
+
+   Tyres, fuel and the driver are in $\hat t$ already, so what remains is the car ahead. Percent makes a short lap and a long one
+   comparable.
 3. **Gap.** The smallest gap to the car physically ahead at the three timing lines.
 4. **Laps left out.** The car ahead (the last other car over the finish line before him, in-laps aside) lapped slower than the
    driver's clear-air time: he was held up. Or it was over 1.5 % of a lap quicker: it was pulling away. Or the driver's place changed
@@ -39,9 +46,11 @@ lap whose speed feed holds one value for over 4 s is not read; a race needs 30 c
 ## A season (API)
 
 - **The figure.** Within 1 s of the car ahead: each race's laps in the bands up to 1 s added up, then the season's total time lost over
-  its laps. It needs 3 races and 40 laps.
+  its laps. It needs 3 races and 40 laps. Every lap counts the same, so a race with two close laps does not weigh as much as one with a
+  hundred. One second is the distance at which the tow and DRS begin, and most of the loss lies inside it.
 - **The range.** 10th to 90th percentile of the same figure over the season's races drawn again with replacement, 2,000 times, with a
-  fixed seed, so the same data give the same range.
+  fixed seed, so the same data give the same range. Races are drawn and not laps, because the laps of one race share its circuit and its
+  weather.
 - **Against the season before.** The difference. It counts as a clear change only when the two ranges do not overlap.
 - **No loss from.** The lowest band from which every band further back, up to 3 s, has a range reaching nought.
 - **By gap.** The picked season, and the seasons of each set of rules before it (2018-2021, 2022-2025, 2026 on).

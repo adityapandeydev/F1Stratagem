@@ -15,9 +15,18 @@ Worked out in the API (`api/internal/analysis/development.go`) from the current 
    as the gap to the quickest car of the race, in % of a lap. A team-race that is not published is not used.
 2. **Thirds.** The season's measured races in order. The first and the last third are `n / 3` races each, rounded down; the middle
    takes the rest.
-3. **Change.** The average gap of the last third less that of the first. Minus: closer to the quickest car.
-4. **80 % range.** Student's t with unequal spreads (Welch), from how much the team's gap moves from race to race in each third. The
-   change is clear when the range does not reach nought. With no real change, about one team in five still comes out clear.
+3. **Change.** The average gap of the last third less that of the first. Minus: closer to the quickest car. Thirds and not the first
+   race against the last, because one circuit can suit a car or not; the middle third is left out, because it holds the change itself.
+4. **80 % range.** Student's t with unequal spreads (Welch), from how much the team's gap moves from race to race in each third:
+
+   ```math
+   (\bar g_2 - \bar g_1) \pm t \sqrt{\frac{s_1^2}{n_1} + \frac{s_2^2}{n_2}}
+   ```
+
+   $\bar g$ is the average gap of a third, $s$ its spread from race to race, $n$ its number of races. The factor $t$ is wider than the
+   1.28 of a normal distribution, because a spread measured on six to eight races is itself unsure. The two spreads stay apart because a
+   car can be steadier at one end of the season. The change is clear when the range does not reach nought. With no real change, about one
+   team in five still comes out clear.
 
 | Case | Shown as |
 |---|---|

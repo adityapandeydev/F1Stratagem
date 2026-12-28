@@ -32,12 +32,18 @@ certain. A few words sum up each car from its figures against the field (`fitVer
 
 For a circuit, each kind's share of the quickest lap's time is compared with the season's average circuit:
 
-```
-fit (s a lap) = lap time × Σ over kinds (share here − average share) × strength against its own lap at the OTHER circuits
+```math
+\text{fit} = T \sum_k (a_k - \bar a_k)\,\frac{s_k}{100}
 ```
 
-The circuit's own session is always left out, and at least three others are needed. With `as_of`, only the sessions up to
-that race exist, so its fit comes from the races before it.
+- $T$ is the lap time, so the fit is in seconds a lap.
+- $a_k$ is the share of the lap's time spent in kind $k$ here (slow, medium, fast, straight) and $\bar a_k$ that of the season's average
+  circuit. Only the difference counts: what every circuit asks for is already in the car's average pace.
+- $s_k$ is the car's strength against its own lap, in %, at the OTHER circuits. A car 0.5 % quicker in slow corners gains 0.04 s at a
+  circuit where 8 seconds more of the lap are slow corners.
+
+The circuit's own session is always left out, or the fit would partly say what already happened there; at least three others are
+needed. With `as_of`, only the sessions up to that race exist, so its fit comes from the races before it.
 
 It is not a forecast. A circuit is called good or bad for a car only from 0.08 s a lap (as shown, to 0.01 s); a smaller figure is
 about as often wrong as right and stays grey. The page says how many of the season's calls were right.
@@ -45,7 +51,9 @@ about as often wrong as right and stays grey. The page says how many of the seas
 ## What happened
 
 The car-only gap of each race (the drivers' skill taken out) minus the car's own average gap, with the shift the whole
-field shared that weekend (the median of those differences) taken out, turned into seconds with that race's lap time.
+field shared that weekend (the median of those differences) taken out, turned into seconds with that race's lap time. The shared shift
+is there because every gap is measured to the quickest car: when that car is another one, or further ahead, all gaps move and no car
+has changed.
 Weekends the season's pace table does not count (wet or managed) have no figure.
 
 ## Circuit types
@@ -59,4 +67,4 @@ From the quickest lap's mix, tried in this order:
 | Flat out | at least 55 % on straights |
 | Stop and go | any other |
 
-The types only group the circuits on the page; no figure depends on them.
+The types only group the circuits on the page; no figure depends on them. Their limits are a judgement.

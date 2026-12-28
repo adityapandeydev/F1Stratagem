@@ -36,7 +36,7 @@ Racing laps are green, after lap 1, without a pit stop, on a known tyre.
 | Traffic | Within 2 s at any of them, the car ahead a rival or a backmarker |
 | Close | Within 1 s at any of them |
 
-    time lost on a traffic lap = lap time - what the race pace fit gives that driver, on that lap and those tyres, in clear air
+The time lost on a traffic lap is the lap time less what the race pace fit gives that driver, on that lap and those tyres, in clear air.
 
 Over a season: the share of laps in clear air, and the loss in a typical race (the median, so one race behind a train does not set
 the season).
@@ -50,16 +50,29 @@ How much a driver's lap times scatter once everything that is not the driver is 
 2. **The field:** on every lap number with five or more drivers, the median of the counted laps is taken off.
 3. **The run:** each run of three or more consecutive laps gets its own straight line, which takes off tyre wear and drift.
 
-        scatter = sqrt( sum of squared residuals / (laps - 2 x runs) )        seconds, at least 10 laps
+```math
+s = \sqrt{\frac{\sum r^2}{n - 2k}}
+```
+
+in seconds, from at least 10 laps. $r$ is a lap's distance from the line of its run, $n$ the number of laps and $k$ the number of runs.
+
+- **Why squares and a root.** One lap a second off says more against a steady drive than ten laps a tenth off.
+- **Why $n - 2k$.** A straight line has two free numbers, its height and its slope, and always bends towards its own laps. Dividing by $n$
+  alone would make a race in many short runs look steadier than it was.
 
 A slower car is harder to drive at one pace: its laps scatter more whoever drives it. What a car as quick as his usually adds is learned from every drive of
-2018 to 2025 (a line of ln(scatter against the race's middle one) on [how quick the car was](driver-ratings.md#the-car-without-the-drive-that-is-rated)) and taken off:
+2018 to 2025 (a line of $\ln(s / s_{\text{middle}})$, the scatter against the race's middle one, on [how quick the car was](driver-ratings.md#the-car-without-the-drive-that-is-rated)) and taken off:
 
-        with the car allowed for = scatter / e^(slope x car)        seconds, as it would be in the middle car
+```math
+s_{\text{allowed}} = \frac{s}{e^{\beta c}}
+```
+
+in seconds, as it would be in the middle car. $c$ is how quick the car was, $\beta$ the slope of that line. The logarithm and the division belong together: a
+poor car makes every driver's scatter larger by the same share, not by the same tenths, and the middle car ($c = 0$) divides by 1.
 
 The pages rank by the figure with the car allowed for and show the measured one beside it. A race's figure uses the car as known that weekend (`car_scatter`).
 
-A season's figure is the median of its races. A driver is ranked with figures in at least half of them.
+A season's figure is the median of its races, so one wild race does not decide it. A driver is ranked with figures in at least half of them.
 
 ## Tyre wear
 
@@ -67,7 +80,16 @@ The [race pace fit](team-race-pace.md#the-fit) gives each compound's wear, in se
 own wear is the slope of its clean laps against tyre age, with the fit's lap-by-lap effect (fuel, track) taken off.
 
 **Who is easier on the tyres:** each stint's wear less the race's wear on the same compound, pooled over the season by the spread of
-tyre age in each stint. The standard error comes from the scatter of the stints themselves.
+tyre age in each stint:
+
+```math
+\text{wear} = \frac{\sum_i A_i\,(r_i - r_{\text{race}})}{\sum_i A_i},
+\qquad
+A_i = \sum (a - \bar a)^2
+```
+
+$r_i$ is the wear of stint $i$, $a$ the tyre age on each of its laps. $A_i$ is the weight a slope earns: a stint of thirty laps shows the wear
+far better than one of eight, by much more than the number of laps. The standard error comes from the scatter of the stints themselves.
 
 A race in which all cars stopped at about the same time cannot separate wear from fuel; it shows that reason.
 
@@ -75,11 +97,15 @@ A race in which all cars stopped at about the same time cannot separate wear fro
 
 A stop is an in-lap followed by an out-lap.
 
-    time in the pit lane = pit exit - pit entry
+The time in the pit lane is pit exit less pit entry. The time lost is
 
-    time lost = the car's time between two timing lines - the time of the cars that stayed out - the driver's usual gap (green only)
+```math
+\text{lost} = t_{\text{car}} - t_{\text{others}} - d
+```
 
-The lines are the last sector line before the pit lane and the first one after it. The cars that stayed out are the ones that passed the
+$t_{\text{car}}$ is the car's time between two timing lines, $t_{\text{others}}$ that of the cars that stayed out, and $d$ how much slower or quicker than
+them the driver usually is there (under green only). A stop costs more than the time in the lane, because the car also brakes for it and leaves it slowly;
+comparing with the cars outside takes in all of that. The lines are the last sector line before the pit lane and the first one after it. The cars that stayed out are the ones that passed the
 first line just before and just after the car, within 60 s; between the two, by its own moment. A safety car catches every car at another
 place of its lap, so whole laps with the same number are not slow for equally long; cars at one place at one moment are.
 
@@ -99,9 +125,11 @@ What a crew does with its stops over a season is in [pit crews](pit-crews.md).
 A pair is two cars within 3 s at the end of the lap before the first one stops, the other stopping one to five laps later, every lap
 between green, and neither stop more than 10 s over the race's median pit lane time.
 
-    gain = gap before the first stop - gap after the second
+```math
+\text{gain} = \text{gap before the first stop} - \text{gap after the second}
+```
 
-The car behind stopped first: an **undercut**, which worked when it came out ahead. The car ahead stopped first: an **overcut** by the
+Measured after both stops, because in between one car has stopped and the other has not. The car behind stopped first: an **undercut**, which worked when it came out ahead. The car ahead stopped first: an **overcut** by the
 other, which worked when that car came out ahead. The chance by gap and laps apart is in
 [pit crews](pit-crews.md#undercut-odds).
 

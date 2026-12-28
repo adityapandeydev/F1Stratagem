@@ -16,7 +16,15 @@ race's percentage base), the 80 % range and what it is measured against, the cha
 the measurement has them, flags, the drivers and segment or basis, and whether the row is published.
 
 Team race pace ranges are shown as measured, each car's own. A race that took its tyre wear from an earlier race adds its wear band in
-quadrature on each side: gap - sqrt((gap - lo)^2 + (gap - wear lo)^2) and the same above.
+quadrature on each side:
+
+```math
+\text{low} = g - \sqrt{(g - g_{\text{low}})^2 + (g - w_{\text{low}})^2}
+```
+
+and the same above, with the gap $g$, the low end $g_{\text{low}}$ of its own range and the low end $w_{\text{low}}$ of the wear band. The
+squares add up because the two errors have separate causes and rarely point the same way with full force; the sides stay apart because
+neither range has to be symmetric.
 
 **Publication is decided per team-event.** Car-only team-events are published when every driver used is strongly linked; a
 combined car-only team-event when both of its inputs are (a single-input row follows its input). Everything else is published.

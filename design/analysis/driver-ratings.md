@@ -6,6 +6,31 @@ Job `ratings.drivers` rates every Grand Prix from 2018. The site shows every sea
 Every category asks the same question: what was to be expected of that car from that place, and what did the driver do. That question is what makes drivers in different cars
 comparable: a tenth place can be a better drive than a win. The same data always give the same ratings (every list is put in a fixed order before it is summed).
 
+### From a weekend to a rating
+
+```mermaid
+flowchart TB
+    subgraph known["What is known of a weekend"]
+        direction LR
+        gaps["Pace of every car<br/>qualifying and race"]
+        skill["Skill of each driver<br/>before the weekend"]
+        race["Laps, places, stops,<br/>penalties, decisions"]
+    end
+    gaps --> car["<b>The car</b>, without the rated drive<br/>earlier races, the latest counting most,<br/>and the teammate that day"]
+    skill --> car
+    car --> expected["<b>What was to be expected</b><br/>of that car from that place"]
+    race --> did["<b>What the driver did</b>"]
+    expected --> diff{{"The difference,<br/>in units of 12 points<br/>around 87"}}
+    did --> diff
+    subgraph six["Six categories and their weights"]
+        direction LR
+        p["Race pace<br/><b>25 %</b>"] ~~~ r["Result<br/><b>20 %</b>"] ~~~ q["Qualifying<br/><b>20 %</b>"] ~~~ c["Racecraft<br/><b>15 %</b>"] ~~~ s["Consistency<br/><b>10 %</b>"] ~~~ m["Mistakes<br/><b>10 %</b>"]
+    end
+    diff --> six
+    six -- "one race" --> one["<b>Race rating</b><br/>weighted mean,<br/>nears 10 from 9 on"]
+    six -- "all races so far" --> year["<b>Season rating</b><br/>the driver's mean, closer to the<br/>average while races are few"]
+```
+
 ### The scale
 
 All six categories are on one scale: **87 = an average drive in that car**, 12 points = one unit, the spread of all drives of 2018 to 2025. More is better and has no ceiling; all of it counts.
@@ -57,6 +82,15 @@ trust the weekend alone. It is at least 0.6 of the usual one, so that a very clo
 
   The last five races of the season before count 0.25 each, only under the same rules (eras 2017-2021, 2022-2025, 2026-2029). A small share helps in the first races of a season; a full
   one misleads, because cars change over the winter. New rules make the old cars say nothing at all.
+  ```mermaid
+  %%{init: {"xyChart": {"width": 640, "height": 260, "titleFontSize": 15}, "themeVariables": {"xyChart": {"backgroundColor": "transparent", "plotColorPalette": "#3b7ae0"}}}}%%
+  xychart-beta
+      title "Weight of a race, in % of the latest one"
+      x-axis "races back, k" [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+      y-axis "%" 0 --> 100
+      bar [100, 82, 67, 55, 45, 37, 30, 25, 20, 17, 14, 11, 9]
+  ```
+
 - **Teammate**: what the teammate's own laps show of the car that day.
 - **Teammate's qualifying** that weekend (for the race).
 
@@ -127,6 +161,15 @@ V = \ln\frac{n}{p}
 ```
 
 Halving the place then always counts the same: from P2 to P1 as much as from P20 to P10. Counting places one by one would make the step from P20 to P19 worth as much as the step to a win.
+
+```mermaid
+%%{init: {"xyChart": {"width": 640, "height": 260, "titleFontSize": 15}, "themeVariables": {"xyChart": {"backgroundColor": "transparent", "plotColorPalette": "#3b7ae0"}}}}%%
+xychart-beta
+    title "What a finishing place of 20 is worth"
+    x-axis "place, p" [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    y-axis "V" 0 --> 3
+    bar [3, 2.3, 1.9, 1.61, 1.39, 1.2, 1.05, 0.92, 0.8, 0.69, 0.6, 0.51, 0.43, 0.36, 0.29, 0.22, 0.16, 0.11, 0.05, 0]
+```
 
 What is usual comes from a least-squares fit on the starting place among the finishers and the car ($g = \ln(n / \text{start})$, $c$ how quick the car was):
 
@@ -222,6 +265,15 @@ Over the finishers of 2018 to 2025 the mean is 86.8 and the spread 7.1 before th
 x & x \le 9 \\
 10 - e^{\,9 - x} & x > 9
 \end{cases}
+```
+
+```mermaid
+%%{init: {"xyChart": {"width": 640, "height": 260, "titleFontSize": 15}, "themeVariables": {"xyChart": {"backgroundColor": "transparent", "plotColorPalette": "#3b7ae0"}}}}%%
+xychart-beta
+    title "The race rating nears 10 and never reaches it"
+    x-axis "weighted mean of the categories, x" 7.5 --> 12
+    y-axis "rating" 7.5 --> 10.5
+    line [7.5, 7.75, 8, 8.25, 8.5, 8.75, 9, 9.22, 9.39, 9.53, 9.63, 9.71, 9.78, 9.83, 9.86, 9.89, 9.92, 9.94, 9.95]
 ```
 
 Scores have no ceiling, but a rating out of 10 needs one. Cutting it off at 10 would make all great drives equal. This curve nears 10, never reaches it and keeps the order.

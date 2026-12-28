@@ -8,7 +8,8 @@ pace (after adjusting for the drivers' estimated contributions).
 Every driver's valid time in every part (segment) of qualifying, and each segment's conditions: from 2018 a segment is wet or
 mixed when any of its laps ran on intermediate or wet tyres, and uniform when every lap ran on the same kind of tyre (all dry
 or all wet, all known); before 2018 the reviewed labels in f1data's history config. A time more than 5 % slower than its
-segment's median is not a competitive lap.
+segment's median is not a competitive lap. The limit cuts cool-down and broken-off laps and hardly anything else: of the dry gaps
+between teammates that remain, fewer than 1 in 200 is over 3 %.
 
 A session's class: dry, wet (2018 on, every segment wet and uniform), mixed, uncertain or unknown.
 
@@ -22,19 +23,51 @@ When conditions changed during the session, only one segment is compared: the la
 (2018 on). A mixed session before 2018, or one with no such segment, is unmeasured with that reason. Dry sessions count in
 the season tables.
 
-A diagnostic second figure fits 100 x ln(lap time) = team + segment over the teams' best lap per segment, when every pair of
-consecutive segments shares at least four teams.
+A diagnostic second figure fits the teams' best lap $t$ per segment, when every pair of consecutive segments shares at least four
+teams:
+
+```math
+100 \ln t = \text{team} + \text{segment}
+```
+
+The logarithm turns a sum into percentages: a track that is 0.5 % quicker makes every car 0.5 % quicker, whatever its lap time.
 
 ## Car-only qualifying pace
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 280}}}%%
+flowchart TB
+    start{"Dry or uncertain,<br/>in two parts or more?"}
+    start -- "yes" --> last["Each driver's best lap<br/>of the last part reached"]
+    last --> move["Moved to the final part<br/>by what the track gained"]
+    start -- "no" --> one["One part of the session<br/>for the whole field"]
+    move --> gap["Gap to the quickest,<br/>less the driver's qualifying skill"]
+    one --> gap
+    gap --> car["<b>The car</b><br/>its drivers, the surer one counting more"]
+```
 
 **Knockout sessions** (dry or uncertain, two or more segments): each driver's best lap of the latest segment they ran is moved
 to the final segment by how much the track improved. The improvement from one segment to the next is the median gain of the
 "bubble" drivers who went through: the slowest five advancing from Q1 to Q2 and the slowest three from Q2 to Q3, plus anyone
 tied with the last of them; from 2018 only those on the same tyre in both segments.
 
+```math
+\text{gain} = 100 \cdot \frac{t_1 - t_2}{t_1},
+\qquad
+t_{\text{moved}} = t \left(1 - \frac{\text{gain}}{100}\right)
+```
+
+- $t_1$ and $t_2$ are one driver's best laps in the two segments, $t$ the lap to be moved.
+- **Why the slowest who go through.** They have to push in both segments. A quick car can go through without its best lap, and its
+  gain would then be partly held-back pace.
+- **Why the median.** One mistake or one perfect lap does not move it.
+- **What it gives.** An unmoved lap from an earlier segment is on average 0.4 % slower than the same driver's next one; a moved lap
+  is typically within 0.3 % of it and leans to neither side.
+
 The uncertainty of that improvement comes from earlier dry knockout sessions of the same qualifying format era (2006-2009,
 2010-2017, 2018 on), counted separately per transition. Until five such sessions exist, deliberately wide defaults are used
-(0.6 % per driver, 0.4 % between sessions) and the card says the segment calibration is still building. When a session has
+(0.6 % per driver, 0.4 % between sessions; the largest values any era shows are 0.53 and 0.38) and the card says the segment
+calibration is still building. When a session has
 fewer than two bubble drivers, the era's typical improvement from those earlier sessions is used; with neither, the
 transition is unknown and the laps that would need it are left out, with the reason.
 
@@ -43,12 +76,19 @@ single session.
 
 For each driver:
 
-    car estimate = projected gap - (qualifying skill + wet adjustment in a wet segment)
+```math
+c = g - (s + w)
+```
 
-with skills from the weekend's qualifying-skill fit (see [driver skills](driver-skills.md)). A team's car combines its drivers by
-generalised least squares; the uncertainty includes the skills' joint uncertainty, single-lap variation (0.45^2 / 2 dry,
-1.40^2 / 2 wet), and the shared uncertainty of the segment improvements both drivers were moved through. The quickest car is
-0. The 80 % range, the chance of being the quickest car and the rank range come from 4,000 joint draws keyed by the session.
+$c$ is the car estimate, $g$ the gap of the moved lap, $s$ the qualifying skill and $w$ the wet adjustment, which counts only in a wet
+segment. The skills come from the weekend's qualifying-skill fit (see [driver skills](driver-skills.md)). A team's car combines its
+drivers by generalised least squares, as in [car-only race pace](car-only-race-pace.md#the-teams-car). The uncertainty includes the
+skills' joint uncertainty, single-lap variation ($0.45^2 / 2$ dry, $1.40^2 / 2$ wet), and the shared uncertainty of the segment
+improvements both drivers were moved through. The quickest car is 0. The 80 % range, the chance of being the quickest car and the rank
+range come from 4,000 joint draws keyed by the session.
+
+0.45 % and 1.40 % are how far one qualifying gap between teammates usually lies from what their skills say; in the wet, with the track
+changing by the minute, it is three times as much. Half the variance belongs to each driver.
 
 Publication follows the same strong-link rule as [car-only race pace](car-only-race-pace.md). Dry sessions count in the
 season tables.

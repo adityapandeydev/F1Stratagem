@@ -26,9 +26,17 @@ Counted: Grand Prix stops under green. Left out, because their time is not the c
 A new front wing in an ordinary stop and a car held for traffic cannot be told apart from a slow crew.
 
 - **Typical stop:** the median of a crew's stops.
-- **Slow stop:** more than 2 s over the typical stop of its race. Time lost adds up what those took over it.
+- **Slow stop:** more than 2 s over the typical stop of its race. Four stops in five lie within 2 s of it, so that much is normal.
+  Time lost adds up what the slow ones took over it.
 - **Share of slow stops:** over every season since 2018, with Wilson's 80 % range, from 100 stops on. One season has three or
-  so per crew, too few to compare crews by.
+  so per crew, too few to compare crews by. With the share $p$ of $n$ stops and $z = 1.2816$:
+
+  ```math
+  \frac{p + \frac{z^2}{2n} \pm z\sqrt{\frac{p(1-p)}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}
+  ```
+
+  1.2816 standard deviations either way hold 80 % of a normal distribution. The simpler $p \pm z\sqrt{p(1-p)/n}$ goes wrong for a rare
+  thing like a slow stop: it can fall below zero, and for a crew without one it would claim to be certain.
 - **A crew** keeps its record when its team changes name (`crewNow`, checked against f1data's `config/team-lineage.json`).
 
 ## Undercut odds

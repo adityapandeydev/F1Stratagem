@@ -14,6 +14,18 @@ the API refuses the season with the reason and `swap.season` leaves it out. 2026
 
 How a driver suits one car more than another, needs time in a new team or is used by it is not measured and not simulated.
 
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 280}}}%%
+flowchart TB
+    skill["<b>The driver's skill</b><br/>as known at the end of their season"] --> pace["<b>Pace in the other car</b><br/>race by race"]
+    measured["The car's measured pace"] --> car["<b>The car without its drivers</b>"]
+    own["Skills of its own drivers"] --> car
+    car --> pace
+    pace --> sim["<b>5,000 seasons, lap by lap</b><br/>everybody else at their measured pace"]
+    real["Real grid penalties,<br/>breakdowns and points rules"] --> sim
+    sim --> out["Points, places and title chances,<br/>against the season without the swap"]
+```
+
 ## Skills as known at the end of a season
 
 `skills.season_end` fits the [skill model](driver-skills.md) once per season, on every teammate comparison up to its end (the running
@@ -24,15 +36,32 @@ Skill is only defined against other drivers, and each fit has its own middle. A 
 to the field of their own season, and that field is put where the later of the two fits, which knows both fields, has it. The distance
 between the fields rests on the drivers who raced in both.
 
-Race and qualifying are fitted apart. The correlation of true race and qualifying skill is estimated from teammate differences (the
-observed correlation divided by the square root of the two reliabilities, each = observed variance / (observed variance + mean error
-variance)), and each driver's correlation is that of a bivariate normal prior with it, updated with what each fit's own data says.
+Race and qualifying are fitted apart. The correlation $\rho$ of true race and qualifying skill is estimated from teammate differences:
+
+```math
+\rho = \frac{r}{\sqrt{R_r\,R_q}},
+\qquad
+R = \frac{v}{v + e}
+```
+
+$r$ is the correlation as observed. $R$ is how reliable the skills of one kind are, with $v$ the variance observed and $e$ the mean
+variance of their error. Two unsure figures agree less than the true values behind them, and dividing by the reliabilities gives that
+back. Each driver's correlation is that of a bivariate normal prior with $\rho$, updated with what each fit's own data says. It is
+needed because a driver who is better than thought on Saturday is probably better than thought on Sunday too.
 
 ## The car without its drivers
 
-At a race: the mean of its measured drivers' gaps less their skills, weighted by 1 / (skill variance + noise of the day), in the wet
-less their wet adjustments by the share of wet laps. Where no driver of the car was measured: the median of its season (three races at
-least) with the spread of its races as noise.
+At a race, over the measured drivers $d$ of the car:
+
+```math
+\text{car} = \frac{\sum_d h_d\,(g_d - s_d - \omega_d w_d)}{\sum_d h_d},
+\qquad
+h_d = \frac{1}{\sigma_d^2 + e_d^2}
+```
+
+$g_d$ is the driver's gap, $s_d$ the skill, $w_d$ the wet adjustment and $\omega_d$ the share of wet laps. The weight $h_d$ is one over
+the variance of the skill and the noise of the day together, so the driver known better counts more. Where no driver of the car was
+measured: the median of its season (three races at least) with the spread of its races as noise.
 
 ## Pace
 
@@ -41,7 +70,8 @@ this out on request (`GET /driver-swap`, `/driver-swap/matrix`).
 
 ## The season simulated
 
-`swap.season` runs each season 5,000 times on the prediction engine's lap by lap simulator (`predictor-race-native`, the same code). How
+`swap.season` runs each season 5,000 times on the prediction engine's lap by lap simulator (`predictor-race-native`, the same code); a
+chance is then known to less than one percentage point. How
 a season's races run (tyres, stops, passing, safety cars, accidents) comes from the engine's settings file of that season; everything
 else is measured by the analysis.
 

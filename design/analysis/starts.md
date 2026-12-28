@@ -13,8 +13,17 @@ GET /api/v1/seasons/{season}/starts                  every driver's and team's u
 1. The start is the last moment the session status reads "Started" before the cars finish lap 1.
 2. A car's slot is the middle of its positions from 5 s to 0.5 s before it. From there, its distance from the slot is read from the
    position feed: about four samples a second, to a decimetre.
-3. Its time is when that distance reaches 50 m, read between two samples. Its launch is that time minus the middle car's; minus is
-   quicker.
+3. Its time $t$ is when that distance reaches 50 m, read between two samples. Its launch is that time less the middle car's:
+
+   ```math
+   \text{launch} = t_{50} - \mathrm{median}(t_{50})
+   ```
+
+   Minus is quicker. Against the middle car, because the moment of the lights is not known: whatever is wrong in it is the same for
+   every car and falls out.
+
+50 m is the part of the start in which the clutch, the tyres and the driver decide. Further on the power of the car and the cars ahead
+come in, and a shorter distance holds too few samples: a car covers it in some three or four seconds.
 
 Distance is used because it can be read to about a hundredth of a second even across a missing sample. Speed worked out from positions
 cannot, and the speed feed can hold one value for seconds.
