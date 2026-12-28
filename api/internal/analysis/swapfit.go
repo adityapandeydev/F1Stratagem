@@ -2,10 +2,8 @@ package analysis
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
-	"github.com/jackc/pgx/v5"
 
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
@@ -56,8 +54,8 @@ func (s *Store) openSeasons(ctx context.Context, seasons []int) ([]int, error) {
 // loadSwapFit: the skills a swap in a season is made with, as known at its end and nothing after it (analysis service, job
 // skills.season_end), in the form of the full-data fit. The race-day spreads and the teammate pairings are the full fit's own.
 //
-// `guest`: a driver of another season, as good as at the end of that one. Each season's fit has its own middle, so the guest keeps
-// their distance to the field of their season, and that field is put where the later of the two fits, which knows both, has it.
+// `guest`: a driver of another season, as good as at the end of that one: as far from the average driver here as from the one there, in
+// what a usual gap between teammates is in each season.
 func (s *Store) loadSwapFit(ctx context.Context, season int, guest *dseason) (*fullFit, error) {
 	years := []int{season}
 	if guest != nil && guest.driver != "" {
@@ -67,6 +65,7 @@ func (s *Store) loadSwapFit(ctx context.Context, season int, guest *dseason) (*f
 		return nil, err
 	}
 	f := &fullFit{skill: map[string]map[dseason]fullParam{"race": {}, "qualifying": {}}, wet: map[string]map[string]fullParam{"race": {}, "qualifying": {}},
+		rain: map[string]map[string]fullParam{"race": {}, "qualifying": {}}, unit: map[string]map[int]float64{"race": {}, "qualifying": {}},
 		guestWet: map[string]map[dseason]fullParam{"race": {}, "qualifying": {}}, cov: map[string]map[int][]float64{"race": {}, "qualifying": {}}, through: season}
 	err := s.pool.QueryRow(ctx, `select f.output_id, coalesce((select as_of_event from analysis.season_skill_fits_current where season = $1), '')
 		from analysis.full_skill_fits_current f where f.kind = 'race'`, season).Scan(&f.out, &f.asOf)
@@ -74,8 +73,8 @@ func (s *Store) loadSwapFit(ctx context.Context, season int, guest *dseason) (*f
 		return nil, notFound("driver skills from every comparison are not measured yet")
 	}
 	n := map[string]int{}
-	read := func(year int, driver string, each func(kind, param, d string, pos int, p fullParam, cov []float64)) error {
-		rows, err := s.pool.Query(ctx, `select kind, param, driver_id, pos, comparisons, mean_pct, sd_pct, cov from analysis.season_skills_current
+	read := func(year int, driver string, each func(kind, param, d string, pos int, p, rain fullParam, cov []float64)) error {
+		rows, err := s.pool.Query(ctx, `select kind, param, driver_id, pos, comparisons, mean_pct, sd_pct, cov, coalesce(own_pct, 0), coalesce(own_sd_pct, 0) from analysis.season_skills_current
 			where season = $1 and ($2 = '' or driver_id = $2) order by kind, pos`, year, driver)
 		if err != nil {
 			return err
@@ -84,21 +83,25 @@ func (s *Store) loadSwapFit(ctx context.Context, season int, guest *dseason) (*f
 		for rows.Next() {
 			var kind, param, d string
 			var pos int
-			var p fullParam
+			var p, rain fullParam
 			var cov []float64
-			if err := rows.Scan(&kind, &param, &d, &pos, &p.n, &p.mean, &p.sd, &cov); err != nil {
+			if err := rows.Scan(&kind, &param, &d, &pos, &p.n, &p.mean, &p.sd, &cov, &rain.mean, &rain.sd); err != nil {
 				return err
 			}
-			each(kind, param, d, pos, p, cov)
+			rain.n = p.n
+			each(kind, param, d, pos, p, rain, cov)
 		}
 		return rows.Err()
 	}
-	if err := read(season, "", func(kind, param, d string, pos int, p fullParam, cov []float64) {
+	if err := read(season, "", func(kind, param, d string, pos int, p, rain fullParam, cov []float64) {
 		p.idx = pos
 		if param == "skill" {
 			f.skill[kind][dseason{d, season}] = p
 		} else {
 			f.wet[kind][d] = p
+			if rain.n > 0 {
+				f.rain[kind][d] = rain
+			}
 		}
 		f.cov[kind][pos] = cov
 		n[kind] = len(cov)
@@ -109,22 +112,22 @@ func (s *Store) loadSwapFit(ctx context.Context, season int, guest *dseason) (*f
 		return f, nil
 	}
 	f.through = max(season, guest.season)
-	shift := map[string]float64{}
-	early, sign := season, -1.0
-	if guest.season < season {
-		early, sign = guest.season, 1.0
+	units, err := s.pool.Query(ctx, `select season, race_pct, quali_pct from analysis.season_skill_fits_current where season = any($1)`, []int{season, guest.season})
+	if err != nil {
+		return nil, err
 	}
-	for _, kind := range []string{"race", "qualifying"} {
-		var late, own float64
-		err := s.pool.QueryRow(ctx, `select l.mean_pct, e.mean_pct from analysis.season_skill_levels_current l join analysis.season_skill_levels_current e
-			on e.season = $2 and e.field_season = $2 and e.kind = $3 where l.season = $1 and l.field_season = $2 and l.kind = $3`, f.through, early, kind).Scan(&late, &own)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return f, nil // no such season: no skill of the guest either
-		}
-		if err != nil {
+	for units.Next() {
+		var y int
+		var race, quali float64
+		if err := units.Scan(&y, &race, &quali); err != nil {
+			units.Close()
 			return nil, err
 		}
-		shift[kind] = sign * (late - own)
+		f.unit["race"][y], f.unit["qualifying"][y] = race, quali
+	}
+	units.Close()
+	if err := units.Err(); err != nil {
+		return nil, err
 	}
 	// the guest's own rows come last; they are independent of the season's drivers
 	type row struct {
@@ -132,11 +135,12 @@ func (s *Store) loadSwapFit(ctx context.Context, season int, guest *dseason) (*f
 		cov      []float64
 	}
 	mine := map[string][]row{}
-	if err := read(guest.season, guest.driver, func(kind, param, d string, pos int, p fullParam, cov []float64) {
+	if err := read(guest.season, guest.driver, func(kind, param, d string, pos int, p, _ fullParam, cov []float64) {
 		p.idx = n[kind] + len(mine[kind])
 		mine[kind] = append(mine[kind], row{pos, p.idx, cov})
+		by := f.in(kind, guest.season, season)
+		p.mean, p.sd = p.mean*by, p.sd*by
 		if param == "skill" {
-			p.mean += shift[kind]
 			f.skill[kind][*guest] = p
 		} else {
 			f.guestWet[kind][*guest] = p
@@ -145,14 +149,14 @@ func (s *Store) loadSwapFit(ctx context.Context, season int, guest *dseason) (*f
 		return nil, err
 	}
 	for kind, rows := range mine {
-		size := n[kind] + len(rows)
+		size, by := n[kind]+len(rows), f.in(kind, guest.season, season)
 		for i, c := range f.cov[kind] {
 			f.cov[kind][i] = append(c, make([]float64, len(rows))...)
 		}
 		for _, a := range rows {
 			c := make([]float64, size)
 			for _, b := range rows {
-				c[b.idx] = a.cov[b.pos]
+				c[b.idx] = by * by * a.cov[b.pos]
 			}
 			f.cov[kind][a.idx] = c
 		}

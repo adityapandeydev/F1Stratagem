@@ -182,12 +182,16 @@ flowchart TB
     tel --> env["Car envelope"]
     tel --> traces["Lap traces, circuit maps,<br/>passing places"]
     qtimes["Qualifying times"] --> tq["Team qualifying pace"]
-    oldlaps["Lap times 1996-2017"] --> gaps
+    early["Best times and finishes 1950-1995,<br/>lap times 1996-2017"] --> speeds["Measured speeds<br/>of every driver, 1950 on"]
     race --> gaps["Teammate gaps<br/>1996 on"]
+    race --> speeds
     qtimes --> gaps
-    gaps --> skills["Driver skills<br/>one fit per weekend"]
-    gaps --> full["Driver skills<br/>all data"]
-    gaps --> eras["Fastest drivers,<br/>careers, pairs, rookies"]
+    qtimes --> speeds
+    speeds --> skills["Driver skill<br/>before each weekend"]
+    speeds --> season["Driver skill<br/>at the end of each season"]
+    speeds --> full["Driver skill<br/>over the whole career"]
+    full --> eras["Fastest drivers,<br/>careers, rookies"]
+    gaps --> pairs["Teammates, pairs,<br/>rookies"]
     skills --> carrace["Car-only race pace"]
     race --> carrace
     skills --> carq["Car-only qualifying pace"]
@@ -197,16 +201,17 @@ flowchart TB
     carrace --> champs["Champions and their cars"]
     carq --> champs
     full --> compare["Driver comparison"]
-    gaps --> swap["Driver swap,<br/>season simulated"]
+    season --> swap["Driver swap,<br/>season simulated"]
     carrace --> swap
     race --> ratings["Driver ratings"]
     skills --> ratings
     stops --> ratings
     traffic --> ratings
     results["Results, qualifying,<br/>retirements since 1950"] --> alltime["All-time rating"]
+    speeds --> alltime
 ```
 
-**As of the weekend.** A weekend's figures use only data that existed by that weekend: skills come from comparisons made
+**As of the weekend.** A weekend's figures use only data that existed by that weekend: skills come from the speeds measured
 before it, season tables from the races up to it. A later race never changes an earlier one's card. Figures that describe
 whole careers or compare eras (driver comparison, champions, fastest drivers, careers) use every race up to the latest and say so. The all-time
 rating is added up race by race, so a later race leaves every earlier rating as it was.

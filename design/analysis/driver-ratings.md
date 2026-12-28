@@ -56,7 +56,7 @@ Where a fixed number rests on a measurement, the measurement is given. The other
 | Lap scatter ([consistency](laps-and-races.md#consistency)) | `traffic_drivers` |
 | Race pace: each driver's gap (fuel, tyres, traffic taken out; wet laps against wet laps), its 80 % range and laps | `race_pace_drivers` |
 | Qualifying pace of the main session | `car_quali_drivers` |
-| Each driver's skill going into the weekend, qualifying and race | `driver_skills` |
+| Each [driver's skill](driver-skills.md) going into the weekend, qualifying and race | `driver_skills` |
 | Circuit | `event_circuits` |
 | Who was at fault for a collision | race control's messages (archived sessions), the stewards' documents (`reference/collision_decisions`) |
 | Crashes and spins without another car, each with its cause and source | `packages/f1data/src/f1data/config/retirements/lone-crashes.csv` |
@@ -303,12 +303,12 @@ something about the driver:
 
 | Category | $k$ (races) | $a$ |
 |---|---:|---:|
-| Race pace | 1.9 | 87.1 |
-| Qualifying | 2.4 | 86.9 |
+| Race pace | 1.6 | 87.1 |
+| Qualifying | 2.3 | 86.8 |
 | Racecraft | 7.1 | 87.1 |
-| Result | 8.4 | 85.8 |
-| Mistakes | 8.4 | 84.0 |
-| Consistency | 20.3 | 86.8 |
+| Result | 8.5 | 85.8 |
+| Mistakes | 8.5 | 84.0 |
+| Consistency | 20.7 | 86.8 |
 
 Both are learned per category from 2018 to 2025 (`driver_rating_constants`: `season_races/`, `average/`). Mistakes are facts, not an estimate, and take the $k$ of the result.
 

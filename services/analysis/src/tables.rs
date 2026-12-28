@@ -120,8 +120,7 @@ pub fn unmeasured_code(text: &str) -> &'static str {
         t if t.starts_with("segment conditions unknown") => "conditions_unknown",
         t if t.starts_with("no valid lap") => "no_valid_lap",
         t if t.starts_with("no common segment") => "no_common_segment",
-        t if t.starts_with("no driver with race data before the weekend") => "no_prior_race_data",
-        t if t.starts_with("no driver with qualifying data before the weekend") => "no_prior_qualifying_data",
+        t if t.starts_with("no driver compared with a teammate before the weekend") => "no_teammate_before",
         t if t.starts_with("segment improvement unknown") => "segment_improvement_unknown",
         _ => "other",
     }

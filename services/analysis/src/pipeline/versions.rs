@@ -28,6 +28,8 @@ pub struct DataVersions {
     /// Session id -> version (absent when the session has no manifest yet).
     pub session_versions: HashMap<String, String>,
     tables: crate::threads::Kept<String, String>,
+    /// The driver skills, made once a run.
+    pub skills: crate::level::skill::Skills,
 }
 
 /// A session's version: SHA-256 over its manifest's (file, sha256) pairs in file order.
@@ -89,7 +91,7 @@ impl DataVersions {
                 },
             );
         }
-        Ok(Self { root: archive.root().to_path_buf(), sessions, session_versions, tables: Default::default() })
+        Ok(Self { root: archive.root().to_path_buf(), sessions, session_versions, tables: Default::default(), skills: Default::default() })
     }
 
     pub fn root(&self) -> &Path {
@@ -115,6 +117,7 @@ impl DataVersions {
             sessions: BTreeMap::new(),
             session_versions: HashMap::new(),
             tables: Default::default(),
+            skills: Default::default(),
         }
     }
 }

@@ -80,8 +80,8 @@ For each driver:
 c = g - (s + w)
 ```
 
-$c$ is the car estimate, $g$ the gap of the moved lap, $s$ the qualifying skill and $w$ the wet adjustment, which counts only in a wet
-segment. The skills come from the weekend's qualifying-skill fit (see [driver skills](driver-skills.md)). A team's car combines its
+$c$ is the car estimate, $g$ the gap of the moved lap, $s$ the driver's skill on one lap and $w$ what the rain adds to it, which counts only in a wet
+segment. Both are as known before the weekend ([driver skills](driver-skills.md)); how well the car suited the driver is counted with the car. A team's car combines its
 drivers by generalised least squares, as in [car-only race pace](car-only-race-pace.md#the-teams-car). The uncertainty includes the
 skills' joint uncertainty, single-lap variation ($0.45^2 / 2$ dry, $1.40^2 / 2$ wet), and the shared uncertainty of the segment
 improvements both drivers were moved through. The quickest car is 0. The 80 % range, the chance of being the quickest car and the rank
@@ -90,5 +90,7 @@ range come from 4,000 joint draws keyed by the session.
 0.45 % and 1.40 % are how far one qualifying gap between teammates usually lies from what their skills say; in the wet, with the track
 changing by the minute, it is three times as much. Half the variance belongs to each driver.
 
-Publication follows the same strong-link rule as [car-only race pace](car-only-race-pace.md). Dry sessions count in the
+Publication follows the same strong-link rule as [car-only race pace](car-only-race-pace.md#which-teams-are-published). From 1996 to 2007 no
+qualifying skill is known to within its 0.25 %, because the usual gap between teammates was wider then, so the cars of those seasons show the reason
+instead of a figure. Dry sessions count in the
 season tables.

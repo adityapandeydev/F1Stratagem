@@ -3,8 +3,8 @@
 Computes every measurement the website shows, from the archive's laps, timing, telemetry, weather and results, and publishes them
 to PostgreSQL. Written in Rust. It reads the archive (`data/`, written by `packages/f1data`) and never writes to it.
 
-Team figures describe the laps that were driven. Car-only figures take the drivers out, using skills estimated from teammate
-comparisons made before the weekend.
+Team figures describe the laps that were driven. Car-only figures take the drivers out, using each driver's skill as
+known before the weekend.
 
 ```powershell
 cargo build --release
@@ -89,7 +89,8 @@ Fifty-one kinds of output.
 | `pace.car_race` | [Car-only race pace](../../design/analysis/car-only-race-pace.md) | 2018 |
 | `pace.combined` | [Combined pace](../../design/analysis/combined-pace.md) | 2018 |
 | `teammates.qualifying`, `.sprint_qualifying`, `.race_history`, `.race_modern`, `.unified` | Teammate gaps and the one table that joins them | 1996 |
-| `skills.weekend`, `skills.full` | [Driver skills](../../design/analysis/driver-skills.md) as known before each weekend, and from all data | 1996 |
+| `skills.speeds` | The measured speeds of every driver behind the [driver skill](../../design/analysis/driver-skills.md), one output per season | 1950 |
+| `skills.weekend`, `skills.full` | The driver skill as known before each weekend, and over the whole career | 1996 |
 | `skills.season_end`, `swap.season` | [Driver swap](../../design/analysis/driver-swap.md): skills as known at the end of each season; every driver in every car, simulated lap by lap | 1996, 2018 |
 | `skills.rookies` | [Rookies](../../design/analysis/rookies.md) | 1980 |
 
@@ -121,7 +122,8 @@ Fifty-one kinds of output.
 | `pace`, `held_up`, `sprint_runs` | The race pace fit; what the laps behind other cars say; sprints on dry and wet tyres |
 | `tyre_history` | Tyre wear by layout and physical tyre, for races that cannot measure their own |
 | `corners`, `envelope`, `pass_places`, `race_laps`, `circuit_maps` | Telemetry measurements |
-| `teammates::*`, `skills`, `weekend_skills`, `season_skills`, `full_skills` | Teammate gaps and the skill models |
+| `level::*` | Drivers and cars solved together: `speeds` what was measured, `skill` the driver skill of the site, `results` what the all-time rating also hears |
+| `teammates::*`, `skills`, `weekend_skills`, `season_skills`, `full_skills` | Teammate gaps; the driver skill before each weekend, at the end of each season and over the career |
 | `swap::*` | Driver swaps on the prediction engine's race simulator, a path dependency |
 | `team_quali`, `car_quali`, `car_race`, `combined` | Qualifying, car-only and combined pace |
 | `champions`, `champion_pace`, `title_odds` | Champions and their cars |

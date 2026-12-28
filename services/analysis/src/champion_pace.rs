@@ -1,48 +1,31 @@
-//! The pace behind the champions' cars ([`crate::champions`]): for every Grand Prix each team's pace as driven (team) and with
-//! the drivers taken out (car), in qualifying from 1950 and in the race from 1996. One rule for every season: a driver's skill
-//! is the one known before that weekend, from the teammate comparisons of earlier Grands Prix only.
+//! The pace behind the champions' cars ([`crate::champions`]) and the dominant cars ([`crate::dominant_cars`]): for every Grand Prix each
+//! team's pace as driven (team) and with the drivers taken out (car), in qualifying and in the race. One rule for every season: a driver's
+//! skill is the one known before that weekend ([`crate::level::skill`]).
 //!
-//! Qualifying.
-//! - From 1996: the site's own figures, one session per Grand Prix (the dry session, before 2018 also one of undecided
-//!   weather, with the most teams measured; ties: the main session): team = `pace.team_qualifying`'s achieved pace, car =
-//!   `pace.car_qualifying`'s car figure.
-//! - 1950-1995: each driver's best time of the weekend (f1data's `qualifying_times_early`; no Indianapolis 500; no weather
-//!   record, so every Grand Prix counts); a lap 15 % or more off the quickest is not a measured lap. Team = the constructor's
-//!   quickest lap. Car = the qualifying skill model of the site ([`skills::weekend_fit`], the first pinned settings) on every
-//!   earlier gap between drivers of the same entrant and constructor (gaps of 5 % or more: a car in trouble, left out). The
-//!   gaps' variance is measured per decade (a pair's scatter around its season mean), times n/2 where n drivers of one car
-//!   give n(n-1)/2 pairs. A car's figure combines its drivers' gap - skill in the entrant that set the constructor's quickest
-//!   lap (works and private teams could run one constructor's cars), weighted by certainty; a driver with no earlier teammate
-//!   comparison is not used, nor one 5 % or more slower than the entrant's quickest.
-//!
-//! Race.
-//! - From 2018: the site's own figures of every counted race: team = `pace.race`, car = `pace.car_race`.
-//! - 1996-2017: lap times and stop laps only, so the times-only fit of [`race_history`] (each driver's term of one race; the
-//!   team's is its quicker driver's) and the car figure of [`crate::car_race::race`] on it, with the skills that measure uses
-//!   before 2018. Dry races and races of undecided weather; wet and mixed races are left out (no tyre record). On 2018-2020
-//!   the times-only season figures agree with the site's; single races less so, so only season figures
-//!   are used.
+//! - Qualifying from 1996 and races from 2018: the site's own figures. Qualifying: one session per Grand Prix (the dry session, before 2018
+//!   also one of undecided weather, with the most teams measured; ties: the main session), `pace.team_qualifying` and
+//!   `pace.car_qualifying`. Race: every counted race, `pace.race` and `pace.car_race`.
+//! - Before that the measured speeds the skill comes from ([`crate::level::speeds`]): 1950-1995 every driver's best lap of the weekend
+//!   and the average lap from the finish, 1996-2017 races from lap times and stop laps ([`from_speeds`]). Team = the constructor's quickest
+//!   driver. Car = gap - skill of the drivers of the entrant that was quickest (works and private teams could run one constructor's
+//!   cars), weighted by certainty; a driver never compared with a teammate before is not used.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::{Context, Result};
 use nalgebra::{DMatrix, DVector};
-use postgres::GenericClient;
+use postgres::{GenericClient, Transaction};
 
-use crate::archive::Archive;
-use crate::car_race::{self, RaceDriver};
+use crate::level::skill::{self, Kind, Weekend};
+use crate::level::speeds::{Session, Source};
 use crate::normals::Normals;
-use crate::pipeline::is_sealed;
-use crate::skills::{self, Experience, GapRow, Obs};
-use crate::teammates::race_history;
+use crate::pipeline::{is_sealed, DataVersions};
 
 pub const EARLY: &str = "external/f1db/tables/qualifying_times_early.parquet";
 /// A lap this far (%) or further off the quickest is not a measured lap.
 pub const MAX_LAP_PCT: f64 = 15.0;
 /// Pre-1996 teammate gaps this large (%) or larger are a car in trouble.
 pub const MAX_PAIR_PCT: f64 = 5.0;
-/// The race's skill settings of the seasons before they were pinned by season.
-const FIRST_RACE_SETTINGS: &str = "1996-01";
 
 /// One driver's quickest lap at a Grand Prix.
 #[derive(Debug, Clone)]
@@ -84,77 +67,6 @@ pub fn seasons(laps: &[Lap]) -> BTreeMap<i64, Season> {
         }
     }
     out
-}
-
-/// Pre-1996 teammate gaps: every pair of drivers of the same entrant and constructor at a Grand Prix, within [`MAX_PAIR_PCT`];
-/// the measurement variance per decade from the pairs' scatter around their season mean, times n/2 for n drivers of one car.
-/// Also the variance of one pair's gap per decade.
-pub fn early_pairs(laps: &[Lap]) -> (Vec<GapRow>, BTreeMap<i64, f64>) {
-    let mut cars: BTreeMap<(&str, &str, &str), BTreeMap<&str, f64>> = BTreeMap::new();
-    for l in laps {
-        if let (Some(d), Some(e)) = (&l.driver, &l.entrant) {
-            let t = cars.entry((&l.event, &l.team, e)).or_default().entry(d).or_insert(f64::INFINITY);
-            *t = t.min(l.ms);
-        }
-    }
-    let mut rows: Vec<(GapRow, f64)> = Vec::new();
-    for ((event, _, _), ds) in &cars {
-        let n = ds.len();
-        let v: Vec<(&&str, &f64)> = ds.iter().collect();
-        for i in 0..n {
-            for j in i + 1..n {
-                let (a, ta) = v[i];
-                let (b, tb) = v[j];
-                let gap = (tb - ta) / ta * 100.0;
-                if gap.abs() >= MAX_PAIR_PCT {
-                    continue;
-                }
-                let season: i64 = event[..4].parse().unwrap_or(0);
-                rows.push((
-                    GapRow {
-                        event: event.to_string(),
-                        exp_a: skills::REFERENCE_BIN,
-                        exp_b: skills::REFERENCE_BIN,
-                        season,
-                        session: "qualifying".into(),
-                        modern: false,
-                        driver_a: a.to_string(),
-                        driver_b: b.to_string(),
-                        gap_pct: gap,
-                        wet: false,
-                        uncertain: false,
-                        available_ns: 0,
-                        m2: 0.0,
-                    },
-                    n as f64 / 2.0,
-                ));
-            }
-        }
-    }
-    // scatter per decade: pairs of a season with 3 or more gaps
-    let mut pair: BTreeMap<(i64, &str, &str), Vec<f64>> = BTreeMap::new();
-    for (r, _) in &rows {
-        pair.entry((r.season, &r.driver_a, &r.driver_b)).or_default().push(r.gap_pct);
-    }
-    let (mut ss, mut df): (BTreeMap<i64, f64>, BTreeMap<i64, f64>) = (BTreeMap::new(), BTreeMap::new());
-    for ((season, _, _), g) in &pair {
-        if g.len() >= 3 {
-            let m = g.iter().sum::<f64>() / g.len() as f64;
-            *ss.entry(season / 10).or_default() += g.iter().map(|x| (x - m).powi(2)).sum::<f64>();
-            *df.entry(season / 10).or_default() += g.len() as f64 - 1.0;
-        }
-    }
-    let all = ss.values().sum::<f64>() / df.values().sum::<f64>().max(1.0);
-    let var: BTreeMap<i64, f64> = rows.iter().map(|(r, _)| r.season / 10).collect::<BTreeSet<_>>().into_iter()
-        .map(|d| (d, match (ss.get(&d), df.get(&d)) {
-            (Some(s), Some(n)) if *n >= 30.0 => s / n,
-            _ => all,
-        })).collect();
-    let rows = rows.into_iter().map(|(mut r, k)| {
-        r.m2 = var[&(r.season / 10)] * k;
-        r
-    }).collect();
-    (rows, var)
 }
 
 /// The early table's laps.
@@ -268,93 +180,68 @@ impl Seasons {
     }
 }
 
-/// One session of 1950-1995 from one time per driver and Grand Prix. `laps`: every one up to 1995; `exp`: starts since 1950;
-/// `race`: they are average laps of the race, so the race's skill settings apply.
-pub fn early(laps: &[Lap], exp: &Experience, race: bool) -> Result<BTreeMap<i64, Pace>> {
-    let (mut rows, var) = early_pairs(laps);
-    exp.apply(&mut rows);
-    // time runs in Grands Prix: a fit before event i uses the gaps of the events before it
-    let order: BTreeMap<&str, i64> = laps.iter().map(|l| l.event.as_str()).collect::<BTreeSet<_>>().into_iter().zip(0..).collect();
-    let obs: Vec<Obs> = rows.iter().map(|r| Obs {
-        season: r.season, driver_a: r.driver_a.clone(), driver_b: r.driver_b.clone(), gap_pct: r.gap_pct, wet: false,
-        available_ns: order[r.event.as_str()], var: r.m2, exp_a: r.exp_a, exp_b: r.exp_b,
-    }).collect();
-    let seasons = seasons(laps);
-    let events: Vec<(i64, &String, &Vec<EventLap>)> = seasons.iter().flat_map(|(y, s)| s.events.iter().map(move |(e, l)| (*y, e, l))).collect();
-    let cars = crate::threads::in_parallel(&events, |(season, event, ls)| {
-        early_event(*season, event, ls, &obs, order[event.as_str()], var.get(&(season / 10)).copied().unwrap_or(0.0) / 2.0, &|d| exp.bin(d, event), race)
-    })?;
-    let mut out = Seasons::default();
-    for ((season, event, ls), car) in events.iter().zip(cars) {
-        let mut team: BTreeMap<String, f64> = BTreeMap::new();
-        for (_, t, _, g) in ls.iter() {
-            let b = team.entry(t.clone()).or_insert(f64::INFINITY);
-            *b = b.min(*g);
+/// The seasons `from..=to` of one kind of measured speeds.
+pub fn from_speeds(data: &DataVersions, tx: &mut Transaction, source: Source, from: i64, to: i64) -> Result<BTreeMap<i64, Pace>> {
+    let years = data.skills.years(data, tx, to)?;
+    let kind = if source == Source::Lap { Kind::Lap } else { Kind::Race };
+    // a team's pace needs no driver: the early table names some cars without one
+    let mut best: HashMap<String, BTreeMap<String, f64>> = HashMap::new();
+    if source == Source::Lap {
+        for (event, laps) in seasons(&early_laps(data.root())?).into_values().flat_map(|s| s.events) {
+            let team = best.entry(event).or_default();
+            for (_, t, _, g) in laps {
+                let b = team.entry(t).or_insert(f64::INFINITY);
+                *b = b.min(g);
+            }
         }
-        out.push(event, *season, team, car);
+    }
+    let mut out = Seasons::default();
+    for (&y, year) in years.range(from..=to) {
+        for s in year.sessions.iter().filter(|s| s.source == source) {
+            let mut team: BTreeMap<String, f64> = best.remove(&s.event).unwrap_or_default();
+            for x in &s.drivers {
+                let b = team.entry(x.team.clone()).or_insert(f64::INFINITY);
+                *b = b.min(x.gap);
+            }
+            let wet = year.wet.get(&s.event).map_or(0.0, |w| w[usize::from(kind == Kind::Lap)]);
+            let known = data.skills.weekend(data, tx, &s.event)?;
+            out.push(&s.event, y, team, cars(s, kind, &known, wet, skill::scatter(&years, kind, y)?)?);
+        }
     }
     Ok(out.finish())
 }
 
-/// One early Grand Prix's cars. `before`: the event's place in time; `noise`: variance of one driver's lap.
-fn early_event(season: i64, event: &str, laps: &[EventLap], obs: &[Obs], before: i64, noise: f64, bin: &dyn Fn(&str) -> u8, race: bool) -> Result<EventCars> {
-    let known: Vec<&Obs> = obs.iter().filter(|o| o.available_ns < before).collect();
-    let seen: BTreeSet<&str> = known.iter().flat_map(|o| [o.driver_a.as_str(), o.driver_b.as_str()]).collect();
-    let mut works: BTreeMap<&str, (&Option<String>, f64)> = BTreeMap::new();
-    for (_, t, e, g) in laps {
-        let w = works.entry(t).or_insert((e, f64::INFINITY));
-        if *g < w.1 {
-            *w = (e, *g);
+/// One session's cars. `noise`: the variance of one driver's speed on the day.
+fn cars(s: &Session, kind: Kind, known: &Weekend, wet: f64, noise: f64) -> Result<EventCars> {
+    let mut works: BTreeMap<&str, (&str, f64)> = BTreeMap::new();
+    for x in &s.drivers {
+        let w = works.entry(&x.team).or_insert((&x.entrant, f64::INFINITY));
+        if x.gap < w.1 {
+            *w = (&x.entrant, x.gap);
         }
     }
-    let mut used: BTreeMap<&str, (&str, f64)> = BTreeMap::new(); // driver -> (team, gap)
-    for (d, t, e, g) in laps {
-        let (entrant, best) = works[t.as_str()];
-        let Some(d) = d.as_deref().filter(|d| seen.contains(d)) else { continue };
-        if entrant == e && g - best < MAX_PAIR_PCT && used.get(d).is_none_or(|u| *g < u.1) {
-            used.insert(d, (t, *g));
-        }
-    }
-    let mut out = EventCars::default();
-    // as driven: every driver's best in any car, a car in trouble left out
-    let mut quickest: BTreeMap<(&str, &Option<String>), f64> = BTreeMap::new();
-    for (_, t, e, g) in laps {
-        let q = quickest.entry((t, e)).or_insert(f64::INFINITY);
-        *q = q.min(*g);
-    }
-    let mut own: BTreeMap<&str, (&str, &Option<String>, f64)> = BTreeMap::new();
-    for (d, t, e, g) in laps {
-        let Some(d) = d.as_deref() else { continue };
-        if g - quickest[&(t.as_str(), e)] < MAX_PAIR_PCT && own.get(d).is_none_or(|u| *g < u.2) {
-            own.insert(d, (t, e, *g));
-        }
-    }
-    out.speeds = own.into_values().map(|(t, e, g)| Speed { team: t.to_string(), entrant: e.clone().unwrap_or_default(), gap: g }).collect();
-    if used.is_empty() {
-        return Ok(out);
-    }
-    let entries: Vec<String> = used.keys().map(|d| d.to_string()).collect();
-    let fit = skills::weekend_fit(obs, before, season, &entries, bin,
-        if race { &crate::calibration::race_skill(FIRST_RACE_SETTINGS).value } else { &crate::calibration::quali_skill(event).value })?;
-    let at: Vec<usize> = (0..entries.len()).collect();
-    let (skill, cov) = fit.terms(&at, &vec![0.0; at.len()]);
-    let (main, _) = car_race::graph(&known);
+    let mut out = EventCars {
+        speeds: s.drivers.iter().map(|x| Speed { team: x.team.clone(), entrant: x.entrant.clone(), gap: x.gap }).collect(),
+        ..Default::default()
+    };
+    let used: Vec<_> = s.drivers.iter().filter(|x| works[x.team.as_str()].0 == x.entrant && known.seen(&x.driver)).collect();
+    let names: Vec<&str> = used.iter().map(|x| x.driver.as_str()).collect();
+    let (skill, cov) = known.terms(kind, &names, &vec![wet; names.len()]);
     let mut teams: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-    for (i, (t, _)) in used.values().enumerate() {
-        teams.entry(t).or_default().push(i);
+    for (i, x) in used.iter().enumerate() {
+        teams.entry(&x.team).or_default().push(i);
     }
-    let gap: Vec<f64> = used.values().map(|x| x.1).collect();
     for (team, ii) in teams {
         let k = ii.len();
         let sig = DMatrix::from_fn(k, k, |a, b| cov[(ii[a], ii[b])] + if a == b { noise } else { 0.0 });
         let w = sig.lu().solve(&DVector::from_element(k, 1.0)).context("team weights")?;
         let total: f64 = w.iter().sum();
-        out.cars.insert(team.to_string(), ii.iter().zip(w.iter()).map(|(&i, w)| w / total * (gap[i] - skill[i])).sum());
-        if ii.iter().any(|&i| main.contains(&entries[i])) {
+        out.cars.insert(team.to_string(), ii.iter().zip(w.iter()).map(|(&i, w)| w / total * (used[i].gap - skill[i])).sum());
+        if ii.iter().any(|&i| known.in_main(names[i])) {
             out.linked.insert(team.to_string());
         }
-        out.drivers.insert(team.to_string(), ii.iter().map(|&i| entries[i].clone()).collect());
-        out.sd.extend(ii.iter().map(|&i| (entries[i].clone(), fit.drivers[i].skill_var.sqrt())));
+        out.drivers.insert(team.to_string(), ii.iter().map(|&i| names[i].to_string()).collect());
+        out.sd.extend(ii.iter().map(|&i| (names[i].to_string(), known.figures(kind, names[i])[0].1)));
     }
     Ok(out)
 }
@@ -403,50 +290,6 @@ pub fn modern_qualifying<C: GenericClient>(c: &mut C, team_ids: &[i64], car_ids:
     Ok(out.finish())
 }
 
-/// Races 1996-2017 from lap times and stop laps. `rows`: the unified teammate rows (experience bins applied); `starts`: the
-/// weekends' starts.
-pub fn history_race(archive: &Archive, rows: &[GapRow], starts: &HashMap<String, i64>, exp: &Experience) -> Result<BTreeMap<i64, Pace>> {
-    let set = crate::calibration::race_skill(FIRST_RACE_SETTINGS);
-    let pair = crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, FIRST_RACE_SETTINGS).value;
-    let obs = skills::race_observations_with(rows, pair, &set.value);
-    let races: Vec<race_history::Race> = race_history::load(archive)?.into_iter().filter(|r| r.condition != race_history::WET).collect();
-    // a driver's measurement variance on the model's scale: half of a times-only pair's
-    let m2 = pair / 2.0 + set.value.history_extra_var / (2.0 * set.value.c);
-    let done = crate::threads::in_parallel(&races, |r| {
-        let Some((terms, base)) = race_history::driver_terms(&r.laps, &r.stops, race_history::THRESHOLD) else { return Ok(None) };
-        let best = terms.values().filter(|x| x.0.is_some()).map(|x| x.1).fold(f64::INFINITY, f64::min);
-        let mut team: BTreeMap<String, f64> = BTreeMap::new();
-        let mut drivers: Vec<RaceDriver> = Vec::new();
-        for (d, (t, v)) in terms {
-            let Some(t) = t else { continue };
-            let gap = (v - best) / base * 100.0;
-            let b = team.entry(t.clone()).or_insert(f64::INFINITY);
-            *b = b.min(gap);
-            drivers.push(RaceDriver { driver: d, team: t, gap_pct: gap, m2, share: 0.0 });
-        }
-        let speeds = drivers.iter().map(|x| Speed { team: x.team.clone(), entrant: String::new(), gap: x.gap_pct }).collect();
-        if drivers.is_empty() {
-            return Ok(None);
-        }
-        let cutoff = *starts.get(&r.event).with_context(|| format!("no weekend start for {}", r.event))?;
-        let (cars, ds, _) = car_race::race(&r.event, &drivers, &obs, cutoff, base, &[], &|d| exp.bin(d, &r.event))?;
-        let mut ev = EventCars { cars: cars.into_iter().filter_map(|c| Some((c.team, c.car_gap_pct?))).collect(), speeds, ..Default::default() };
-        for d in ds.into_iter().filter(|d| d.seen) {
-            ev.sd.push((d.driver.clone(), d.dry_sd));
-            if d.in_main {
-                ev.linked.insert(d.team.clone());
-            }
-            ev.drivers.entry(d.team).or_default().push(d.driver);
-        }
-        Ok(Some((r.event.clone(), team, ev)))
-    })?;
-    let mut out = Seasons::default();
-    for (e, team, ev) in done.into_iter().flatten() {
-        out.push(&e, e[..4].parse()?, team, ev);
-    }
-    Ok(out.finish())
-}
-
 /// Races from 2018, from the published team and car race pace outputs (every counted race).
 pub fn modern_race<C: GenericClient>(c: &mut C, team_ids: &[i64], car_ids: &[i64]) -> Result<BTreeMap<i64, Pace>> {
     let mut team: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
@@ -488,63 +331,19 @@ pub fn modern_race<C: GenericClient>(c: &mut C, team_ids: &[i64], car_ids: &[i64
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn lap(event: &str, d: &str, team: &str, entrant: Option<&str>, ms: f64) -> Lap {
-        Lap { event: event.into(), season: event[..4].parse().unwrap(), driver: Some(d.into()), team: team.into(), entrant: entrant.map(Into::into), ms }
-    }
+    use crate::level::speeds::Measured;
 
     #[test]
-    fn early_pairs_leave_out_big_gaps_and_weigh_cars_with_more_drivers_down() {
-        let mut laps = Vec::new();
-        for r in 1..=4 {
-            let e = format!("1960-{r:02}");
-            laps.push(lap(&e, "a", "lotus", Some("works"), 100_000.0));
-            laps.push(lap(&e, "b", "lotus", Some("works"), 100_000.0 + 300.0 * r as f64));
-            laps.push(lap(&e, "c", "cooper", Some("w"), 100_000.0));
-            laps.push(lap(&e, "d", "cooper", Some("w"), 106_000.0));
-        }
-        let (rows, _) = early_pairs(&laps);
-        assert!(rows.iter().all(|r| r.driver_a == "a" && r.driver_b == "b"), "the 6 % cooper gaps are out");
-        assert_eq!(rows.len(), 4);
-        // scatter of 0.3, 0.6, 0.9, 1.2 around 0.75, times n/2 = 1
-        assert!((rows[0].m2 - 0.15).abs() < 1e-9, "{}", rows[0].m2);
-    }
-
-    /// Four Grands Prix of two teams; b is about 1 % slower than a in the same car, c and d are about level.
-    fn season() -> Vec<Lap> {
-        (1..=4).flat_map(|r| {
-            let e = format!("1957-{r:02}");
-            vec![lap(&e, "a", "maserati", Some("works"), 100_000.0), lap(&e, "b", "maserati", Some("works"), 100_900.0 + 50.0 * r as f64),
-                 lap(&e, "x", "maserati", Some("privateer"), 104_000.0), lap(&e, "c", "vanwall", Some("vw"), 100_200.0),
-                 lap(&e, "d", "vanwall", Some("vw"), 100_150.0 + 20.0 * r as f64)]
-        }).collect()
-    }
-
-    #[test]
-    fn early_skills_come_from_earlier_grand_prix_only() {
-        let exp = Experience::from_pairs(Vec::new());
-        let laps = season();
-        let all = early(&laps, &exp, false).unwrap();
-        let p = &all[&1957];
-        assert_eq!(p.team.len(), 4);
-        assert_eq!(p.car.len(), 3, "before the first Grand Prix no driver is known");
-        // the second Grand Prix does not change when the later ones do
-        let mut other = laps.clone();
-        for l in other.iter_mut().filter(|l| l.event.as_str() > "1957-02" && l.driver.as_deref() == Some("b")) {
-            l.ms = 103_000.0;
-        }
-        let again = early(&other, &exp, false).unwrap();
-        assert!(again[&1957].car[0].iter().all(|(t, v)| (v - p.car[0][t]).abs() < 1e-9));
-        assert!((again[&1957].car[2]["maserati"] - p.car[2]["maserati"]).abs() > 1e-3);
-        // the privateer is neither in the car's figure nor in its drivers
-        assert_eq!(p.drivers[0]["maserati"], ["a", "b"]);
-    }
-
-    #[test]
-    fn taking_the_drivers_out_moves_the_car_towards_its_slower_driver() {
-        let p = early(&season(), &Experience::from_pairs(Vec::new()), false).unwrap();
-        let last = p[&1957].car.last().unwrap();
-        assert!(p[&1957].team[3]["maserati"] == 0.0 && last["vanwall"] == 0.0, "the maserati was quickest only with its quicker driver");
-        assert!(last["maserati"] > 0.0 && last["maserati"] < 0.5);
+    fn a_car_is_measured_by_the_entrant_that_was_quickest_and_by_drivers_known_before() {
+        let x = |d: &str, team: &str, entrant: &str, gap: f64| Measured { driver: d.into(), team: team.into(), entrant: entrant.into(), gap };
+        let s = Session { event: "1957-04".into(), source: Source::Lap, drivers: vec![x("a", "maserati", "works", 0.0), x("b", "maserati", "works", 1.0),
+            x("p", "maserati", "private", 4.0), x("c", "vanwall", "vw", 0.2), x("n", "vanwall", "vw", 0.4)] };
+        // a is .8 % quicker than b, c average, n new
+        let known = Weekend::known(&[("a", -0.6), ("b", 0.2), ("c", 0.0), ("p", 0.0)]);
+        let e = cars(&s, Kind::Lap, &known, 0.0, 0.04).unwrap();
+        assert_eq!((e.drivers["maserati"].as_slice(), e.drivers["vanwall"].as_slice()), (["a".to_string(), "b".into()].as_slice(), ["c".to_string()].as_slice()));
+        assert!((e.cars["maserati"] - 0.7).abs() < 1e-9 && (e.cars["vanwall"] - 0.2).abs() < 1e-9, "{:?}", e.cars);
+        assert_eq!(e.speeds.len(), 5);
+        assert!(cars(&s, Kind::Lap, &Weekend::known(&[]), 0.0, 0.04).unwrap().cars.is_empty(), "nobody known yet");
     }
 }

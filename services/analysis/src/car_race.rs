@@ -1,27 +1,26 @@
 //! Car-only race pace (measurement 3, adopted E16 + publication rule C), 2018 on. Per race:
-//!   car estimate from driver d = stored race gap_d - (dry skill r[d,s] + share_d x wet adjustment w[d])
-//! with skills from the race-skill model (skills.rs) fitted on the unified teammate table available before the weekend. A team's
-//! car = generalised-least-squares combination of its drivers with race data before the weekend (2x2 covariance: the skills'
+//!   car estimate from driver d = stored race gap_d - (dry skill r[d] + share_d x what the rain adds w[d])
+//! with the driver skill of the site as known before the weekend ([`crate::level::skill`]). A team's
+//! car = generalised-least-squares combination of its drivers who were compared with a teammate before the weekend (2x2 covariance: the skills'
 //! posterior covariance + each driver's calibrated measurement and race-day noise), the quickest car = 0. Ranges and P(quickest)
 //! from 4,000 joint draws (shared normals keyed "e16:<event>", lower Cholesky factor, drivers in id order), each draw rebased to
 //! its own quickest car. Rule C: a driver is strongly linked when in the main teammate grid, the dry-skill SD <= 0.25 %, and - on
-//! a bridge side - the SD relative to the weekend's non-bridge main-grid drivers (zero-centred skill prior removed) <= 0.25 %.
+//! a bridge side - the SD relative to the weekend's non-bridge main-grid drivers (nothing assumed about new drivers) <= 0.25 %.
 //!
-//! Inputs are pinned: the exact pace.race output of the race and the exact unified-table outputs of every season up to the
-//! race's (and of 2018-2025, whose modern rows set the historical variance calibration), all by fingerprint.
+//! Inputs are pinned by fingerprint: the exact pace.race output of the race and the measured speeds the skills come from.
 
 use crate::archive::Archive;
+use crate::level::skill::{Kind, Weekend};
 use crate::normals::Normals;
 use crate::pipeline::fingerprint::Inputs;
 use crate::pipeline::versions::DataVersions;
 use crate::pipeline::{Product, Stage, Target};
-use crate::skills::{self, Obs, Settings};
-use crate::teammates::unified::TeammatesUnified;
+use crate::skills;
 use crate::timing::race_pace::RacePaceRace;
 use anyhow::{Context, Result};
 use nalgebra::{DMatrix, DVector};
 use postgres::{GenericClient, Transaction};
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub const DRAWS: usize = 4000;
 pub const STRONG_SD: f64 = 0.25;
@@ -31,7 +30,9 @@ pub struct RaceDriver {
     pub driver: String,
     pub team: String,
     pub gap_pct: f64,
-    pub m2: f64,
+    /// Variance (% squared) of the measurement, and of the driver's form on the day.
+    pub measured: f64,
+    pub day: f64,
     /// The share of the laps in the final race pace fit on intermediate or wet tyres.
     pub share: f64,
 }
@@ -57,7 +58,7 @@ pub struct RaceIngredients {
     /// Every measured driver of the race (seen or not), in the race output's order.
     pub drivers: Vec<String>,
     pub teams: Vec<String>,
-    /// Car estimate (race gap - skill term) and calibrated measurement variance (c x m2) per driver.
+    /// Car estimate (race gap - skill term) and measurement variance per driver.
     pub est: Vec<f64>,
     pub meas_var: Vec<f64>,
     pub strong_c: Vec<bool>,
@@ -80,62 +81,6 @@ pub struct DriverRow {
     pub rel_sd: Option<f64>,
     pub strong: bool,
     pub strong_c: bool,
-}
-
-/// The main connected part of the teammate graph and the drivers that hang on it through a bridge (the smaller side of every
-/// bridge; on a tie both sides).
-pub fn graph(obs: &[&Obs]) -> (HashSet<String>, HashSet<String>) {
-    let mut adj: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    for o in obs {
-        adj.entry(&o.driver_a).or_default().insert(&o.driver_b);
-        adj.entry(&o.driver_b).or_default().insert(&o.driver_a);
-    }
-    let comp = |start: &str, cut: Option<(&str, &str)>| -> HashSet<String> {
-        let mut seen: HashSet<String> = HashSet::from([start.to_string()]);
-        let mut q = VecDeque::from([start]);
-        while let Some(x) = q.pop_front() {
-            for &y in &adj[x] {
-                let is_cut = cut.is_some_and(|(a, b)| (a == x && b == y) || (a == y && b == x));
-                if !is_cut && seen.insert(y.to_string()) {
-                    q.push_back(y);
-                }
-            }
-        }
-        seen
-    };
-    let mut done: HashSet<String> = HashSet::new();
-    let mut main: HashSet<String> = HashSet::new();
-    for &s in adj.keys() {
-        if done.contains(s) {
-            continue;
-        }
-        let c = comp(s, None);
-        done.extend(c.iter().cloned());
-        if c.len() > main.len() {
-            main = c;
-        }
-    }
-    let mut weak = HashSet::new();
-    let edges: BTreeSet<(&str, &str)> = adj.iter().flat_map(|(&a, bs)| bs.iter().filter(move |&&b| a < b).map(move |&b| (a, b))).collect();
-    for (a, b) in edges {
-        if !main.contains(a) {
-            continue;
-        }
-        let side = comp(b, Some((a, b)));
-        if side.contains(a) {
-            continue; // not a bridge
-        }
-        let other: HashSet<String> = main.difference(&side).cloned().collect();
-        if side.len() < other.len() {
-            weak.extend(side);
-        } else if other.len() < side.len() {
-            weak.extend(other);
-        } else {
-            weak.extend(side);
-            weak.extend(other);
-        }
-    }
-    (main, weak)
 }
 
 /// NumPy's default linear percentile, written out (as the reference).
@@ -174,47 +119,24 @@ pub fn cholesky_lower(s: &DMatrix<f64>) -> Result<DMatrix<f64>> {
     Ok(l)
 }
 
-/// One race. `obs`: the race-skill observations (all seasons); `cutoff`: the weekend start (ns).
-/// `percent_base_s`: the race's stored percentage base (the quickest team's fitted lap), for the seconds conversion.
-/// `entries`: the weekend's entry list (the canonical skill fit covers all of them; race drivers missing from it are added).
-pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64, percent_base_s: f64, entries: &[String], exp: &dyn Fn(&str) -> u8)
-    -> Result<(Vec<CarRow>, Vec<DriverRow>, Option<RaceIngredients>)> {
-    let season: i64 = event[..4].parse()?;
-    let mut entries: Vec<String> = entries.to_vec();
-    entries.extend(drivers.iter().map(|d| d.driver.clone()));
-    entries.sort();
-    entries.dedup();
-    // the weekend's canonical race-skill fit; this race's drivers take their terms (skill + wet share x wet adjustment) from it
-    let race_skill = crate::calibration::race_skill(event).value;
-    let wf = skills::weekend_fit(obs, cutoff, season, &entries, exp, &race_skill)?;
-    let at: Vec<usize> = drivers.iter().map(|d| wf.index(&d.driver).expect("entry")).collect();
+/// One race. `skill`: every driver's as known before the weekend. `percent_base_s`: the race's stored percentage base (the quickest
+/// team's fitted lap), for the seconds conversion.
+pub fn race(event: &str, drivers: &[RaceDriver], skill: &Weekend, percent_base_s: f64) -> Result<(Vec<CarRow>, Vec<DriverRow>, Option<RaceIngredients>)> {
+    let names: Vec<&str> = drivers.iter().map(|d| d.driver.as_str()).collect();
     let shares: Vec<f64> = drivers.iter().map(|d| d.share).collect();
-    let (terms, cov) = wf.terms(&at, &shares);
-    let before: Vec<&Obs> = obs.iter().filter(|o| o.available_ns < cutoff).collect();
-    let (main, weak) = graph(&before);
+    let (terms, cov) = skill.terms(Kind::Race, &names, &shares);
     let n = drivers.len();
-    let seen: Vec<bool> = at.iter().map(|&i| wf.drivers[i].seen).collect();
-    let dry_sd: Vec<f64> = at.iter().map(|&i| wf.drivers[i].skill_var.sqrt()).collect();
+    let seen: Vec<bool> = names.iter().map(|d| skill.seen(d)).collect();
+    let dry_sd: Vec<f64> = names.iter().map(|d| skill.figures(Kind::Race, d)[0].1).collect();
     let est: Vec<f64> = (0..n).map(|i| drivers[i].gap_pct - terms[i]).collect();
-    let noise: Vec<f64> = drivers.iter().map(|d| race_skill.c * d.m2 + race_skill.tau * race_skill.tau / 2.0).collect();
-    let in_main = |d: &str| main.contains(d);
-    let on_bridge = |d: &str| weak.contains(d);
-    // rule C exception: SD of the dry skill relative to the weekend's non-bridge main-grid drivers, skill prior removed
+    let noise: Vec<f64> = drivers.iter().map(|d| d.measured + d.day).collect();
+    let in_main = |d: &str| skill.in_main(d);
+    let on_bridge = |d: &str| skill.on_bridge(d);
+    // rule C exception: SD of the dry skill relative to the weekend's non-bridge main-grid drivers
     let refs: Vec<usize> = (0..n).filter(|&i| seen[i] && in_main(&drivers[i].driver) && !on_bridge(&drivers[i].driver)).collect();
     let bridged: Vec<usize> = (0..n).filter(|&i| seen[i] && on_bridge(&drivers[i].driver) && in_main(&drivers[i].driver)).collect();
-    let mut rel: HashMap<usize, f64> = HashMap::new();
-    if !bridged.is_empty() && !refs.is_empty() {
-        // the same weekend fit with the zero-centred skill prior removed
-        let free = skills::weekend_fit(obs, cutoff, season, &entries, exp, &Settings { shrink_l: 100.0, ..race_skill })?;
-        for &i in &bridged {
-            let mut g = DVector::<f64>::zeros(free.param_cov.ncols());
-            g[at[i]] += 1.0;
-            for &k in &refs {
-                g[at[k]] -= 1.0 / refs.len() as f64;
-            }
-            rel.insert(i, (g.transpose() * &free.param_cov * &g)[(0, 0)].sqrt());
-        }
-    }
+    let others: Vec<&str> = refs.iter().map(|&i| names[i]).collect();
+    let rel: HashMap<usize, f64> = if others.is_empty() { HashMap::new() } else { bridged.iter().map(|&i| (i, skill.against(Kind::Race, names[i], &others))).collect() };
     let strong: Vec<bool> = (0..n).map(|i| in_main(&drivers[i].driver) && !on_bridge(&drivers[i].driver) && dry_sd[i] <= STRONG_SD).collect();
     let strong_c: Vec<bool> = (0..n)
         .map(|i| seen[i] && in_main(&drivers[i].driver) && dry_sd[i] <= STRONG_SD
@@ -255,7 +177,7 @@ pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64, perce
             flags.push("rookie in the car");
         }
         if used.is_empty() {
-            rows.push(CarRow { team: team.to_string(), unmeasured: Some("no driver with race data before the weekend".into()), ..Default::default() });
+            rows.push(CarRow { team: team.to_string(), unmeasured: Some("no driver compared with a teammate before the weekend".into()), ..Default::default() });
             continue;
         }
         let k = used.len();
@@ -292,7 +214,7 @@ pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64, perce
         drivers: drivers.iter().map(|d| d.driver.clone()).collect(),
         teams: drivers.iter().map(|d| d.team.clone()).collect(),
         est: est.clone(),
-        meas_var: drivers.iter().map(|d| race_skill.c * d.m2).collect(),
+        meas_var: drivers.iter().map(|d| d.measured).collect(),
         strong_c: strong_c.clone(),
         cov: (0..n).map(|i| (0..n).map(|j| cov[(i, j)]).collect()).collect(),
         weights: weights.clone(),
@@ -348,9 +270,10 @@ pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64, perce
 
 /// The race's measured drivers from one stored team race pace output, with their wet shares (wet-tyre laps of the final fit);
 /// whether the race counts; and the race's percentage base (seconds).
-pub fn race_drivers<C: GenericClient>(c: &mut C, pace_output: i64) -> Result<(Vec<RaceDriver>, bool, Option<f64>)> {
+pub fn race_drivers<C: GenericClient>(c: &mut C, event: &str, pace_output: i64) -> Result<(Vec<RaceDriver>, bool, Option<f64>)> {
     let r = c.query_one("select counted, percent_base_s from analysis.race_pace where output_id = $1", &[&pace_output])?;
     let (counted, base): (bool, Option<f64>) = (r.get(0), r.get(1));
+    let noise = crate::calibration::race_noise(event).value;
     let drivers = c
         .query("select driver_id, team_id, gap_pct, interval_pct_lo, interval_pct_hi, laps, wet_laps
                 from analysis.race_pace_drivers where output_id = $1 and driver_id is not null order by position", &[&pace_output])?
@@ -363,7 +286,8 @@ pub fn race_drivers<C: GenericClient>(c: &mut C, pace_output: i64) -> Result<(Ve
                 driver: x.get(0),
                 team: x.get::<_, Option<String>>(1).unwrap_or_default(),
                 gap_pct: x.get(2),
-                m2: skills::range_var(hi.zip(lo).map(|(h, l)| h - l)),
+                measured: noise.c * skills::range_var(hi.zip(lo).map(|(h, l)| h - l)),
+                day: noise.tau * noise.tau / 2.0,
                 share: if laps > 0 { wet as f64 / laps as f64 } else { 0.0 },
             })
         })
@@ -371,109 +295,15 @@ pub fn race_drivers<C: GenericClient>(c: &mut C, pace_output: i64) -> Result<(Ve
     Ok((drivers, counted, base))
 }
 
-/// The unified-table rows that train race skills, of one stored output.
-fn unified_rows<C: GenericClient>(c: &mut C, output: i64) -> Result<Vec<skills::GapRow>> {
-    let rows = c.query(
-        &format!("select {} from analysis.teammate_gaps where output_id = $1 and {} order by {}", skills::GAP_COLUMNS, skills::GAP_FILTER,
-                 skills::GAP_ORDER),
-        &[&output],
-    )?;
-    Ok(rows.iter().map(skills::GapRow::from_row).collect())
-}
-
 // ---------- pipeline output: `pace.car_race`, one target per race ----------
-/// results.race (event) and teammates.qualifying (season) fingerprints: the sources of a weekend's entry list.
-/// Fingerprints of the race results (per event), teammate qualifying (per season) and qualifying classifications (per event).
-pub type EntrySources = (HashMap<String, String>, HashMap<String, String>, HashMap<String, String>);
-
-pub fn entry_sources(data: &DataVersions) -> Result<EntrySources> {
-    let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
-        Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
-    };
-    Ok((fp(&crate::history::results::EventTable::race())?, fp(&crate::teammates::qualifying::TeammatesQualifying::new())?,
-        fp(&crate::history::results::EventTable::qualifying())?))
-}
-
-/// The weekend's entry list from the exact results and teammate-qualifying outputs a target declares.
-pub fn target_entries(tx: &mut Transaction, target: &Target, event: &str) -> Result<Vec<String>> {
-    let (mut results, mut quali, mut classification) = (Vec::new(), Vec::new(), Vec::new());
-    for (key, fp) in &target.inputs {
-        let Some((kind, scope)) = key.split_once('/') else { continue };
-        let v = match kind {
-            "results.race" if scope == event => &mut results,
-            "results.qualifying" if scope == event => &mut classification,
-            "teammates.qualifying" if scope == &event[..4] => &mut quali,
-            _ => continue,
-        };
-        let id: i64 = tx
-            .query_opt("select id from analysis.outputs where kind = $1 and scope_key = $2 and fingerprint = $3 order by id desc limit 1",
-                       &[&kind, &scope, fp])?
-            .with_context(|| format!("no {kind} output for {scope} with the fingerprint this target declares"))?
-            .get(0);
-        v.push(id);
-    }
-    skills::entry_list(tx, &results, &classification, &quali, event)
-}
-
 pub struct CarRacePace {
-    up: crate::threads::Once<(HashMap<String, String>, BTreeMap<String, String>)>,
-    rows: crate::threads::Kept<i64, Vec<skills::GapRow>>,
-    starts: crate::threads::Once<HashMap<String, i64>>,
-    entries: crate::threads::Once<EntrySources>,
-    experience: crate::threads::Kept<i64, skills::Experience>,
+    /// Race session id -> pace.race fingerprint in this run.
+    up: crate::threads::Once<HashMap<String, String>>,
 }
 
 impl CarRacePace {
     pub fn new() -> Self {
-        CarRacePace { up: crate::threads::Once::new(), rows: Default::default(), starts: crate::threads::Once::new(), entries: crate::threads::Once::new(),
-                      experience: Default::default() }
-    }
-
-    /// (race session id -> pace.race fingerprint, season -> teammates.unified fingerprint) in this run.
-    fn upstream(&self, data: &DataVersions) -> Result<&(HashMap<String, String>, BTreeMap<String, String>)> {
-        self.up.get_or_make(|| {
-            let race: HashMap<String, String> = {
-                let p = RacePaceRace::new();
-                p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect()
-            };
-            let uni: BTreeMap<String, String> = {
-                let p = TeammatesUnified::new();
-                p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect()
-            };
-            Ok((race, uni))
-        })?;
-        Ok(self.up.get().unwrap())
-    }
-
-    /// The unified seasons a race's fit depends on: every season up to its own (the pre-weekend rows; the historical
-    /// variance is a pinned calibration, not read from later seasons).
-    fn unified_inputs<'a>(&'a self, data: &DataVersions, season: i64) -> Result<Vec<(&'a String, &'a String)>> {
-        let mut out = Vec::new();
-        for (y, fp) in &self.upstream(data)?.1 {
-            let n: i64 = y.parse()?;
-            if n <= season {
-                out.push((y, fp));
-            }
-        }
-        Ok(out)
-    }
-
-    /// The race-skill observations of one target: the rows of exactly the unified outputs its inputs declare (by season and
-    /// fingerprint), in a fixed order. Rows are cached per output; each fit keeps the rows available before its weekend.
-    fn observations(&self, target: &Target, tx: &mut Transaction, exp: &skills::Experience) -> Result<Vec<Obs>> {
-        let mut rows: Vec<skills::GapRow> = Vec::new();
-        for (key, fp) in &target.inputs {
-            let Some(season) = key.strip_prefix("teammates.unified/") else { continue };
-            let id: i64 = tx
-                .query_opt("select id from analysis.outputs where kind = 'teammates.unified' and scope_key = $1 and fingerprint = $2
-                            order by id desc limit 1", &[&season, fp])?
-                .with_context(|| format!("no teammates.unified output for {season} with the fingerprint this target declares"))?
-                .get(0);
-            rows.extend(self.rows.get_or_make(&id, || unified_rows(tx, id))?.iter().cloned());
-        }
-        exp.apply(&mut rows);
-        let cal = crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, &target.scope_key);
-        Ok(skills::race_observations_with(&rows, cal.value, &crate::calibration::race_skill(&target.scope_key).value))
+        CarRacePace { up: crate::threads::Once::new() }
     }
 }
 
@@ -493,7 +323,10 @@ impl Product for CarRacePace {
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
-        let race_fp = &self.upstream(data)?.0;
+        let race_fp = self.up.get_or_make(|| {
+            let p = RacePaceRace::new();
+            Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
+        })?;
         let mut out = Vec::new();
         for s in data.sessions.values().filter(|s| s.session_type == "R" && s.season >= 2018) {
             let Some(fp) = race_fp.get(&s.session_id) else { continue };
@@ -501,25 +334,8 @@ impl Product for CarRacePace {
             inputs.insert(format!("pace.race/{}", s.session_id), fp.clone());
             inputs.insert(format!("session/{}", s.session_id), data.session_versions.get(&s.session_id).cloned().unwrap_or_else(|| "none".into()));
             inputs.insert("reference/sessions.parquet".into(), data.table("reference/sessions.parquet")?);
-            for (season, ufp) in self.unified_inputs(data, s.season)? {
-                inputs.insert(format!("teammates.unified/{season}"), ufp.clone());
-            }
-            inputs.insert("calibration/race-history-m2".into(), crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, &s.event_key).id.into());
-            inputs.insert("calibration/race-skill".into(), crate::calibration::race_skill(&s.event_key).id.into());
-            self.entries.get_or_make(|| {
-                Ok(entry_sources(data)?)
-            })?;
-            let (results, b6, classification) = self.entries.get().unwrap();
-            if let Some(fp) = results.get(&s.event_key) {
-                inputs.insert(format!("results.race/{}", s.event_key), fp.clone());
-            }
-            inputs.insert("experience/results.race".into(), skills::experience_input(results, s.season));
-            if let Some(fp) = classification.get(&s.event_key) {
-                inputs.insert(format!("results.qualifying/{}", s.event_key), fp.clone());
-            }
-            if let Some(fp) = b6.get(&s.season.to_string()) {
-                inputs.insert(format!("teammates.qualifying/{}", s.season), fp.clone());
-            }
+            inputs.extend(data.skills.inputs(data, s.season)?);
+            inputs.insert("calibration/race-noise".into(), crate::calibration::race_noise(&s.event_key).id.into());
             out.push(Target { scope_key: s.event_key.clone(), as_of_event: String::new(), inputs });
         }
         Ok(out)
@@ -535,22 +351,12 @@ impl Product for CarRacePace {
                        &[&session.session_id, fp])?
             .context("no pace.race output with the fingerprint this target uses")?
             .get(0);
-        let (drivers, counted, base) = race_drivers(tx, up_id)?;
-        self.starts.get_or_make(|| {
-            Ok(skills::weekend_starts(&archive)?)
-        })?;
-        let cutoff = *self.starts.get().unwrap().get(event.as_str()).with_context(|| format!("no weekend start for {event}"))?;
-        let season: i64 = event[..4].parse()?;
-        self.entries.get_or_make(|| {
-            Ok(entry_sources(data)?)
-        })?;
-        let exp = self.experience.get_or_make(&season, || skills::experience_through(tx, &self.entries.get().unwrap().0, season))?;
-        let obs = if drivers.is_empty() { Vec::new() } else { self.observations(target, tx, &exp)? };
-        let entries = target_entries(tx, target, event)?;
+        let (drivers, counted, base) = race_drivers(tx, event, up_id)?;
         let (cars, dr, ing) = if drivers.is_empty() {
             (Vec::new(), Vec::new(), None)
         } else {
-            race(event, &drivers, &obs, cutoff, base.context("measured race without a percentage base")?, &entries, &|d| exp.bin(d, event))?
+            let skill = data.skills.weekend(data, tx, event)?;
+            race(event, &drivers, &skill, base.context("measured race without a percentage base")?)?
         };
         write(tx, output_id, event, counted, &cars, &dr)?;
         if let Some(ing) = ing {
@@ -597,15 +403,5 @@ mod tests {
         let mut v: Vec<f64> = (0..10).map(|x| x as f64).collect();
         assert!((percentile(&mut v.clone(), 10.0) - 0.9).abs() < 1e-12);
         assert!((percentile(&mut v, 90.0) - 8.1).abs() < 1e-12);
-    }
-
-    #[test]
-    fn a_single_teammate_link_is_a_bridge_side() {
-        let o = |a: &str, b: &str| Obs { season: 2020, driver_a: a.into(), driver_b: b.into(), gap_pct: 0.0, wet: false, available_ns: 0, var: 1.0, exp_a: 3, exp_b: 3 };
-        let obs = vec![o("a", "b"), o("b", "c"), o("a", "c"), o("c", "d")];
-        let refs: Vec<&Obs> = obs.iter().collect();
-        let (main, weak) = graph(&refs);
-        assert_eq!(main.len(), 4);
-        assert!(weak.contains("d") && !weak.contains("a"));
     }
 }

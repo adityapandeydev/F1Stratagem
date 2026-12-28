@@ -40,18 +40,6 @@ func TestRankAmong(t *testing.T) {
 	}
 }
 
-func TestStateSDWidensWeakChainsOnly(t *testing.T) {
-	if stateSD(0.2, false) != 0.2 {
-		t.Error("a strong chain keeps its SD")
-	}
-	if math.Abs(stateSD(0.3, false)-0.36) > 1e-12 {
-		t.Error("a weak chain widens 1.2x")
-	}
-	if stateSD(0.3, true) != 0.3 {
-		t.Error("teammates are compared directly, never widened")
-	}
-}
-
 func TestMedianLeavesInputAlone(t *testing.T) {
 	v := []float64{3, 1, 2}
 	if median(v) != 2 || v[0] != 3 {

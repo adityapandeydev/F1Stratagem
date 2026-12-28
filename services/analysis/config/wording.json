@@ -15,7 +15,7 @@
     },
     "3 car-only race pace": {
       "title": "Car-only race pace",
-      "what": "An estimate of each car's race pace after adjusting for its drivers' estimated contributions. Each driver's contribution is estimated only from teammate comparisons made before that weekend.",
+      "what": "An estimate of each car's race pace after adjusting for its drivers' estimated contributions. Each driver's contribution is estimated only from what was known before that weekend.",
       "range": "The 80 % range and the chance of being the quickest car include the uncertainty of the race pace and of the driver estimates.",
       "field": "All teams whose car could be estimated in this race, including those not shown."
     },
@@ -77,12 +77,12 @@
   },
   "notes": {
     "field": "Gaps, ranges, the chance of being quickest and rank ranges refer to the field named on each card, including teams not shown there.",
-    "retrospective_settings": "Driver skills use only the teammate comparisons made before each weekend, fitted over that weekend's actual entry list; the pace itself is measured from that weekend's laps. The method's settings were chosen with the data available in 2026.",
+    "retrospective_settings": "Driver skills use only what was known before each weekend; the pace itself is measured from that weekend's laps. The method's settings were chosen with the data available in 2026.",
     "open_method": "To my knowledge, this is the best way I've found to estimate it. Suggestions are welcome."
   },
   "driver_skill": {
-    "no_prior_estimate": "No prior estimate: this driver had not been compared with a teammate before this weekend. The model starts them at the average, and that starting point is not shown as a measured skill.",
-    "estimate": "Driver skill before this weekend, from {comparisons} teammate comparisons made before it (lower is quicker)."
+    "no_prior_estimate": "No prior estimate: this driver had not been compared with a teammate before this weekend. A new driver is expected to be slower than the average at first, and that starting point is not shown as a measured skill.",
+    "estimate": "Driver skill before this weekend, after {comparisons} comparisons with teammates (lower is quicker)."
   },
   "race_notes": {
     "_about": "A short note shown under one race's pace card (keyed by event, then session), for a race whose gaps the method counts but readers should read with care.",

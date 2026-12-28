@@ -321,7 +321,7 @@ func (s *Store) unknownSkill(ctx context.Context, a SwapAsk, seat bool) (*string
 	}
 	for _, d := range need {
 		var kinds int
-		if err := s.pool.QueryRow(ctx, `select count(distinct kind) from analysis.season_skills_current where season = $1 and driver_id = $2 and param = 'skill' and comparisons > 0`,
+		if err := s.pool.QueryRow(ctx, `select count(distinct kind) from analysis.season_skills_current where season = $1 and driver_id = $2 and param = 'skill'`,
 			d.season, d.driver).Scan(&kinds); err != nil {
 			return nil, err
 		}
@@ -330,7 +330,7 @@ func (s *Store) unknownSkill(ctx context.Context, a SwapAsk, seat bool) (*string
 			if err != nil {
 				return nil, err
 			}
-			return reason(p.ref(d.driver).Name + " has no measured race and qualifying skill in " + strconv.Itoa(d.season) + ": no teammate comparison in both."), nil
+			return reason(p.ref(d.driver).Name + " has no measured skill in " + strconv.Itoa(d.season) + ": never compared with a teammate until then."), nil
 		}
 	}
 	return nil, nil

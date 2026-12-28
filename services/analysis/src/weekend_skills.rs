@@ -1,231 +1,82 @@
-//! Driver skills as known before every weekend (F23), one output per season from 1996: for every driver entered in the race,
-//! the race skill and the qualifying skill fitted on the teammate comparisons available before the weekend started (the same
-//! models and settings the car-only measurements use): the dry skill and its uncertainty, the wet adjustment and its
-//! uncertainty, whether the driver had any teammate comparison yet, and how many. Lower = quicker (percent of lap time,
-//! relative to the average driver of the model's scale). Nothing after the weekend start is ever read.
+//! Driver skills as known before every weekend, one output per season from 1996: for every driver entered in the race the race skill and for
+//! every driver entered in qualifying the one-lap skill ([`crate::level::skill`]), each with its spread, what the rain adds, and how
+//! often the driver had been compared with a teammate. % of a lap, lower is quicker, 0 is the average driver of the grid.
 
-use crate::pipeline::fingerprint::Inputs;
-use crate::skills::{self, GapRow, Obs};
-use anyhow::{Context, Result};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap};
 
-const RACES_TABLE: &str = "external/jolpica/tables/races.parquet";
-const SESSIONS_TABLE: &str = "reference/sessions.parquet";
+use anyhow::Result;
+use postgres::Transaction;
 
-/// One driver's skill of one kind before one weekend.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Row {
-    pub event: String,
-    pub driver: String,
-    pub kind: &'static str,
-    pub seen: bool,
-    pub comparisons: i32,
-    pub skill: f64,
-    pub skill_sd: f64,
-    pub wet: Option<f64>,
-    pub wet_sd: Option<f64>,
-}
+use crate::history::results::EventTable;
+use crate::level::skill::Kind;
+use crate::level::speeds::LAP_TIMES;
+use crate::pipeline::fingerprint::{fingerprint, Inputs};
+use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
+use crate::skills;
 
-/// Both skills of the entered drivers before one weekend.
-/// The weekend's stored skills: the race fit over the race entry list, the qualifying fit over the qualifying entry list.
-pub fn weekend(event: &str, race_drivers: &[String], quali_drivers: &[String], race_obs: &[Obs], quali_obs: &[Obs], cutoff: i64,
-               exp: &skills::Experience) -> Result<Vec<Row>> {
-    let season: i64 = event[..4].parse()?;
-    let mut out = Vec::new();
-    // the weekend's canonical fits (the same function and inputs the car-only measurements use)
-    let (race_skill, quali_skill) = (crate::calibration::race_skill(event).value, crate::calibration::quali_skill(event).value);
-    for (kind, obs, settings, drivers) in [("race", race_obs, &race_skill, race_drivers), ("qualifying", quali_obs, &quali_skill, quali_drivers)] {
-        let fit = skills::weekend_fit(obs, cutoff, season, drivers, &|d| exp.bin(d, event), settings)?;
-        let mut n: HashMap<&str, i32> = HashMap::new();
-        for o in obs.iter().filter(|o| o.available_ns < cutoff) {
-            *n.entry(&o.driver_a).or_default() += 1;
-            *n.entry(&o.driver_b).or_default() += 1;
-        }
-        for d in fit.drivers {
-            out.push(Row {
-                event: event.to_string(),
-                comparisons: n.get(d.driver.as_str()).copied().unwrap_or(0),
-                kind,
-                seen: d.seen,
-                skill: d.skill_mean,
-                skill_sd: d.skill_var.sqrt(),
-                wet: d.wet_mean,
-                wet_sd: d.wet_var.map(f64::sqrt),
-                driver: d.driver,
-            });
-        }
-    }
-    Ok(out)
-}
+const UP: [&str; 3] = ["results.race", "results.qualifying", "teammates.qualifying"];
 
+#[derive(Default)]
 pub struct WeekendSkills {
-    /// teammates.unified (season), results.race (event), teammates.qualifying (season), results.qualifying (event)
-    up: crate::threads::Once<[HashMap<String, String>; 4]>,
-    rows: crate::threads::Kept<i64, Vec<GapRow>>,
+    /// Per kind of [`UP`]: scope -> fingerprint.
+    up: crate::threads::Once<Vec<HashMap<String, String>>>,
 }
 
 impl WeekendSkills {
     pub fn new() -> Self {
-        WeekendSkills { up: Default::default(), rows: Default::default() }
+        Self::default()
     }
 
-    fn upstream(&self, data: &crate::pipeline::versions::DataVersions) -> Result<&[HashMap<String, String>; 4]> {
-        use crate::pipeline::Product;
+    fn upstream(&self, data: &DataVersions) -> Result<&Vec<HashMap<String, String>>> {
         self.up.get_or_make(|| {
-            let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
-                Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
-            };
-            Ok([fp(&crate::teammates::unified::TeammatesUnified::new())?, fp(&crate::history::results::EventTable::race())?,
-                                 fp(&crate::teammates::qualifying::TeammatesQualifying::new())?,
-                                 fp(&crate::history::results::EventTable::qualifying())?])
-        })?;
-        Ok(self.up.get().unwrap())
+            let kinds: [Box<dyn Product>; 3] = [Box::new(EventTable::race()), Box::new(EventTable::qualifying()), Box::new(crate::teammates::qualifying::TeammatesQualifying::new())];
+            kinds.iter().map(|p| Ok(p.targets(data)?.into_iter().filter(|t| !is_sealed(&t.scope_key)).map(|t| (t.scope_key.clone(), fingerprint(p.kind(), &t.inputs))).collect())).collect()
+        })
     }
 }
 
-impl Default for WeekendSkills {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-fn exact(tx: &mut postgres::Transaction, kind: &str, scope: &str, fp: &str) -> Result<i64> {
-    Ok(tx
-        .query_opt("select id from analysis.outputs where kind = $1 and scope_key = $2 and fingerprint = $3 order by id desc limit 1",
-                   &[&kind, &scope, &fp])?
-        .with_context(|| format!("no {kind} output for {scope} with the fingerprint this target declares"))?
-        .get(0))
-}
-
-impl crate::pipeline::Product for WeekendSkills {
+impl Product for WeekendSkills {
     fn kind(&self) -> &'static str {
         "skills.weekend"
     }
 
-    fn stage(&self) -> crate::pipeline::Stage {
-        crate::pipeline::Stage::Measurement
+    fn stage(&self) -> Stage {
+        Stage::Measurement
     }
 
-    fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
-        let [uni, results, b6, classification] = self.upstream(data)?;
-        let mut out = Vec::new();
-        for season in uni.keys() {
-            let y: i64 = season.parse()?;
-            let mut inputs = Inputs::new();
-            for (z, fp) in uni.iter().filter(|(z, _)| z.parse::<i64>().is_ok_and(|z| z <= y)) {
-                inputs.insert(format!("teammates.unified/{z}"), fp.clone());
-            }
-            let mut any = false;
-            for (ev, fp) in results.iter().filter(|(e, _)| e.starts_with(&format!("{season}-")) && !crate::pipeline::is_sealed(e)) {
-                inputs.insert(format!("results.race/{ev}"), fp.clone());
-                any = true;
-            }
-            if !any {
-                continue;
-            }
-            for (ev, fp) in classification.iter().filter(|(e, _)| e.starts_with(&format!("{season}-")) && !crate::pipeline::is_sealed(e)) {
-                inputs.insert(format!("results.qualifying/{ev}"), fp.clone());
-            }
-            inputs.insert("calibration/race-history-m2".into(), crate::calibration::identity(crate::calibration::RACE_HISTORY_M2));
-            inputs.insert("calibration/skills".into(), crate::calibration::skills_identity());
-            if let Some(fp) = b6.get(season) {
-                inputs.insert(format!("teammates.qualifying/{season}"), fp.clone());
-            }
-            inputs.insert("experience/results.race".into(), skills::experience_input(results, y));
-            inputs.insert(SESSIONS_TABLE.into(), data.table(SESSIONS_TABLE)?);
-            inputs.insert(RACES_TABLE.into(), data.table(RACES_TABLE)?);
-            out.push(crate::pipeline::Target { scope_key: season.clone(), as_of_event: String::new(), inputs });
-        }
-        out.sort_by(|a, b| a.scope_key.cmp(&b.scope_key));
-        Ok(out)
+    fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
+        let up = self.upstream(data)?;
+        let seasons: BTreeSet<i64> = up[0].keys().filter_map(|e| e[..4].parse().ok()).filter(|y| *y >= LAP_TIMES).collect();
+        seasons.into_iter().map(|y| {
+            let mut inputs: Inputs = UP.iter().zip(up).flat_map(|(kind, fps)| {
+                fps.iter().filter(|(s, _)| s[..4] == y.to_string()).map(move |(s, fp)| (format!("{kind}/{s}"), fp.clone()))
+            }).collect();
+            inputs.extend(data.skills.inputs(data, y)?);
+            Ok(Target { scope_key: y.to_string(), as_of_event: String::new(), inputs })
+        }).collect()
     }
 
-    fn compute(&self, target: &crate::pipeline::Target, data: &crate::pipeline::versions::DataVersions, tx: &mut postgres::Transaction,
-               out_id: i64) -> Result<()> {
-        let archive = crate::archive::Archive::locate(Some(data.root()))?;
-        let mut rows: Vec<GapRow> = Vec::new();
-        let (mut results, mut quali, mut classification) = (Vec::new(), Vec::new(), Vec::new());
-        for (key, fp) in &target.inputs {
-            let Some((kind, scope)) = key.split_once('/') else { continue };
-            match kind {
-                "teammates.unified" => {
-                    let id = exact(tx, kind, scope, fp)?;
-                    let kept = self.rows.get_or_make(&id, || {
-                        let r = tx.query(&format!("select {} from analysis.teammate_gaps where output_id = $1 and {} order by {}", skills::GAP_COLUMNS,
-                                                  skills::GAP_FILTER, skills::GAP_ORDER), &[&id])?;
-                        Ok(r.iter().map(GapRow::from_row).collect())
-                    })?;
-                    rows.extend(kept.iter().cloned());
+    fn compute(&self, target: &Target, data: &DataVersions, tx: &mut Transaction, out_id: i64) -> Result<()> {
+        let mut ids = |kind: &str| -> Result<Vec<i64>> {
+            let fps = target.inputs.iter().filter_map(|(k, f)| Some((k.strip_prefix(kind)?.strip_prefix('/')?.to_string(), f.clone()))).collect();
+            Ok(crate::champions::output_ids(tx, kind, &fps)?.into_values().collect())
+        };
+        let (results, classification, quali) = (ids(UP[0])?, ids(UP[1])?, ids(UP[2])?);
+        let events: Vec<String> = tx.query("select distinct event_key from analysis.event_results where output_id = any($1) and session = 'race' order by 1", &[&results])?
+            .iter().map(|r| r.get(0)).collect();
+        let season: i32 = target.scope_key.parse()?;
+        let mut rows = crate::rows::Rows::of(tx, "analysis.driver_skills",
+            "output_id, event_key, season, driver_id, kind, seen, comparisons, skill_pct, skill_sd_pct, wet_adjustment_pct, wet_adjustment_sd_pct")?;
+        for ev in &events {
+            let known = data.skills.weekend(data, tx, ev)?;
+            let entered = [(Kind::Race, skills::entry_list(tx, &results, &classification, &quali, ev)?), (Kind::Lap, skills::qualifying_entries(tx, &classification, &quali, ev)?)];
+            for (kind, drivers) in &entered {
+                for d in drivers {
+                    let [skill, rain] = known.figures(*kind, d);
+                    rows.add(&[&out_id, ev, &season, d, &kind.name(), &known.seen(d), &known.comparisons(*kind, d).0, &skill.0, &skill.1, &rain.0, &rain.1])?;
                 }
-                "results.race" => results.push(exact(tx, kind, scope, fp)?),
-                "results.qualifying" => classification.push(exact(tx, kind, scope, fp)?),
-                "teammates.qualifying" => quali.push(exact(tx, kind, scope, fp)?),
-                _ => {}
             }
         }
-        let mut entrants: BTreeMap<String, (Vec<String>, Vec<String>)> = BTreeMap::new();
-        let events: BTreeSet<String> = tx.query("select distinct event_key from analysis.event_results where output_id = any($1) and session = 'race'",
-                                                &[&results])?.iter().map(|r| r.get(0)).collect();
-        for ev in events {
-            let race = skills::entry_list(tx, &results, &classification, &quali, &ev)?;
-            let qualifying = skills::qualifying_entries(tx, &classification, &quali, &ev)?;
-            entrants.insert(ev, (race, qualifying));
-        }
-        let starts = skills::weekend_starts(&archive)?;
-        let season_y: i64 = target.scope_key.parse()?;
-        let exp = skills::experience_through(tx, &self.upstream(data)?[1], season_y)?;
-        exp.apply(&mut rows);
-        let mut race_by_cal: HashMap<(&str, &str), Vec<Obs>> = HashMap::new();
-        let mut quali_by_cal: HashMap<&str, Vec<Obs>> = HashMap::new();
-        let mut driver_skills_rows = crate::rows::Rows::of(
-            tx,
-            "analysis.driver_skills",
-            "output_id, event_key, season, driver_id, kind, seen, comparisons, skill_pct, skill_sd_pct,
-             wet_adjustment_pct, wet_adjustment_sd_pct",
-        )?;
-        for (ev, drivers) in &entrants {
-            let &cutoff = starts.get(ev).with_context(|| format!("no weekend start for {ev}"))?;
-            let cal = crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, ev);
-            let rs = crate::calibration::race_skill(ev);
-            let race_obs = race_by_cal.entry((cal.id, rs.id)).or_insert_with(|| skills::race_observations_with(&rows, cal.value, &rs.value)).clone();
-            let qs = crate::calibration::quali_skill(ev);
-            let quali_obs = quali_by_cal.entry(qs.id).or_insert_with(|| skills::quali_observations(&rows, &qs.value)).clone();
-            let (race_drivers, quali_drivers) = drivers.clone();
-            let season: i32 = ev[..4].parse()?;
-            for r in weekend(ev, &race_drivers, &quali_drivers, &race_obs, &quali_obs, cutoff, &exp)? {
-                driver_skills_rows.add(&[&out_id, &r.event, &season, &r.driver, &r.kind, &r.seen, &r.comparisons, &r.skill, &r.skill_sd, &r.wet, &r.wet_sd])?;
-            }
-        }
-        driver_skills_rows.save(tx)?;
-        Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_comparisons_before_the_weekend_count() {
-        let o = |a: &str, b: &str, g: f64, t: i64| Obs { season: 2020, driver_a: a.into(), driver_b: b.into(), gap_pct: g, wet: false, available_ns: t, var: 0.1, exp_a: 3, exp_b: 3 };
-        let race = vec![o("a", "b", 0.3, 1), o("a", "b", 0.5, 20)];
-        let list = ["a".to_string(), "b".to_string(), "c".to_string()];
-        let rows = weekend("2020-05", &list, &list, &race, &[], 10, &crate::skills::Experience::default()).unwrap();
-        let get = |d: &str, k: &str| rows.iter().find(|r| r.driver == d && r.kind == k).unwrap().clone();
-        assert_eq!((get("a", "race").comparisons, get("b", "race").comparisons), (1, 1));
-        assert!(!get("c", "race").seen && get("c", "race").comparisons == 0);
-        assert!(get("b", "race").skill > get("a", "race").skill); // b slower than a
-        assert!(!get("a", "qualifying").seen);
-    }
-
-    #[test]
-    fn each_fit_covers_its_own_entry_list() {
-        // a race-only name (a gap in old qualifying records) gets a race skill but no qualifying skill
-        let race = ["a".to_string(), "b".to_string(), "r".to_string()];
-        let quali = ["a".to_string(), "b".to_string()];
-        let rows = weekend("2020-05", &race, &quali, &[], &[], 10, &crate::skills::Experience::default()).unwrap();
-        assert!(rows.iter().any(|r| r.driver == "r" && r.kind == "race"));
-        assert!(!rows.iter().any(|r| r.driver == "r" && r.kind == "qualifying"));
-        assert_eq!(rows.iter().filter(|r| r.kind == "qualifying").count(), 2);
+        rows.save(tx)
     }
 }

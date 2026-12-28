@@ -23,10 +23,6 @@ import (
 
 const (
 	z80 = 1.2816
-	// chainWeakSD and chainWiden: the stated range of a skill difference of two drivers who were not teammates that season is
-	// widened 1.2x when its SD is over 0.26 %.
-	chainWeakSD = 0.26
-	chainWiden  = 1.2
 	// a driver's season pace in a car needs this many measured sessions in it
 	minSessions = 3
 	// a teammate-relative trait needs this many races with a teammate comparison
@@ -258,6 +254,10 @@ type fullFit struct {
 	skill map[string]map[dseason]fullParam // kind -> driver-season -> skill
 	wet   map[string]map[string]fullParam  // kind -> driver -> wet adjustment
 	cov   map[string]map[int][]float64     // kind -> idx -> covariance row (loaded on demand)
+	// kind -> driver -> how good in the rain among drivers as quick (% of lap time)
+	rain map[string]map[string]fullParam
+	// what a skill of a season is worth: % of a lap for 100 points (a usual gap between teammates of that season)
+	unit map[string]map[int]float64
 	// a swap's fit (loadSwapFit): the wet adjustment of a driver of another season, and the last season its skills know (0: every one)
 	guestWet map[string]map[dseason]fullParam
 	through  int
@@ -275,8 +275,8 @@ func (s *Store) loadFit(ctx context.Context, seasons []int) (*fullFit, error) {
 	if seasons == nil {
 		seasons = []int{} // an empty array (every season), not SQL null
 	}
-	f := &fullFit{skill: map[string]map[dseason]fullParam{"race": {}, "qualifying": {}}, wet: map[string]map[string]fullParam{"race": {}, "qualifying": {}},
-		cov: map[string]map[int][]float64{"race": {}, "qualifying": {}}}
+	f := &fullFit{skill: map[string]map[dseason]fullParam{"race": {}, "qualifying": {}}, rain: map[string]map[string]fullParam{"race": {}, "qualifying": {}},
+		unit: map[string]map[int]float64{"race": {}, "qualifying": {}}, cov: map[string]map[int][]float64{"race": {}, "qualifying": {}}}
 	if err := s.pool.QueryRow(ctx, `select output_id, as_of_event from analysis.full_skill_fits_current where kind = 'race'`).Scan(&f.out, &f.asOf); err != nil {
 		return nil, notFound("driver skills from every comparison are not measured yet")
 	}
@@ -294,12 +294,36 @@ func (s *Store) loadFit(ctx context.Context, seasons []int) (*fullFit, error) {
 			return nil, err
 		}
 		if param == "wet" {
-			f.wet[kind][driver] = p
+			f.rain[kind][driver] = p
 		} else if season != nil {
 			f.skill[kind][dseason{driver, *season}] = p
 		}
 	}
-	return f, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	units, err := s.pool.Query(ctx, `select season, race_pct, quali_pct from analysis.full_skill_noise where output_id = $1`, f.out)
+	if err != nil {
+		return nil, err
+	}
+	defer units.Close()
+	for units.Next() {
+		var y int
+		var race, quali float64
+		if err := units.Scan(&y, &race, &quali); err != nil {
+			return nil, err
+		}
+		f.unit["race"][y], f.unit["qualifying"][y] = race, quali
+	}
+	return f, units.Err()
+}
+
+// in: what turns a skill of season `from` into % of a lap of season `to`.
+func (f *fullFit) in(kind string, from, to int) float64 {
+	if from == to || f.unit[kind][from] == 0 {
+		return 1
+	}
+	return f.unit[kind][to] / f.unit[kind][from]
 }
 
 // variance of a linear combination of the fit's parameters (idx -> coefficient)
@@ -352,13 +376,6 @@ func (s *Store) loadCov(ctx context.Context, f *fullFit, kind string, idx []int)
 		}
 	}
 	return nil
-}
-
-func stateSD(sd float64, teammates bool) float64 {
-	if !teammates && sd > chainWeakSD {
-		return sd * chainWiden
-	}
-	return sd
 }
 
 // linked: the two drivers were teammates (compared) that season in the fit of this kind.
@@ -957,10 +974,10 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 			return out, err
 		}
 	}
-	dsd := stateSD(math.Sqrt(dv), mates)
+	dsd := math.Sqrt(dv)
 	out.Teammates = mates
 	out.DeltaPct, out.DeltaLoPct, out.DeltaHiPct = some(delta), some(delta-z80*dsd), some(delta+z80*dsd)
-	total := math.Sqrt(math.Pow(stateSD(math.Sqrt(pv), mates), 2) + cp.spread)
+	total := math.Sqrt(pv + cp.spread)
 	pace := cp.value
 	out.PacePct, out.PaceLoPct, out.PaceHiPct = some(pace), some(pace-z80*total), some(pace+z80*total)
 	// the grid: every other seat's own measured pace. D leaves this car. Within one season X leaves his own car and D takes it
@@ -1263,9 +1280,11 @@ func (s *Store) DriverCompare(ctx context.Context, a string, as int, b string, b
 			g.Reason = reason("No " + kindWord(kind) + " skill for " + who + ": no teammate comparison that season.")
 		default:
 			same := a == b && as == bs
+			// both as far from the average driver as in their own season, in % of a lap of the later one
+			fa, fb := f.in(kind, as, max(as, bs)), f.in(kind, bs, max(as, bs))
 			coef := map[int]float64{}
 			if !same {
-				coef = map[int]float64{ka.idx: 1, kb.idx: -1}
+				coef = map[int]float64{ka.idx: fa, kb.idx: -fb}
 			}
 			v, err := s.combVar(ctx, f, kind, coef)
 			if err != nil {
@@ -1277,15 +1296,15 @@ func (s *Store) DriverCompare(ctx context.Context, a string, as int, b string, b
 					return out, err
 				}
 			}
-			sd := stateSD(math.Sqrt(v), mates)
-			gap := ka.mean - kb.mean
+			sd := math.Sqrt(v)
+			gap := fa*ka.mean - fb*kb.mean
 			g = CompareGap{Available: true, GapPct: &gap, LoPct: some(gap - z80*sd), HiPct: some(gap + z80*sd), GapS: some(gap / 100 * gapLapS), LapS: gapLapS, Teammates: mates}
 		}
 		route, err := s.compareRoute(ctx, f, kind, dseason{a, as}, dseason{b, bs})
 		if err != nil {
 			return out, err
 		}
-		// without a link the gap would only be each driver's distance to an assumed average
+		// without a link each driver would only be compared with the average of their own season
 		if g.Available && len(route.Legs) == 0 && !(a == b && as == bs) {
 			g = CompareGap{LapS: gapLapS, Reason: reason("No teammates link " + out.A.Driver.Name + " to " + out.B.Driver.Name + ", so they cannot be compared.")}
 		}
@@ -1342,6 +1361,10 @@ func (s *Store) chain(ctx context.Context, f *fullFit, kind string, jump bool, f
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	// a season compared with a teammate only in the other session
+	for k := range f.skill[kind] {
+		careers[k.driver] = append(careers[k.driver], k.season)
 	}
 	for d, ys := range careers {
 		sort.Ints(ys)

@@ -113,7 +113,7 @@ things stays in that service's own `config/`.
   exclusions and deductions (`championship-penalties.json`).
 - `src/f1data/config/history/`: circuit facts of every championship race (`circuit-facts.csv`), the fastest lap of
   every race before 2004 (`fastest-laps-1950-2003.csv`), the driver who started a shared pole car (`pole-starters.csv`),
-  and the 1996-2017 race and qualifying conditions, review verdicts and constructor aliases; sources in `SOURCES.md`.
+  the weather of every race from 1950 to 1995 (`race-conditions-1950-1995.csv`), and the 1996-2017 race and qualifying conditions, review verdicts and constructor aliases; sources in `SOURCES.md`.
 - `src/f1data/config/season-team-merges.csv`: a team entered under two names in one season that counts as one team
   in that season (2018: Force India and Racing Point Force India).
 - `src/f1data/config/corner-offsets.csv`: qualifying sessions whose car positions run out of step with lap timing

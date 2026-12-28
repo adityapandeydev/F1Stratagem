@@ -66,7 +66,7 @@ type GraphKind struct {
 	Links  []GraphLink  `json:"links"`
 }
 
-// GraphSkill: a driver-season skill, % of lap time relative to the average driver of the fit (lower = quicker).
+// GraphSkill: a driver-season skill, % of lap time relative to the average driver of that season (lower = quicker).
 type GraphSkill struct {
 	Driver  string  `json:"driver"`
 	Season  int     `json:"season"`

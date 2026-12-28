@@ -478,9 +478,8 @@ function Chain({ chain }: { chain: ChainStep[] }) {
   const first = chain[0], last = chain[chain.length - 1]
   return <InfoDialog label={`How they are linked: ${links} teammate pairing${links === 1 ? '' : 's'}`} eyebrow="The teammate chain"
     title={`${first.driver.name} ${first.season} to ${last.driver.name} ${last.season}`}>
-    <p className="swap-note">Two drivers who never shared a car are compared through drivers who did. Each pairing below measured one
-      driver against the other in the same car; a driver's own seasons are joined by how drivers change from one year to the next.
-      Every step adds uncertainty, so a longer chain gives a wider range.</p>
+    <p className="swap-note">Two drivers who never shared a car are compared through drivers who did. This is the shortest way from one to the other;
+      the skill uses every teammate there was. Every step adds uncertainty, so a longer chain gives a wider range.</p>
     <ol className="mt-3.5 grid">
       {chain.map((c, i) => <li key={i} className="tint grid" style={colour(c.team?.name, c.season)}>
         {i > 0 && <span className="pl-4.5 py-1.75 ml-3.75 border-l-2 border-l-line border-dashed relative text-quiet text-[12px]">{c.link === 'teammates'

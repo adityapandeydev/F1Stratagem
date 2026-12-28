@@ -157,7 +157,7 @@ cd frontend; bun run build                  # type check and production build
 | [Combined pace](design/analysis/combined-pace.md) | One number per team and weekend |
 | [Published tables](design/analysis/published-tables.md) | Season tables, reasons, corrections and status |
 | [Who developed their car](design/analysis/development.md) | Each car from the first third of a season to the last |
-| [Driver skills](design/analysis/driver-skills.md) | Teammate gaps, the skill models and driver comparison |
+| [Driver skills](design/analysis/driver-skills.md) | How much of the pace is the driver, since 1950; teammate gaps and driver comparison |
 | [Driver swap](design/analysis/driver-swap.md) | A driver in another car: pace, and the season simulated lap by lap |
 | [Champions and eras](design/analysis/champions.md) | Champions' cars, fastest drivers, careers, teammate pairs, closest grids |
 | [Rookies](design/analysis/rookies.md) | Every first season since 1980 |

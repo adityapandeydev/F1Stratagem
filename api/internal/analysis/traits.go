@@ -61,7 +61,7 @@ func (s *Store) seasonTraits(ctx context.Context, f *fullFit, season int) (map[s
 	}
 	if season >= firstWetSeason {
 		for d := range drivers {
-			if w, ok := f.wet["race"][d]; ok {
+			if w, ok := f.rain["race"][d]; ok {
 				sd := w.sd
 				put("wet", d, traitValue{v: w.mean, sd: &sd, n: w.n})
 			}

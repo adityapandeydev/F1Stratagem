@@ -180,7 +180,7 @@ impl Product for TeammatePairs {
             "output_id, session, driver_a, driver_b, first_season, last_season, main_season, team_id, teams,
              sessions, ahead, gap_pct, gap_lo, gap_hi, one_sided_rank, closest_rank",
         )?;
-        for (session, which) in SESSIONS.iter().zip(["session in ('qualifying', 'qualifying_1') and fit_condition = 'dry'",
+        for ((kind, _), which) in SESSIONS.iter().zip(["session in ('qualifying', 'qualifying_1') and fit_condition = 'dry'",
                                                      "session = 'race' and fit_condition in ('dry', 'uncertain')"]) {
             let gaps: Vec<Gap> = tx
                 .query(&format!("select event_key, season, team_id, driver_a, driver_b, gap_pct from analysis.teammate_gaps where output_id = any($1) and {}
@@ -190,7 +190,7 @@ impl Product for TeammatePairs {
                 .map(|r| Gap { season: r.get::<_, i32>(1) as i64, team: r.get(2), a: r.get(3), b: r.get(4), pct: r.get(5) })
                 .collect();
             for p in pairs(&gaps) {
-                teammate_pairs_rows.add(&[&out_id, session, &p.a, &p.b, &(p.first as i32), &(p.last as i32), &(p.main_season as i32), &p.team, &p.teams, &p.sessions, &p.ahead,
+                teammate_pairs_rows.add(&[&out_id, &kind.name(), &p.a, &p.b, &(p.first as i32), &(p.last as i32), &(p.main_season as i32), &p.team, &p.teams, &p.sessions, &p.ahead,
                       &p.gap, &p.lo, &p.hi, &p.one_sided, &p.closest])?;
             }
         }

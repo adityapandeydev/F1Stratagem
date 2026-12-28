@@ -28,26 +28,14 @@ flowchart TB
 
 ## Skills as known at the end of a season
 
-`skills.season_end` fits the [skill model](driver-skills.md) once per season, on every teammate comparison up to its end (the running
-season: up to its latest race), with the settings in force at the first race of the next. Stored are the skills and wet adjustments of
-that season's drivers with their covariance, and the mean skill of the field of every season so far.
+`skills.season_end` holds the [driver skill](driver-skills.md) of every driver as everything up to the end of a season says (the running season: up to its latest
+race): the race and the qualifying skill, what the rain adds to each, and how the errors of all of them hang together.
 
-Skill is only defined against other drivers, and each fit has its own middle. A driver of another season therefore keeps their distance
-to the field of their own season, and that field is put where the later of the two fits, which knows both fields, has it. The distance
-between the fields rests on the drivers who raced in both.
-
-Race and qualifying are fitted apart. The correlation $\rho$ of true race and qualifying skill is estimated from teammate differences:
-
-```math
-\rho = \frac{r}{\sqrt{R_r\,R_q}},
-\qquad
-R = \frac{v}{v + e}
-```
-
-$r$ is the correlation as observed. $R$ is how reliable the skills of one kind are, with $v$ the variance observed and $e$ the mean
-variance of their error. Two unsure figures agree less than the true values behind them, and dividing by the reliabilities gives that
-back. Each driver's correlation is that of a bivariate normal prior with $\rho$, updated with what each fit's own data says. It is
-needed because a driver who is better than thought on Saturday is probably better than thought on Sunday too.
+- **A driver of another season** is as far from the average driver here as from the one there. The distance is counted in points, so it is turned into % of a lap of the
+  season they are put in: today's gaps are smaller than those of 2000, and so is the lead of the same driver.
+- **Race and qualifying together.** Both skills come from one calculation, which also says how their errors hang together. It is needed because a driver who is better than
+  thought on Saturday is probably better than thought on Sunday too.
+- **The driver's own skill only.** How well somebody would suit the other car is not in it; how well the car suited its own drivers stays with the car.
 
 ## The car without its drivers
 
@@ -59,7 +47,7 @@ At a race, over the measured drivers $d$ of the car:
 h_d = \frac{1}{\sigma_d^2 + e_d^2}
 ```
 
-$g_d$ is the driver's gap, $s_d$ the skill, $w_d$ the wet adjustment and $\omega_d$ the share of wet laps. The weight $h_d$ is one over
+$g_d$ is the driver's gap, $s_d$ the skill, $w_d$ what the rain adds and $\omega_d$ the share of wet laps. The weight $h_d$ is one over
 the variance of the skill and the noise of the day together, so the driver known better counts more. Where no driver of the car was
 measured: the median of its season (three races at least) with the spread of its races as noise.
 

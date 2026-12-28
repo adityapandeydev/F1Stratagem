@@ -21,14 +21,13 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use anyhow::Result;
 use postgres::Transaction;
 
-use crate::archive::Archive;
 use crate::car_race::percentile;
-use crate::champion_pace::{self, Pace, EARLY};
+use crate::champion_pace::{self, Pace};
+use crate::level::speeds::{Source, FULL, LAP_TIMES};
 use crate::normals::Normals;
-use crate::pipeline::fingerprint::{sha256, Inputs};
+use crate::pipeline::fingerprint::Inputs;
 use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
-use crate::skills::{self, GapRow, STARTED};
-use crate::teammates::race_history;
+use crate::skills::STARTED;
 use crate::title_odds;
 
 pub const DRAWS: usize = 1000;
@@ -253,7 +252,7 @@ pub fn output_ids(tx: &mut Transaction, kind: &str, fps: &BTreeMap<String, Strin
     Ok(out)
 }
 
-const UP: [&str; 9] = ["pace.team_qualifying", "teammates.unified", "results.race", "stats.event", "standings.event", "pace.car_qualifying", "pace.race",
+const UP: [&str; 8] = ["pace.team_qualifying", "results.race", "stats.event", "standings.event", "pace.car_qualifying", "pace.race",
     "pace.car_race", "skills.full"];
 
 pub struct Champions {
@@ -276,7 +275,6 @@ impl Champions {
             };
             let v = vec![
                 fp(&crate::team_quali::TeamQualifyingPace::new())?,
-                fp(&crate::teammates::unified::TeammatesUnified::new())?,
                 fp(&crate::history::results::EventTable::race())?,
                 fp(&crate::history::stats::Stats::new())?,
                 fp(&crate::history::standings::Standings::new())?,
@@ -321,9 +319,9 @@ impl Product for Champions {
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let up = self.upstream(data)?;
-        let Some(latest) = up[2].keys().max().cloned() else { return Ok(vec![]) };
+        let Some(latest) = up[1].keys().max().cloned() else { return Ok(vec![]) };
         let mut inputs = Inputs::new();
-        let finals = last_events(up[2].keys());
+        let finals = last_events(up[1].keys());
         for (kind, fps) in UP.iter().zip(up) {
             for (scope, fp) in fps {
                 // the standings after each season's last race only
@@ -333,20 +331,11 @@ impl Product for Champions {
                 inputs.insert(format!("{kind}/{scope}"), fp.clone());
             }
         }
-        inputs.insert(format!("table/{EARLY}"), data.table(EARLY)?);
-        for t in race_history::INPUT_TABLES {
-            inputs.insert(format!("table/{t}"), data.table(t)?);
-        }
-        let conditions = crate::teammates::qualifying::history_dir().join(race_history::CONDITIONS);
-        inputs.insert(format!("f1data/history/{}", race_history::CONDITIONS), sha256(&std::fs::read(conditions)?));
-        inputs.insert("calibration/skills".into(), crate::calibration::skills_identity());
-        inputs.insert("calibration/race-history-m2".into(), crate::calibration::identity(crate::calibration::RACE_HISTORY_M2));
+        inputs.extend(data.skills.inputs(data, latest[..4].parse()?)?);
         Ok(vec![Target { scope_key: "all".into(), as_of_event: latest, inputs }])
     }
 
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut Transaction, out_id: i64) -> Result<()> {
-        let latest = target.as_of_event.clone();
-        let latest_season: i64 = latest[..4].parse()?;
         let mut fps: HashMap<&str, BTreeMap<String, String>> = HashMap::new();
         for (key, fp) in &target.inputs {
             if let Some((kind, scope)) = key.split_once('/') {
@@ -356,26 +345,14 @@ impl Product for Champions {
             }
         }
         let ids = |tx: &mut Transaction, k: &str| -> Result<HashMap<String, i64>> { output_ids(tx, k, &fps.get(k).cloned().unwrap_or_default()) };
-        let (tq, uni, results, stats, standings, car, race, car_race, full) = (ids(tx, UP[0])?, ids(tx, UP[1])?, ids(tx, UP[2])?, ids(tx, UP[3])?,
-            ids(tx, UP[4])?, ids(tx, UP[5])?, ids(tx, UP[6])?, ids(tx, UP[7])?, ids(tx, UP[8])?);
+        let (tq, results, stats, standings, car, race, car_race, full) = (ids(tx, UP[0])?, ids(tx, UP[1])?, ids(tx, UP[2])?, ids(tx, UP[3])?,
+            ids(tx, UP[4])?, ids(tx, UP[5])?, ids(tx, UP[6])?, ids(tx, UP[7])?);
         let list = |m: &HashMap<String, i64>| -> Vec<i64> { m.values().copied().collect() };
 
         // every Grand Prix's pace, per session and season
-        let archive = Archive::locate(Some(data.root()))?;
-        let result_fps: HashMap<String, String> = fps[UP[2]].iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-        let exp = skills::experience_through(tx, &result_fps, latest_season)?;
-        let mut laps = champion_pace::early_laps(data.root())?;
-        laps.retain(|l| l.season < 1996);
-        let mut qualifying = champion_pace::early(&laps, &exp, false)?;
+        let mut qualifying = champion_pace::from_speeds(data, tx, Source::Lap, 1950, LAP_TIMES - 1)?;
         qualifying.extend(champion_pace::modern_qualifying(tx, &list(&tq), &list(&car))?);
-        let mut rows: Vec<GapRow> = tx
-            .query(&format!("select {} from analysis.teammate_gaps where output_id = any($1) and {} and season < 2018 order by {}",
-                            skills::GAP_COLUMNS, skills::GAP_FILTER, skills::GAP_ORDER), &[&list(&uni)])?
-            .iter()
-            .map(GapRow::from_row)
-            .collect();
-        exp.apply(&mut rows);
-        let mut races = champion_pace::history_race(&archive, &rows, &skills::weekend_starts(&archive)?, &exp)?;
+        let mut races = champion_pace::from_speeds(data, tx, Source::Laps, LAP_TIMES, FULL - 1)?;
         races.extend(champion_pace::modern_race(tx, &list(&race), &list(&car_race))?);
         let pace: [(&'static str, BTreeMap<i64, Pace>); 2] = [(SESSIONS[0], qualifying), (SESSIONS[1], races)];
 

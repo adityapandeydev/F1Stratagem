@@ -1,57 +1,48 @@
-//! The fastest drivers: every driver of a session ranked by their speed against teammates, each season measured in steps of its
-//! own era. Qualifying from 1950, race pace from 1996. One output as of the latest race.
+//! The fastest drivers: every driver of a session ranked by their skill with everything known today ([`crate::level::skill::Career`]).
+//! Qualifying from 1950, race pace from 1996. One output as of the latest race.
 //!
-//! Comparisons. Qualifying: before 1996 the gaps between drivers of one entrant and constructor (best times of the weekend,
-//! [`champion_pace::early_pairs`]), from 1996 the dry qualifying rows of the unified teammate table. Race: that table's dry races
-//! and sprints. A gap of 5 % or more is a car in trouble and left out. Every pair of teammates is one observation a season: the
-//! mean gap, with the variance of one weekend's gap (the pairs' scatter around their own season means, within three seasons)
-//! over the number of comparisons (a car shared by n drivers gives n(n-1)/2 pairs, each counted 2/n).
+//! The ranking. A season's figure is the skill against the average driver of that season's races. Best three: three measured seasons in a
+//! row (one missing season allowed) with the highest mean; career: every measured season; both weighted by comparisons. A season is measured
+//! from five comparisons with a teammate; ranked are drivers with four such seasons and 40 comparisons or more. 80 % ranges of the figure
+//! and of the place from the joint draws of all careers.
 //!
-//! The step of an era ([`spread`]): how far apart drivers are. The variance of the season mean gaps of teammates with five or more
-//! comparisons within five seasons, minus their measurement variance, is twice the variance of a driver's speed. 80 % range: 400
-//! redraws of the pairs.
+//! Steps ([`STEP`]). How far apart drivers are, the same in every season: a skill is measured in the usual gap between teammates of its time.
 //!
-//! Skill. gap(a, b) = step(season) x (skill b - skill a). A driver's skill in a season = their own level (prior SD 1 step, changing
-//! by [`DRIFT`] steps a year) + an age curve (straight lines between [`AGES`], smooth) + an effect of the first two seasons. All
-//! solved together. The settings and each part were chosen by how well they predict pairs of teammates left out.
-//!
-//! The ranking. A season's figure is the skill against the mean of that season's drivers (those with five or more comparisons), so
-//! a steady change of the whole field, which cannot be told from a steady change with age, does not enter. Best three: three
-//! measured seasons in a row (one missing season allowed) with the highest mean; career: every measured season; both weighted by
-//! comparisons. Drivers with four measured seasons and 40 comparisons or more. 80 % ranges of the figure and of the place from
-//! 4,000 joint draws.
+//! How far apart drivers were in % of a lap ([`spread`]) is measured by itself. Every pair of teammates is one observation a season: the
+//! mean gap, with the variance of one weekend's gap (the pairs' scatter around their own season means, within three seasons) over the
+//! number of comparisons (a car shared by n drivers gives n(n-1)/2 pairs, each counted 2/n). Qualifying before 1996 from the weekend's
+//! best times ([`crate::level::speeds`]), from 1996 dry qualifying, races and sprints of the unified teammate table. A gap of 5 % or more is a
+//! car in trouble and left out. The variance of the season means of teammates with five or more comparisons within five seasons, minus their
+//! measurement variance, is twice the variance of a driver's speed. 80 % range: 400 redraws of the pairs.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use anyhow::{Context, Result};
-use nalgebra::{Cholesky, DMatrix, DVector, Dyn};
+use anyhow::Result;
 use postgres::Transaction;
 
 use crate::car_race::percentile;
-use crate::champion_pace::{self, EARLY, MAX_PAIR_PCT};
+use crate::champion_pace::MAX_PAIR_PCT;
+use crate::history::results::EventTable;
+use crate::level::skill::{Career, Kind};
+use crate::level::speeds::{Source, Years, LAP_TIMES};
+use crate::level::{DRIVER_LAP_SD, LAP, NEW_DRIVER_SD};
 use crate::normals::Normals;
-use crate::pipeline::fingerprint::Inputs;
+use crate::pipeline::fingerprint::fingerprint;
 use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
-use crate::skills::{self, GapRow, STARTED};
+use crate::skills;
 
-pub const SESSIONS: [&str; 2] = ["qualifying", "race"];
-/// How far a driver's level may move in a year (SD, steps).
-pub const DRIFT: f64 = 0.5;
-/// Knots of the age curve.
-pub const AGES: [f64; 9] = [18.0, 22.0, 26.0, 30.0, 34.0, 38.0, 42.0, 46.0, 60.0];
-/// SD of the age curve's change of slope from one stretch to the next (steps).
-const AGE_BEND: f64 = 0.5;
-/// Prior SD of a knot of the age curve, and of a first-season effect (steps).
-const AGE_SD: f64 = 2.0;
-const DEBUT_SD: f64 = 1.0;
-/// The step of a season with too few pairs around it to measure one.
-const ONE_STEP: f64 = 0.375;
+/// Both sessions, each with its first season.
+pub const SESSIONS: [(Kind, i64); 2] = [(Kind::Lap, 1950), (Kind::Race, LAP_TIMES)];
 /// Comparisons a pair needs to count in an era's step, and a driver needs for a measured season.
 const MIN_PAIR: i64 = 5;
 const MIN_SEASONS: usize = 4;
 const MIN_COMPARISONS: i64 = 40;
-const DRAWS: usize = 4000;
 const SPREAD_DRAWS: usize = 400;
+
+/// How far apart drivers are taken to be (SD, points).
+fn step_of(kind: Kind) -> f64 {
+    if kind == Kind::Race { NEW_DRIVER_SD } else { ((LAP * NEW_DRIVER_SD).powi(2) + DRIVER_LAP_SD.powi(2)).sqrt() }
+}
 
 /// One gap: season, driver a, driver b, b's gap to a (%), weight.
 pub type Gap = (i64, String, String, f64, f64);
@@ -67,19 +58,6 @@ pub struct Pair {
     /// Variance of that mean from the weekends' scatter.
     pub var: f64,
     pub n: i64,
-}
-
-/// Birth years (with the month as a fraction) and first seasons.
-#[derive(Debug, Default)]
-pub struct People {
-    pub born: HashMap<String, f64>,
-    pub debut: HashMap<String, i64>,
-}
-
-impl People {
-    fn age(&self, d: &str, season: i64) -> f64 {
-        self.born.get(d).map_or(28.0, |b| season as f64 + 0.5 - b).clamp(AGES[0], AGES[AGES.len() - 1])
-    }
 }
 
 /// Every pair of teammates of every season.
@@ -128,109 +106,6 @@ fn spread_range(session: &str, pairs: &[Pair], season: i64) -> Option<(f64, f64)
     (!d.is_empty()).then(|| (percentile(&mut d, 10.0), percentile(&mut d, 90.0)))
 }
 
-/// A driver-season as a sum of parameters: (parameter, weight).
-type Terms = Vec<(usize, f64)>;
-
-pub struct Fit {
-    /// Driver-seasons in a fixed order; their place in `beta`.
-    at: BTreeMap<(String, i64), usize>,
-    pub(crate) beta: DVector<f64>,
-    pub(crate) chol: Cholesky<f64, Dyn>,
-    /// Whether the age curve and the first two seasons are in the fit.
-    ages: bool,
-}
-
-impl Fit {
-    fn terms(&self, level: usize, d: &str, season: i64, who: &People) -> Terms {
-        terms(self.ages, self.at.len(), level, d, season, who)
-    }
-}
-
-/// `n`: the driver-seasons, whose levels come first among the parameters; `level`: the place of this one's.
-fn terms(ages: bool, n: usize, level: usize, d: &str, season: i64, who: &People) -> Terms {
-    let mut t = vec![(level, 1.0)];
-    if !ages {
-        return t;
-    }
-    let x = who.age(d, season);
-    let i = AGES.iter().rposition(|k| *k <= x).unwrap_or(0).min(AGES.len() - 2);
-    let f = (x - AGES[i]) / (AGES[i + 1] - AGES[i]);
-    t.push((n + i, 1.0 - f));
-    t.push((n + i + 1, f));
-    let years = season - who.debut.get(d).copied().unwrap_or(season);
-    if (0..2).contains(&years) {
-        t.push((n + AGES.len() + years as usize, 1.0));
-    }
-    t
-}
-
-/// The difference b - a of two driver-seasons.
-fn minus(b: Terms, a: Terms) -> Terms {
-    let mut t: BTreeMap<usize, f64> = BTreeMap::new();
-    for (i, w) in b {
-        *t.entry(i).or_default() += w;
-    }
-    for (i, w) in a {
-        *t.entry(i).or_default() -= w;
-    }
-    t.into_iter().filter(|x| x.1 != 0.0).collect()
-}
-
-/// `ages`: with the age curve and the effect of the first two seasons.
-pub fn fit(pairs: &[Pair], who: &People, ages: bool) -> Result<Fit> {
-    let keys: BTreeSet<(String, i64)> = pairs.iter().flat_map(|p| [(p.a.clone(), p.season), (p.b.clone(), p.season)]).collect();
-    let at: BTreeMap<(String, i64), usize> = keys.into_iter().zip(0..).collect();
-    let n = at.len();
-    let p = n + AGES.len() + 2;
-    let seasons: BTreeSet<i64> = pairs.iter().map(|p| p.season).collect();
-    let steps: BTreeMap<i64, f64> = seasons.into_iter().map(|s| (s, spread(pairs, s).unwrap_or(ONE_STEP))).collect();
-    let mut m = DMatrix::<f64>::zeros(p, p);
-    let mut b = DVector::<f64>::zeros(p);
-    for x in pairs {
-        let of = |d: &String| terms(ages, n, at[&(d.clone(), x.season)], d, x.season, who);
-        let row = minus(of(&x.b), of(&x.a));
-        let k = steps[&x.season];
-        for &(i, vi) in &row {
-            b[i] += k * vi * x.gap / x.var;
-            for &(j, vj) in &row {
-                m[(i, j)] += k * k * vi * vj / x.var;
-            }
-        }
-    }
-    // a driver's seasons, in order (the keys are sorted): the first has the level's prior, each next one moves from the last
-    let mut last: Option<(&str, i64, usize)> = None;
-    for ((d, s), &i) in &at {
-        match last {
-            Some((ld, ls, j)) if ld == d => {
-                let w = 1.0 / (DRIFT * DRIFT * (s - ls) as f64);
-                m[(i, i)] += w;
-                m[(j, j)] += w;
-                m[(i, j)] -= w;
-                m[(j, i)] -= w;
-            }
-            _ => m[(i, i)] += 1.0,
-        }
-        last = Some((d, *s, i));
-    }
-    for i in 0..AGES.len() {
-        m[(n + i, n + i)] += 1.0 / (AGE_SD * AGE_SD);
-    }
-    for i in 0..AGES.len() - 2 {
-        let q = [(n + i, 1.0), (n + i + 1, -2.0), (n + i + 2, 1.0)];
-        for (a, x) in q {
-            for (c, y) in q {
-                m[(a, c)] += x * y / (AGE_BEND * AGE_BEND);
-            }
-        }
-    }
-    for i in 0..2 {
-        m[(n + AGES.len() + i, n + AGES.len() + i)] += 1.0 / (DEBUT_SD * DEBUT_SD);
-    }
-    let chol = m.cholesky().context("the fastest drivers' fit is not positive definite")?;
-    let beta = chol.solve(&b);
-    Ok(Fit { at, beta, chol, ages })
-}
-
 /// One driver's line of a ranking. Figures in steps ahead of the average driver of their seasons.
 #[derive(Debug, Clone)]
 pub struct Line {
@@ -248,38 +123,22 @@ pub struct Line {
     pub mates: Vec<String>,
 }
 
-/// One measured season of a driver against its field: the weights of the model's parameters in "steps ahead of the average driver
-/// of the season", and the driver's comparisons with teammates that season.
-pub(crate) struct Year {
+/// One measured season of a driver: points against the average driver of the season (the answer, then the draws), and the comparisons
+/// with teammates.
+pub(crate) struct Year<'a> {
     pub season: i64,
-    pub w: DVector<f64>,
+    pub points: &'a [f64],
     pub n: i64,
 }
 
-/// Every driver's measured seasons ([`MIN_PAIR`] comparisons or more), in order.
-pub(crate) fn years(pairs: &[Pair], who: &People, fit: &Fit) -> BTreeMap<String, Vec<Year>> {
-    let mut seen: BTreeMap<(&str, i64), i64> = BTreeMap::new();
-    for p in pairs {
-        *seen.entry((&p.a, p.season)).or_default() += p.n;
-        *seen.entry((&p.b, p.season)).or_default() += p.n;
-    }
-    let p = fit.beta.len();
-    let mut rows: BTreeMap<i64, Vec<(&str, DVector<f64>)>> = BTreeMap::new();
-    for ((d, s), &i) in &fit.at {
-        if seen[&(d.as_str(), *s)] >= MIN_PAIR {
-            let mut v = DVector::<f64>::zeros(p);
-            for (j, w) in fit.terms(i, d, *s, who) {
-                v[j] = w;
-            }
-            rows.entry(*s).or_default().push((d, v));
-        }
-    }
-    // each season against its field (the field minus the driver: a lower time is quicker)
-    let mut of: BTreeMap<String, Vec<Year>> = BTreeMap::new();
-    for (s, v) in rows {
-        let mean = v.iter().fold(DVector::<f64>::zeros(p), |m, x| m + &x.1) / v.len() as f64;
-        for (d, x) in v {
-            of.entry(d.to_string()).or_default().push(Year { season: s, w: &mean - x, n: seen[&(d, s)] });
+/// Every driver's measured seasons ([`MIN_PAIR`] comparisons or more) from `first` on, in order.
+pub(crate) fn years(career: &Career, kind: Kind, first: i64) -> BTreeMap<&str, Vec<Year<'_>>> {
+    let count: HashMap<i64, HashMap<&str, (i32, i32)>> = career.percent.keys().filter(|y| **y >= first).map(|y| (*y, career.comparisons(kind, *y))).collect();
+    let mut of: BTreeMap<&str, Vec<Year>> = BTreeMap::new();
+    for ((d, y), x) in &career.seasons {
+        let n = count.get(y).and_then(|c| c.get(d.as_str())).map_or(0, |n| n.0 as i64);
+        if n >= MIN_PAIR {
+            of.entry(d).or_default().push(Year { season: *y, points: x.of(kind), n });
         }
     }
     of
@@ -307,139 +166,87 @@ pub(crate) fn best_three(v: &[Year], value: &dyn Fn(usize) -> f64) -> Option<usi
     best.map(|b| b.1)
 }
 
-/// The ranking over each driver's best three seasons (`best`) or their whole career.
-pub fn board(session: &str, pairs: &[Pair], who: &People, fit: &Fit, best: bool) -> Result<Vec<Line>> {
-    let of = years(pairs, who, fit);
-    let p = fit.beta.len();
-    // the seasons' mean weighted by comparisons, and the comparisons
-    let combine = |v: &[Year]| -> (DVector<f64>, i64) {
-        let n: i64 = v.iter().map(|y| y.n).sum();
-        (v.iter().fold(DVector::zeros(p), |m, y| m + &y.w * (y.n as f64 / n as f64)), n)
-    };
-    let mut lines: Vec<Line> = Vec::new();
-    let mut cols: Vec<DVector<f64>> = Vec::new();
-    for (d, v) in &of {
-        if !enough(v) {
-            continue;
-        }
+/// The ranking over each driver's best three seasons (`best`) or their whole career; `step`: points of one step; `mates`: the
+/// comparisons of a season by pair.
+fn board<'a>(of: &BTreeMap<&str, Vec<Year>>, step: f64, best: bool, mates: &dyn Fn(i64) -> Vec<(&'a str, &'a str, (i32, i32))>) -> Vec<Line> {
+    let mut lines: Vec<(Line, Vec<f64>)> = vec![];
+    for (d, v) in of.iter().filter(|x| enough(x.1)) {
         let v: &[Year] = if best {
-            let Some(i) = best_three(v, &|j| v[j].w.dot(&fit.beta)) else { continue };
+            let Some(i) = best_three(v, &|j| v[j].points[0]) else { continue };
             &v[i..i + 3]
         } else {
             v
         };
-        let (w, n) = combine(v);
-        let years: BTreeSet<i64> = v.iter().map(|y| y.season).collect();
-        let mut mates: BTreeMap<&str, i64> = BTreeMap::new();
-        for x in pairs.iter().filter(|x| years.contains(&x.season) && (x.a == *d || x.b == *d)) {
-            *mates.entry(if x.a == *d { &x.b } else { &x.a }).or_default() += x.n;
+        // the seasons' mean weighted by comparisons
+        let n: i64 = v.iter().map(|y| y.n).sum();
+        let mut x = vec![0.0; v[0].points.len()];
+        for y in v {
+            x.iter_mut().zip(y.points).for_each(|(a, p)| *a += p * (y.n as f64 / n as f64) / step);
         }
-        let mut mates: Vec<(&str, i64)> = mates.into_iter().collect();
-        mates.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
-        lines.push(Line {
-            driver: d.to_string(), rank: 0, first: v[0].season, last: v[v.len() - 1].season, steps: w.dot(&fit.beta), lo: 0.0, hi: 0.0, rank_lo: 0, rank_hi: 0,
-            comparisons: n, mates: mates.into_iter().take(3).map(|x| x.0.to_string()).collect(),
-        });
-        cols.push(w);
+        let mut with: BTreeMap<&str, i32> = BTreeMap::new();
+        for (a, b, n) in v.iter().flat_map(|y| mates(y.season)).filter(|x| x.0 == *d || x.1 == *d) {
+            *with.entry(if a == *d { b } else { a }).or_default() += n.0;
+        }
+        let mut with: Vec<(&str, i32)> = with.into_iter().collect();
+        with.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        let steps = x[0];
+        let mut own = x[1..].to_vec();
+        lines.push((Line {
+            driver: d.to_string(), rank: 0, first: v[0].season, last: v[v.len() - 1].season, steps, lo: percentile(&mut own, 10.0), hi: percentile(&mut own, 90.0),
+            rank_lo: 0, rank_hi: 0, comparisons: n, mates: with.into_iter().take(3).map(|x| x.0.to_string()).collect(),
+        }, x.split_off(1)));
     }
-    if lines.is_empty() {
-        return Ok(lines);
-    }
-    let a = DMatrix::from_columns(&cols);
-    // joint draws of the lines from the fit's own factor (their covariance alone is singular when a whole field is ranked)
-    let l = fit.chol.l().solve_lower_triangular(&a).context("the fastest drivers' draws")?.transpose();
-    let k = lines.len();
-    let mut rng = Normals::new(&format!("fastest/{session}/{}", if best { "best3" } else { "career" }));
-    let (mut values, mut places) = (vec![Vec::with_capacity(DRAWS); k], vec![Vec::with_capacity(DRAWS); k]);
-    for _ in 0..DRAWS {
-        let x = &l * DVector::from_fn(p, |_, _| rng.normal());
-        let mut order: Vec<(f64, usize)> = (0..k).map(|i| (lines[i].steps + x[i], i)).collect();
-        order.sort_by(|a, b| b.0.total_cmp(&a.0));
-        for (r, (v, i)) in order.into_iter().enumerate() {
-            values[i].push(v);
+    let mut places: Vec<Vec<f64>> = vec![vec![]; lines.len()];
+    for q in 0..lines.first().map_or(0, |l| l.1.len()) {
+        let mut order: Vec<usize> = (0..lines.len()).collect();
+        order.sort_by(|a, b| lines[*b].1[q].total_cmp(&lines[*a].1[q]));
+        for (r, i) in order.into_iter().enumerate() {
             places[i].push(r as f64 + 1.0);
         }
     }
-    for (i, x) in lines.iter_mut().enumerate() {
-        (x.lo, x.hi) = (percentile(&mut values[i], 10.0), percentile(&mut values[i], 90.0));
-        (x.rank_lo, x.rank_hi) = (percentile(&mut places[i], 10.0).round() as i32, percentile(&mut places[i], 90.0).round() as i32);
-    }
+    let mut lines: Vec<Line> = lines.into_iter().zip(places).map(|((mut l, _), mut p)| {
+        (l.rank_lo, l.rank_hi) = (percentile(&mut p, 10.0).round() as i32, percentile(&mut p, 90.0).round() as i32);
+        l
+    }).collect();
     lines.sort_by(|a, b| b.steps.total_cmp(&a.steps).then(a.driver.cmp(&b.driver)));
     for (i, x) in lines.iter_mut().enumerate() {
         x.rank = i as i32 + 1;
     }
-    Ok(lines)
+    lines
 }
 
-/// The exact teammates.unified and results.race outputs a target names.
-pub(crate) fn upstream_ids(tx: &mut Transaction, target: &Target) -> Result<(Vec<i64>, Vec<i64>)> {
-    let mut ids = |kind: &str| -> Result<Vec<i64>> {
-        let fps: BTreeMap<String, String> =
-            target.inputs.iter().filter_map(|(k, f)| Some((k.strip_prefix(kind)?.strip_prefix('/')?.to_string(), f.clone()))).collect();
-        Ok(crate::champions::output_ids(tx, kind, &fps)?.into_values().collect())
-    };
-    Ok((ids(UP[0])?, ids(UP[1])?))
+/// The outputs of a kind that a target names.
+pub(crate) fn named(tx: &mut Transaction, target: &Target, kind: &str) -> Result<Vec<i64>> {
+    let fps: BTreeMap<String, String> = target.inputs.iter().filter_map(|(k, f)| Some((k.strip_prefix(kind)?.strip_prefix('/')?.to_string(), f.clone()))).collect();
+    Ok(crate::champions::output_ids(tx, kind, &fps)?.into_values().collect())
 }
 
-/// The pairs of both sessions and the drivers' ages and first seasons, from exactly these outputs.
-pub(crate) fn load(tx: &mut Transaction, root: &std::path::Path, unified: &[i64], results: &[i64]) -> Result<([Vec<Pair>; 2], People)> {
-    let mut who = People::default();
-    for r in tx.query(&format!("select driver_id, min(season), min(to_char(driver_date_of_birth, 'YYYY-MM')) from analysis.event_results
-                                where output_id = any($1) and session = 'race' and {STARTED} group by 1"), &[&results])? {
-        let (d, born): (String, Option<String>) = (r.get(0), r.get(2));
-        who.debut.insert(d.clone(), r.get::<_, i32>(1) as i64);
-        if let Some(b) = born {
-            who.born.insert(d, b[..4].parse::<f64>()? + (b[5..7].parse::<f64>()? - 1.0) / 12.0);
+/// The pairs of teammates of both sessions, for how far apart drivers were.
+fn load(tx: &mut Transaction, years: &Years, unified: &[i64]) -> Result<[Vec<Pair>; 2]> {
+    let (mut quali, mut race): (Vec<Gap>, Vec<Gap>) = (vec![], vec![]);
+    for (y, s) in years.range(..LAP_TIMES).flat_map(|(y, x)| x.sessions.iter().filter(|s| s.source == Source::Lap).map(move |s| (*y, s))) {
+        for (a, b, _) in s.pairs() {
+            let shared = s.drivers.iter().filter(|x| x.team == a.team && x.entrant == a.entrant).count();
+            quali.push((y, a.driver.clone(), b.driver.clone(), (b.gap - a.gap) / (1.0 + a.gap / 100.0), 2.0 / shared as f64));
         }
     }
-    let mut laps = champion_pace::early_laps(root)?;
-    laps.retain(|l| l.season < 1996);
-    let (early, var) = champion_pace::early_pairs(&laps);
-    // early_pairs' variance is its decade's times n/2 for a car shared by n drivers: the weight is 2/n
-    let mut quali: Vec<Gap> = early.into_iter().map(|r| (r.season, r.driver_a, r.driver_b, r.gap_pct, var[&(r.season / 10)] / r.m2)).collect();
-    let mut race: Vec<Gap> = Vec::new();
-    for r in tx.query(&format!("select {} from analysis.teammate_gaps where output_id = any($1) and {} order by {}", skills::GAP_COLUMNS, skills::GAP_FILTER,
-                               skills::GAP_ORDER), &[&unified])? {
-        let r = GapRow::from_row(&r);
-        if r.wet || r.uncertain || is_sealed(&r.event) {
+    for r in tx.query(&format!("select season, session, driver_a, driver_b, gap_pct, event_key from analysis.teammate_gaps where output_id = any($1) and {} and fit_condition not in
+                                ('wet or mixed', 'uncertain') order by {}", skills::GAP_FILTER, skills::GAP_ORDER), &[&unified])? {
+        if is_sealed(r.get(5)) {
             continue;
         }
-        let to = if r.session.starts_with("qualifying") { &mut quali } else { &mut race };
-        to.push((r.season, r.driver_a, r.driver_b, r.gap_pct, 1.0));
+        let to = if r.get::<_, &str>(1).starts_with("qualifying") { &mut quali } else { &mut race };
+        to.push((r.get::<_, i32>(0) as i64, r.get(2), r.get(3), r.get(4), 1.0));
     }
-    Ok(([pairs(&quali), pairs(&race)], who))
+    Ok([pairs(&quali), pairs(&race)])
 }
 
-pub struct FastestDrivers {
-    /// teammates.unified (season), results.race (event)
-    up: crate::threads::Once<[BTreeMap<String, String>; 2]>,
-}
-
-const UP: [&str; 2] = ["teammates.unified", "results.race"];
+#[derive(Default)]
+pub struct FastestDrivers;
 
 impl FastestDrivers {
     pub fn new() -> Self {
-        FastestDrivers { up: crate::threads::Once::new() }
-    }
-
-    fn upstream(&self, data: &DataVersions) -> Result<&[BTreeMap<String, String>; 2]> {
-        self.up.get_or_make(|| {
-            let fp = |p: &dyn Product| -> Result<BTreeMap<String, String>> {
-                Ok(p.targets(data)?
-                    .into_iter()
-                    .filter(|t| !is_sealed(&t.scope_key))
-                    .map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs)))
-                    .collect())
-            };
-            Ok([fp(&crate::teammates::unified::TeammatesUnified::new())?, fp(&crate::history::results::EventTable::race())?])
-        })?;
-        Ok(self.up.get().unwrap())
-    }
-}
-
-impl Default for FastestDrivers {
-    fn default() -> Self {
-        Self::new()
+        FastestDrivers
     }
 }
 
@@ -453,69 +260,49 @@ impl Product for FastestDrivers {
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
-        let up = self.upstream(data)?;
-        let Some(latest) = up[1].keys().max().cloned() else { return Ok(vec![]) };
-        let mut inputs = Inputs::new();
-        for (kind, fps) in UP.iter().zip(up) {
-            for (scope, fp) in fps {
-                inputs.insert(format!("{kind}/{scope}"), fp.clone());
-            }
-        }
-        inputs.insert(format!("table/{EARLY}"), data.table(EARLY)?);
+        let Some(latest) = EventTable::race().targets(data)?.into_iter().map(|t| t.scope_key).filter(|e| !is_sealed(e)).max() else { return Ok(vec![]) };
+        let mut inputs = data.skills.inputs(data, latest[..4].parse()?)?;
+        let unified = crate::teammates::unified::TeammatesUnified::new();
+        inputs.extend(unified.targets(data)?.into_iter().map(|t| (format!("{}/{}", unified.kind(), t.scope_key), fingerprint(unified.kind(), &t.inputs))));
         Ok(vec![Target { scope_key: "all".into(), as_of_event: latest, inputs }])
     }
 
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut Transaction, out_id: i64) -> Result<()> {
-        let (uni, results) = upstream_ids(tx, target)?;
-        let (all, who) = load(tx, data.root(), &uni, &results)?;
-        let mut driver_spread_rows = crate::rows::Rows::of(
-            tx,
-            "analysis.driver_spread",
-            "output_id, session, season, step_pct, step_lo, step_hi",
-        )?;
+        let last: i64 = target.as_of_event[..4].parse()?;
+        let unified = named(tx, target, "teammates.unified")?;
+        let speeds = data.skills.years(data, tx, last)?;
+        let all = load(tx, &speeds, &unified)?;
+        let career = data.skills.career(data, tx, last)?;
+        let mut driver_spread_rows = crate::rows::Rows::of(tx, "analysis.driver_spread", "output_id, session, season, step_pct, step_lo, step_hi")?;
         let mut fastest_drivers_rows = crate::rows::Rows::of(
             tx,
             "analysis.fastest_drivers",
             "output_id, session, span, rank, driver_id, first_season, last_season, steps, steps_lo, steps_hi,
              rank_lo, rank_hi, comparisons, mates",
         )?;
-        for (session, pairs) in SESSIONS.iter().zip(&all) {
+        for ((kind, first), pairs) in SESSIONS.iter().zip(&all) {
+            let session = kind.name();
             for season in pairs.iter().map(|p| p.season).collect::<BTreeSet<i64>>() {
                 if let (Some(step), Some((lo, hi))) = (spread(pairs, season), spread_range(session, pairs, season)) {
-                    driver_spread_rows.add(&[&out_id, session, &(season as i32), &step, &lo, &hi])?;
+                    driver_spread_rows.add(&[&out_id, &session, &(season as i32), &step, &lo, &hi])?;
                 }
             }
-            let fit = fit(pairs, &who, true)?;
+            let of = years(&career, *kind, *first);
             for (span, best) in [("best3", true), ("career", false)] {
-                for x in board(session, pairs, &who, &fit, best)? {
-                    fastest_drivers_rows.add(&[&out_id, session, &span, &x.rank, &x.driver, &(x.first as i32), &(x.last as i32), &x.steps, &x.lo, &x.hi, &x.rank_lo, &x.rank_hi,
+                for x in board(&of, step_of(*kind), best, &|y| career.compared(*kind, y)) {
+                    fastest_drivers_rows.add(&[&out_id, &session, &span, &x.rank, &x.driver, &(x.first as i32), &(x.last as i32), &x.steps, &x.lo, &x.hi, &x.rank_lo, &x.rank_hi,
                           &(x.comparisons as i32), &x.mates])?;
                 }
             }
         }
         driver_spread_rows.save(tx)?;
-        fastest_drivers_rows.save(tx)?;
-        Ok(())
+        fastest_drivers_rows.save(tx)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Five drivers in a ring of teams over six seasons, each `size` % slower than the one before, with a small scatter.
-    fn ring(from: i64, size: f64) -> Vec<Gap> {
-        let mut v = Vec::new();
-        for s in from..from + 6 {
-            for (i, (a, b)) in [(0, 1), (1, 2), (2, 3), (3, 4), (0, 4)].into_iter().enumerate() {
-                for k in 0..12 {
-                    let noise = [0.02, -0.02, 0.01, -0.01][(k + i) % 4] * size;
-                    v.push((s, format!("{from}-{a}"), format!("{from}-{b}"), (b - a) as f64 * size + noise, 1.0));
-                }
-            }
-        }
-        v
-    }
 
     #[test]
     fn a_pair_is_the_same_whichever_driver_comes_first() {
@@ -527,37 +314,19 @@ mod tests {
     }
 
     #[test]
-    fn an_era_with_bigger_gaps_counts_the_same_after_its_step() {
-        let all = pairs(&[ring(1960, 0.8), ring(2010, 0.2)].concat());
-        assert!(spread(&all, 1962).unwrap() / spread(&all, 2012).unwrap() > 3.9);
-        let who = People::default();
-        let fit = fit(&all, &who, true).unwrap();
-        let b = board("test", &all, &who, &fit, false).unwrap();
-        let at = |d: &str| b.iter().find(|x| x.driver == d).unwrap();
-        assert!((at("1960-0").steps - at("2010-0").steps).abs() < 0.05, "{} {}", at("1960-0").steps, at("2010-0").steps);
-        assert!(at("1960-0").steps > at("1960-1").steps && at("2010-4").steps < 0.0);
-        assert!(b.iter().all(|x| x.rank_lo <= x.rank_hi && x.lo <= x.steps && x.steps <= x.hi));
-        assert_eq!(at("2010-0").mates, ["2010-1", "2010-4"]);
-    }
-
-    #[test]
-    fn short_careers_are_not_ranked() {
-        let mut g = ring(2010, 0.2);
-        g.extend((0..45).map(|k| (2010 + k % 3, "2010-0".to_string(), "guest".to_string(), -0.5 + 0.01 * (k % 2) as f64, 1.0)));
-        let all = pairs(&g);
-        let who = People::default();
-        let f = fit(&all, &who, true).unwrap();
-        let b = board("test", &all, &who, &f, true).unwrap();
-        assert!(b.len() == 5 && b.iter().all(|x| x.driver != "guest"), "45 comparisons, but three seasons only");
-    }
-
-    #[test]
-    fn age_and_the_first_seasons_enter_a_drivers_terms() {
-        let who = People { born: [("a".to_string(), 1990.0)].into(), debut: [("a".to_string(), 2010)].into() };
-        let t = terms(true, 10, 4, "a", 2011, &who);
-        // 21.5 years: between the knots 18 and 22; the second season
-        assert_eq!(t.iter().map(|x| x.0).collect::<Vec<_>>(), [4, 10, 11, 10 + AGES.len() + 1]);
-        assert!((t[2].1 - 0.875).abs() < 1e-12);
-        assert_eq!(terms(true, 10, 4, "a", 2012, &who).len(), 3);
+    fn the_quicker_driver_leads_and_short_careers_are_not_ranked() {
+        // the answer and three draws a season
+        let draws = |x: f64| vec![x, x - 1.0, x, x + 1.0];
+        let v: Vec<Vec<f64>> = [100.0, 200.0, 300.0, 100.0, 50.0].map(draws).into();
+        let year = |i: usize, season: i64, n: i64| Year { season, points: &v[i], n };
+        let of = BTreeMap::from([("quick", vec![year(0, 2001, 10), year(1, 2002, 10), year(2, 2003, 10), year(3, 2004, 20)]),
+            ("slow", (0..4).map(|k| year(4, 2001 + k, 12)).collect()), ("guest", (0..3).map(|k| year(2, 2001 + k, 45)).collect())]);
+        let mates = |y: i64| if y == 2001 { vec![("quick", "slow", (10, 0))] } else { vec![] };
+        let b = board(&of, 100.0, true, &mates);
+        assert_eq!(b.iter().map(|x| (x.driver.as_str(), x.rank, x.first)).collect::<Vec<_>>(), [("quick", 1, 2001), ("slow", 2, 2001)]);
+        assert!((b[0].steps - 2.0).abs() < 1e-12 && b[0].lo < 2.0 && b[0].hi > 2.0 && (b[0].rank_lo, b[0].rank_hi) == (1, 1));
+        assert_eq!(b[0].mates, ["slow"]);
+        let all = board(&of, 100.0, false, &mates);
+        assert!((all[0].steps - (1.0 + 2.0 + 3.0 + 2.0) / 5.0).abs() < 1e-12, "seasons with more comparisons count more");
     }
 }

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 
 use analysis::archive::Archive;
@@ -305,24 +305,14 @@ fn main() -> Result<()> {
         }
         Command::CalibrationValues { all_seasons } => {
             let mut client = analysis::store::connect()?;
-            let rows: Vec<analysis::skills::GapRow> = client
-                .query(&format!("select {} from analysis.teammate_gaps_current where {} order by {}", analysis::skills::GAP_COLUMNS,
-                                analysis::skills::GAP_FILTER, analysis::skills::GAP_ORDER), &[])?
-                .iter()
-                .map(analysis::skills::GapRow::from_row)
-                .collect();
-            println!("race-history variance median (modern Grand Prix rows through 2025): {:?}", analysis::skills::history_m2(&rows));
-            // qualifying noise for the season after each of the last two seasons in the data (season-end recalibration)
-            let archive = Archive::locate(cli.data_root.as_deref())?;
-            let ids: Vec<i64> =
-                client.query("select id from analysis.outputs where current and kind = 'results.race'", &[])?.iter().map(|r| r.get(0)).collect();
-            let mut rows = rows;
-            analysis::skills::Experience::load(&mut client, &ids)?.apply(&mut rows);
-            let starts = analysis::skills::weekend_starts(&archive)?;
-            let last = rows.iter().map(|r| r.season).max().unwrap_or(0);
-            for through in if all_seasons { (rows.iter().map(|r| r.season).min().unwrap_or(last))..=last } else { (last - 1)..=last } {
-                let (dry, wet) = analysis::skills::quali_noise_recalibration(&rows, &starts, through)?;
-                println!("qualifying noise for {} (gaps {}-{through}): dry {dry:?} wet {wet:?}", through + 1, through - analysis::skills::RECAL_SEASONS + 1);
+            // the qualifying noise for the season after each of the last two seasons in the data (set at a season's end)
+            let data = analysis::pipeline::DataVersions::load(&Archive::locate(cli.data_root.as_deref())?)?;
+            let seasons = data.skills.seasons(&data)?;
+            let last = *seasons.last().context("no measured speeds")?;
+            let mut tx = client.transaction()?;
+            for through in if all_seasons { analysis::level::speeds::LAP_TIMES..=last } else { last - 1..=last } {
+                let n = analysis::calibration::qualifying(&data, &mut tx, through)?;
+                println!("qualifying noise for {}: dry {:?} wet {:?}", through + 1, n.dry, n.wet);
             }
         }
     }

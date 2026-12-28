@@ -113,7 +113,7 @@ impl Skills {
             let (i, j) = (c.race, race + c.qualifying);
             (cov[(i, j)], cov[(j, i)]) = (c.cov, c.cov);
         }
-        // the cross terms are estimated apart: tiny negative values are cut
+        // between two drivers race and one lap are taken as apart: tiny negative values are cut
         let eigen = SymmetricEigen::new(cov);
         let mut root = eigen.eigenvectors.clone();
         for (mut col, value) in root.column_iter_mut().zip(eigen.eigenvalues.iter()) {

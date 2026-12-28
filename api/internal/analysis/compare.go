@@ -57,8 +57,8 @@ func (s *Store) compareRecord(ctx context.Context, driver string, season int, as
 	return out, nil
 }
 
-// apart: the drivers of one kind whose teammates never link them to the main group of drivers, so their skill is only a distance to
-// an assumed average and cannot be ranked against anyone else's.
+// apart: the drivers of one kind whose teammates never link them to the main group of drivers, so their skill leans on
+// who they were seen against alone and cannot be ranked against anyone else's.
 func (s *Store) apart(ctx context.Context, f *fullFit, kind string) (map[string]bool, error) {
 	rows, err := s.pool.Query(ctx, `select distinct driver_a, driver_b from analysis.full_skill_links where output_id = $1 and kind = $2`, f.out, kind)
 	if err != nil {
@@ -123,7 +123,8 @@ type CompareRoute struct {
 	Legs   []RouteLeg   `json:"legs"`
 }
 
-// RoutePoint: a driver-season and its skill, % of lap time against the average driver of the fit (lower = quicker).
+// RoutePoint: a driver-season and its skill, % of lap time against the average driver of that season (lower = quicker),
+// on a lap of the later of the two seasons compared.
 type RoutePoint struct {
 	Driver   DriverRef `json:"driver"`
 	Season   int       `json:"season"`
@@ -146,7 +147,7 @@ func (s *Store) compareRoute(ctx context.Context, f *fullFit, kind string, from,
 	}
 	return routeOf(steps, func(d string, season int) (float64, bool) {
 		p, ok := f.skill[kind][dseason{d, season}]
-		return p.mean, ok
+		return p.mean * f.in(kind, season, max(from.season, to.season)), ok
 	}), nil
 }
 

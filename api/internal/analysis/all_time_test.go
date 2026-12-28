@@ -43,8 +43,8 @@ func TestAllTimeRatings(t *testing.T) {
 	rated("old", 1999, 2004, 90, 1900.5, "2004-15", "ferrari", 1900.5, "2004-15", "ferrari")
 	rated("few", 2026, 2026, 4, nil, nil, nil, 1440.0, "2026-02", "audi")
 	for _, r := range [][]any{{"2004-15", "race", "old", 1900.5}, {"2025-03", "race", "new", 1700.25}, {"2026-02", "sprint", "new", 1690.0}, {"2026-02", "race", "new", 1650.0}, {"2026-02", "race", "few", 1840.0}} {
-		exec(`insert into analysis.all_time_changes(output_id,event_key,session,driver_id,rating,change,race_teammate,race_field,gap_teammate,gap_field,qualifying_teammate,qualifying_field,newcomer_limit,teammate_rule)
-			values($1,$2,$3,$4,$5,0,0,0,0,0,0,0,0,0) returning output_id`, append([]any{out}, r...)...)
+		exec(`insert into analysis.all_time_changes(output_id,event_key,session,driver_id,rating,change)
+			values($1,$2,$3,$4,$5,0) returning output_id`, append([]any{out}, r...)...)
 	}
 
 	got, err := s.AllTime(ctx)

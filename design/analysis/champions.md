@@ -14,11 +14,13 @@ They are computed as of the latest race, so a new race can move an old figure sl
 
 ```mermaid
 flowchart LR
-    gaps["Teammate gaps"] --> skill["Skill before each weekend"]
-    times["Qualifying times 1950 on<br/>Race pace 1996 on"] --> carpace["Each car's pace<br/>with the drivers out"]
+    times["Qualifying times 1950 on<br/>Race pace 1996 on"] --> skill["Driver skill<br/>before each weekend"]
+    times --> carpace["Each car's pace<br/>with the drivers out"]
     skill --> carpace --> season["Season figure of every car"] --> champ["Champions and their cars"]
     season --> odds["Title chances"]
-    gaps --> steps["Spread between drivers<br/>per era"] --> fastest["Fastest drivers"] --> careers["Careers"]
+    times --> whole["Driver skill<br/>over the whole career"] --> fastest["Fastest drivers"]
+    whole --> careers["Careers"]
+    gaps["Teammate gaps"] --> steps["How far apart<br/>drivers were"]
     gaps --> pairs["Teammate pairs"]
 ```
 
@@ -29,7 +31,7 @@ and **team pace**, as driven.
 
 ### One Grand Prix
 
-A driver's skill is the one known before that weekend, from earlier teammate comparisons only ([driver skills](driver-skills.md)).
+A driver's skill is the one known before that weekend ([driver skills](driver-skills.md)). How well a car suited its driver is counted with the car.
 
 | Years | Qualifying | Race |
 |---|---|---|
@@ -50,7 +52,7 @@ counted: other cars and other drivers raced there.
 - **Range:** 80 % of 1,000 draws. Each draw resamples the Grand Prix, which shows how much the figure hangs on which races were held;
   on the car-only basis it also moves each driver's skill by its uncertainty.
 - A season has car-only figures when at least two thirds of its regular cars, and at least three, have drivers linked to the other
-  teams' through earlier teammates in half of its Grand Prix. 1950-1953 and 1996-1997 have team pace only.
+  teams' through earlier teammates in half of its Grand Prix. 1950-1953 have team pace only.
 
 ### A driver
 
@@ -60,7 +62,7 @@ the most wins, then the most podiums.
 
 ## How hard was the title to win
 
-For every title from 1998: the chance that the title would still have been won with an **average driver** in the champion's place,
+For every title from 1996, the first season with race pace: the chance that the title would still have been won with an **average driver** in the champion's place,
 with every rival, every car and the champion's teammate as they were.
 
 A driver's pace in a season, in % of lap time behind, with the car's gap $c$ and the driver's skill $s$ in qualifying ($q$) and in the
@@ -79,7 +81,7 @@ P_i = \frac{e^{b\,p_i}}{\sum_j e^{b\,p_j}}
 
 - **Why this form.** $e^{bp}$ is always above zero and the sum makes all chances together exactly 1. Only differences count: the
   same step in pace always multiplies the odds between two drivers by the same factor, wherever the two stand.
-- **What the slope means.** $b$ is about $-8.4$. A driver 0.1 % of a lap slower over the season has $e^{-0.84} = 0.43$ times the chance.
+- **What the slope means.** $b$ is about $-7.0$. A driver 0.1 % of a lap slower over the season has $e^{-0.7} = 0.50$ times the chance.
 
 ```mermaid
 %%{init: {"xyChart": {"width": 640, "height": 260, "titleFontSize": 15}, "themeVariables": {"xyChart": {"backgroundColor": "transparent", "plotColorPalette": "#3b7ae0"}}}}%%
@@ -87,7 +89,7 @@ xychart-beta
     title "Chance of the title for the quicker of two drivers"
     x-axis "how much quicker over the season, % of a lap" 0 --> 0.5
     y-axis "%" 50 --> 100
-    line [50, 60, 70, 78, 84, 89, 93, 95, 97, 98, 99]
+    line [50, 59, 67, 74, 80, 85, 89, 92, 94, 96, 97]
 ```
 
 There is one slope for every season, fitted by maximum likelihood: the value that makes the champions there were as likely as
@@ -104,63 +106,46 @@ only, so no title helps to predict itself.
 
 Every driver ranked by speed against teammates: qualifying from 1950, race pace from 1996.
 
-### The step of an era
+### How far apart drivers were
 
-Teammate gaps were far larger in 1955 than they are today. Each season is therefore measured in steps of its own era, one step
-being the standard deviation of a driver's speed:
+Teammate gaps were far larger in 1955 than they are today. How far apart drivers were at a time, the standard deviation $d$ of a driver's speed, comes from
+pairs of teammates with five or more comparisons, within five seasons either way:
 
 ```math
 2\,d^2 = \mathrm{Var}(\bar g) - \overline{\sigma^2}
 ```
 
-over pairs with five or more comparisons within a window of five seasons. $d$ is the step, $\bar g$ a pair's mean gap over a season and
-$\overline{\sigma^2}$ how much of it is measurement error, on average.
+$\bar g$ is a pair's mean gap over a season and $\overline{\sigma^2}$ how much of it is measurement error, on average.
 
 - **Why the 2.** A gap is the difference of two drivers, so its variance is that of both together.
 - **Why the error is taken off.** Gaps over few weekends lie apart by luck alone. Left in, that luck would pass for a wide field of
   drivers.
-- **Why steps at all.** In qualifying one step is about 0.9 % of a lap in the fifties and 0.23 % since 2018. In plain percent the
-  best drivers of the fifties would stand above every driver of today only because their whole field lay further apart.
 
-### Skill
+On one lap it was about 0.8 % in the fifties and is 0.22 % since 2018. The 80 % range comes from drawing the pairs again 400 times.
 
-```math
-g_{ab} = d_y\,(s_b - s_a),
-\qquad
-s = \text{own level} + \text{age curve} + \text{first two seasons}
-```
+### Speed and steps
 
-$g_{ab}$ is the gap of two teammates in season $y$, $d_y$ the step of that season, $s$ a driver's skill in steps.
+A driver's season is the [driver skill](driver-skills.md) as the whole career shows it, against the average driver of that season's races. It is counted in
+**steps**: one step is how far apart drivers are, 191 points on one lap and 131 in the race.
 
-| Part | Prior |
-|---|---|
-| Own level | Average 0, SD 1 step, changing by 0.5 steps a year |
-| Age curve | Straight lines between ages 18, 22, 26, 30, 34, 38, 42, 46 and 60, smooth |
-| First two seasons | Shared by all drivers |
-
-Every pair of teammates gives one observation a season, the mean gap, weighted by its number of comparisons. Everything is
-solved together. Age is part of it because teammates are often of different ages: without the curve, a young driver beside an old
-one would be judged on the wrong year of both. The values are those with which the skills best predict pairs of teammates left out of
-the fit; the ages of the curve are a judgement, every four years where most drivers race.
+- **Why steps at all.** In plain percent the best drivers of the fifties would stand above every driver of today only because their whole field lay further apart.
+- **Why one step for every year.** The skill is already measured in the usual gap between teammates of its time, so the same step means as much in 1955 as in 2023.
+- **Age is not assumed.** A level may move from race to race and over every winter, by as much for a young driver as for an old one. Only what a new driver still has
+  to learn is expected, and it is part of the speed shown.
 
 ### Ranking
 
 A season's figure is the skill against the mean of that season's drivers. Two rankings: the **best three seasons** in a row (one
 missing season allowed) and the **career**. A driver needs four measured seasons and 40 comparisons, a judgement: two good seasons
-beside one teammate do not make a career. The 80 % ranges of the figure and of the place come from 4,000 joint draws.
+beside one teammate do not make a career. Seasons with more comparisons count more. The 80 % ranges of the figure and of the place come from 1,000 joint draws of all
+careers.
 
 ## Careers
 
-The same skills, season by season:
-
-```math
-\text{figure} = (s - \bar s_y)\,d_y
-```
-
-in % of lap time: the driver's skill less the average $\bar s_y$ of that season's drivers, turned back from steps into lap time.
+The same skills, season by season, in % of a lap of that season against its average driver.
 
 A season with fewer than five comparisons shows its reason instead. The best three seasons come with the years they could lie in:
-the same choice is made in each of 2,000 draws, from the 10th percentile of the first year to the 90th of the last.
+the same choice is made in each of the 1,000 draws, from the 10th percentile of the first year to the 90th of the last.
 
 **The typical career** shows how speed changes with the year in F1 and with age, from every driver with four measured seasons since
 1980:
@@ -169,8 +154,8 @@ the same choice is made in each of 2,000 draws, from the 10th percentile of the 
 \text{figure} = \text{driver's own level} + \text{effect of the year (or the age)}
 ```
 
-It is solved within drivers, so quicker drivers staying longer does not bend the curve, and it uses a fit without an age curve, so
-nothing is assumed about the answer. Ranges: 400 draws, each with the drivers resampled.
+It is solved within drivers, so quicker drivers staying longer does not bend the curve. The skill knows nothing of age. That a new driver gains speed over the first
+seasons is expected by the skill, so the start of the curve rests partly on it. Ranges: 400 draws, each with the drivers resampled.
 
 ## Teammate pairs
 

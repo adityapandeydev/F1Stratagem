@@ -67,6 +67,8 @@ pub struct Contest {
     pub season: i64,
     pub sprint: bool,
     pub field: Vec<Entry>,
+    /// How wet the race and qualifying were (0 to 1).
+    pub wet: [f64; 2],
 }
 
 fn season(event: &str) -> i64 {
@@ -159,16 +161,28 @@ pub struct Upstream {
     pub reliability: Vec<i64>,
 }
 
-/// Every contest in the order they were held. `heavy`: (event, car number) of the heavy grid penalties known before qualifying.
-pub fn load(tx: &mut Transaction, root: &Path, up: &Upstream, heavy: &HashSet<(String, String)>) -> Result<Vec<Contest>> {
-    let laps = proper_laps(root)?;
-    let mut entrants: HashMap<(String, String), String> = HashMap::new();
-    let t = Table::read(&root.join(EARLY))?;
-    for ((e, d), x) in t.strings("event_key")?.into_iter().zip(t.strings("driver_id")?).zip(t.strings("entrant_id")?) {
-        if let (Some(e), Some(d), Some(x)) = (e, d, x) {
-            entrants.insert((e, d), x);
+/// What the archive's own tables add to the results: the laps of qualifying, and the entrant every driver drove for before 1996.
+pub struct Sheets {
+    laps: Laps,
+    entrants: HashMap<(String, String), String>,
+}
+
+impl Sheets {
+    pub fn read(root: &Path) -> Result<Sheets> {
+        let mut entrants = HashMap::new();
+        let t = Table::read(&root.join(EARLY))?;
+        for ((e, d), x) in t.strings("event_key")?.into_iter().zip(t.strings("driver_id")?).zip(t.strings("entrant_id")?) {
+            if let (Some(e), Some(d), Some(x)) = (e, d, x) {
+                entrants.insert((e, d), x);
+            }
         }
+        Ok(Sheets { laps: proper_laps(root)?, entrants })
     }
+}
+
+/// Every contest in the order they were held. `heavy`: (event, car number) of the heavy grid penalties known before qualifying.
+pub fn load(tx: &mut Transaction, sheets: &Sheets, up: &Upstream, heavy: &HashSet<(String, String)>) -> Result<Vec<Contest>> {
+    let Sheets { laps, entrants } = sheets;
     // how each car's race ended: by driver and number, and by number for the other drivers of a shared car
     let (mut ends, mut car_ends) = (HashMap::new(), HashMap::new());
     for r in tx.query("select event_key, driver_id, coalesce(car_number, ''), outcome, coalesce(cause, '') from analysis.reliability
@@ -251,6 +265,6 @@ pub fn load(tx: &mut Transaction, root: &Path, up: &Upstream, heavy: &HashSet<(S
                 None => field.push(x),
             }
         }
-        Contest { event, season: year, sprint: !race, field }
+        Contest { event, season: year, sprint: !race, field, wet: [0.0; 2] }
     }).collect())
 }

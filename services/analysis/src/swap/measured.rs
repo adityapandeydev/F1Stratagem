@@ -15,7 +15,6 @@ use super::inputs::{Breakdown, Car, CarPace, Cross, Guest, Kind, Kinds, Measured
 use crate::all_time::contests::median;
 use crate::history::reliability::part_groups;
 use crate::pipeline::{is_sealed, Inputs};
-use crate::season_skills::Together;
 
 /// A car's median needs this many measured races.
 const FEWEST: usize = 3;
@@ -55,22 +54,19 @@ pub struct Measured {
 fn skills(tx: &mut Transaction, output: i64, season: i64) -> Result<(Kinds<Vec<Param>>, Kinds<Vec<Vec<f64>>>, Vec<Cross>)> {
     let mut params = Kinds { race: vec![], qualifying: vec![] };
     let mut cov = Kinds { race: vec![], qualifying: vec![] };
-    for r in tx.query("select kind, param, driver_id, mean_pct, sd_pct, cov from analysis.season_skills where output_id = $1 order by kind, pos", &[&output])? {
+    let mut other: HashMap<String, f64> = HashMap::new();
+    for r in tx.query("select kind, param, driver_id, mean_pct, sd_pct, cov, other_cov from analysis.season_skills where output_id = $1 order by kind, pos", &[&output])? {
         let kind = if r.get::<_, &str>(0) == "race" { Kind::Race } else { Kind::Qualifying };
         let season = (r.get::<_, &str>(1) == "skill").then_some(season);
         params.get_mut(kind).push(Param { driver: r.get(2), season, mean_pct: r.get(3), sd_pct: r.get(4) });
         cov.get_mut(kind).push(r.get(5));
-    }
-    let r = tx.query_one("select teammate_pairs, rho, tau_race_pct, tau_quali_pct from analysis.season_skill_fits where output_id = $1", &[&output])?;
-    let all = Together { pairs: r.get::<_, i32>(0) as usize, rho: r.get(1), tau_race: r.get(2), tau_quali: r.get(3) };
-    let mut together = vec![];
-    for (race, p) in params.race.iter().enumerate().filter(|(_, p)| p.season.is_some()) {
-        if let Some(qualifying) = params.qualifying.iter().position(|q| q.season.is_some() && q.driver == p.driver) {
-            let (sr, sq) = (p.sd_pct, params.qualifying[qualifying].sd_pct);
-            let correlation = all.of(sr, sq);
-            together.push(Cross { race, qualifying, cov: correlation * sr * sq, correlation });
+        if let Some(c) = r.get(6) {
+            other.insert(r.get(2), c);
         }
     }
+    let skill = |of: &[Param], driver: &str| of.iter().position(|p| p.season.is_some() && p.driver == driver);
+    let together = other.into_iter().collect::<BTreeMap<_, _>>().into_iter()
+        .filter_map(|(d, cov)| Some(Cross { race: skill(&params.race, &d)?, qualifying: skill(&params.qualifying, &d)?, cov })).collect();
     Ok((params, cov, together))
 }
 
@@ -131,8 +127,8 @@ pub fn read(tx: &mut Transaction, inputs: &Inputs, season: i64) -> Result<Measur
     let [skill] = src.ids(tx, "skills.season_end")?[..] else { anyhow::bail!("one fit of the driver skills") };
     let (params, cov, together) = skills(tx, skill, season)?;
     let first = format!("{season}-01");
-    let (r, q) = (crate::calibration::race_skill(&first).value, crate::calibration::quali_skill(&first).value);
-    let spreads = Spreads { c: r.c, tau: r.tau, tau_q_dry: q.tau_q_dry, tau_q_wet: q.tau_q_wet };
+    let (r, q) = (crate::calibration::race_noise(&first).value, crate::calibration::quali_noise(&first).value);
+    let spreads = Spreads { c: r.c, tau: r.tau, tau_q_dry: q.dry, tau_q_wet: q.wet };
 
     let results = src.ids(tx, "results.race")?;
     let (race_pace, quali_pace, quali_segments) = (src.ids(tx, "pace.race")?, src.ids(tx, "pace.car_qualifying")?, src.ids(tx, "teammates.qualifying")?);
@@ -202,35 +198,32 @@ pub fn read(tx: &mut Transaction, inputs: &Inputs, season: i64) -> Result<Measur
     Ok(Measured { season: Season { season, spreads, params, cov, together, races }, breakdowns, penalties, starts })
 }
 
-/// A driver as good as at the end of another season, on the scale of `season`'s own fit, and the output that skill is from.
-///
-/// Skills are only defined against other drivers, and each season's fit has its own middle. So the driver keeps their distance to the
-/// field of their own season, and that field is put where the later of the two fits, which knows both fields, has it.
+/// A driver as good as at the end of another season, and the output that skill is from: as far from the average driver here as from the one
+/// there, in what a usual gap between teammates is in each season.
 pub fn guest(tx: &mut Transaction, root: &std::path::Path, season: i64, driver: &str, year: i64) -> Result<(Guest, i64)> {
-    let output: i64 = tx.query_opt("select output_id from analysis.season_skill_fits_current where season = $1", &[&(year as i32)])?
-        .with_context(|| format!("no driver skills of {year}"))?.get(0);
+    let mut of = |y: i64| -> Result<(i64, [f64; 2])> {
+        let r = tx.query_opt("select output_id, race_pct, quali_pct from analysis.season_skill_fits_current where season = $1", &[&(y as i32)])?
+            .with_context(|| format!("no driver skills of {y}"))?;
+        Ok((r.get(0), [r.get(1), r.get(2)]))
+    };
+    let ((output, there), (_, here)) = (of(year)?, of(season)?);
+    let by = [here[0] / there[0], here[1] / there[1]];
     let mut found: HashMap<String, Skill> = HashMap::new();
-    for r in tx.query("select s.kind, s.mean_pct, s.sd_pct, w.mean_pct, w.sd_pct, s.cov[w.pos + 1] from analysis.season_skills s
-            left join analysis.season_skills w on w.output_id = s.output_id and w.kind = s.kind and w.driver_id = s.driver_id and w.param = 'wet'
+    let mut other = 0.0;
+    for r in tx.query("select s.kind, s.mean_pct, s.sd_pct, w.mean_pct, w.sd_pct, s.cov[w.pos + 1], s.other_cov from analysis.season_skills s
+            join analysis.season_skills w on w.output_id = s.output_id and w.kind = s.kind and w.driver_id = s.driver_id and w.param = 'wet'
             where s.output_id = $1 and s.driver_id = $2 and s.param = 'skill'", &[&output, &driver])? {
-        let wet = match (r.get(3), r.get(4), r.get(5)) {
-            (Some(mean), Some(sd), Some(cov)) => Some([mean, sd, cov]),
-            _ => None,
-        };
-        found.insert(r.get(0), Skill { mean_pct: r.get(1), sd_pct: r.get(2), wet });
+        let kind: String = r.get(0);
+        let f = by[usize::from(kind != "race")];
+        let x = |i: usize| f * r.get::<_, f64>(i);
+        found.insert(kind, Skill { mean_pct: x(1), sd_pct: x(2), wet: [x(3), x(4), f * x(5)] });
+        other = by[0] * by[1] * r.get::<_, f64>(6);
     }
     let (Some(race), Some(qualifying)) = (found.remove("race"), found.remove("qualifying")) else {
         anyhow::bail!("no race and qualifying skill of {driver} in {year}");
     };
-    let (early, late) = (season.min(year), season.max(year));
-    let mut level = |fit: i64, kind: &str| -> Result<f64> {
-        Ok(tx.query_opt("select mean_pct from analysis.season_skill_levels_current where season = $1 and field_season = $2 and kind = $3", &[&(fit as i32), &(early as i32), &kind])?
-            .with_context(|| format!("no level of the field of {early} in the fit of {fit}"))?.get(0))
-    };
-    let sign = if year == early { 1.0 } else { -1.0 };
-    let shift = Kinds { race: sign * (level(late, "race")? - level(early, "race")?), qualifying: sign * (level(late, "qualifying")? - level(early, "qualifying")?) };
     let traits = if root.join(super::inputs::settings_file(year)).is_file() { super::inputs::read_settings(root, year)?.drivers.get(driver).copied() } else { None };
-    Ok((Guest { driver: driver.into(), year, skill: Kinds { race, qualifying }, shift, traits }, output))
+    Ok((Guest { driver: driver.into(), year, skill: Kinds { race, qualifying }, other, traits }, output))
 }
 
 #[cfg(test)]

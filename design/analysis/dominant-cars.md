@@ -16,11 +16,11 @@ GET /api/v1/seasons/{season}/dominant-car?session=both|qualifying|race
 
 | Seasons | Qualifying | Race |
 |---|---|---|
-| 1950-1995 | best times | average lap of the finish; a lapped car half a lap further than counted |
+| 1950-1995 | best times, drivers taken out | average lap of the finish, drivers taken out; a lapped car half a lap further than counted |
 | 1996-2017 | car-only, not 2003-2005 (race fuel, running order) | lap times, drivers taken out as in [champions](champions.md) |
 | from 2018 | [car-only qualifying pace](qualifying-pace.md) | [car-only race pace](car-only-race-pace.md) |
 
-Each driver's skill, known from teammates, is taken out. A season with too few linked drivers uses that session as driven and is
+Each driver's skill as known before that weekend ([driver skills](driver-skills.md)) is taken out. A season with too few linked drivers uses that session as driven and is
 marked. The Indianapolis 500 is left out.
 
 - **Half a lap.** The finish says how many full laps a lapped car did, not how far it was into the next. That is anything from nothing
@@ -31,7 +31,7 @@ marked. The Indianapolis 500 is left out.
 ## A season's figure
 
 - **Session.** The median over the Grands Prix of a car's distance ahead of the middle car, divided by the usual gap between two
-  teammates (median pair of the five seasons around it), then drawn towards the middle by how unsure it is:
+  teammates (median of the three seasons before it), then drawn towards the middle by how unsure it is:
 
   ```math
   a = \frac{m - c}{u} \cdot \frac{s^2}{s^2 + e^2}
@@ -42,7 +42,8 @@ marked. The Indianapolis 500 is left out.
   - **Why divided by $u$.** Fields were once much wider than today. Two teammates drive the same car in every year, so the
     gap between them is a measure that means the same in 1955 and in 2025.
   - **Why the middle car.** The quickest car's own rivals may be good or poor; the middle of the field stands still.
-  - **Why drawn in.** $s$ is how far apart cars usually are and $e$ the error of this figure. The most extreme of many unsure figures is
+  - **Why drawn in.** $s$ is how far apart cars usually are, 1.34 usual gaps in every season (the 257 points of the [driver skill](driver-skills.md#settings)), and $e$ the
+    error of this figure. The most extreme of many unsure figures is
     usually also the luckiest; the second factor takes about that luck out. A figure without error keeps all of its lead.
 - **Season.** Qualifying and race count the same: no reason makes a quick lap say more of a car than a quick race. A car needs both,
   each from at least half of the Grands Prix.

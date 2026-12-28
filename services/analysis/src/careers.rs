@@ -1,18 +1,18 @@
 //! Careers: how quick a driver was in each year of their career, and how a typical career goes. Qualifying from 1950, race pace from
 //! 1996. The same skills as the fastest drivers ([`crate::fastest_drivers`]), so a season and a best three read the same on both.
 //!
-//! A season. The driver against the average driver of that season, in steps of the era, times the season's step: % of lap time. 80 %
-//! ranges from [`DRAWS`] joint draws of the fit. A season with fewer than five comparisons with a teammate has a reason instead.
-//! The year in F1 counts from the season of the first start, also through seasons away.
+//! A season. The driver against the average driver of that season, in % of a lap of that season. 80 % ranges from the joint draws of all
+//! careers. A season with fewer than five comparisons with a teammate has a reason instead. The year in F1 counts from the season of the
+//! first start, also through seasons away.
 //!
 //! The best three seasons: the fastest drivers' rule. How sure they are: the same choice in every draw; the range runs from the
 //! 10th percentile of the first year to the 90th of the last.
 //!
 //! The typical career. Every driver with four measured seasons: figure = the driver's own level + an effect of the year in F1 (lines
-//! between [`YEARS`]) or of the age (between [`AGES`]), solved within drivers, so quicker drivers staying longer does not bend it.
-//! This uses a fit with neither an age curve nor first seasons, so nothing is assumed about the answer. On a driver's chart: the
-//! average level of those drivers plus the effect. 80 % ranges: 400 draws, each with the drivers resampled. Before
-//! [`TYPICAL_FROM`] too few long careers place it, so it is not drawn.
+//! between [`YEARS`]) or of the age (between [`AGES`]), solved within drivers, so quicker drivers staying longer does not bend it. The
+//! skill knows nothing of age; that a new driver gains speed over the first races is part of it. On a driver's chart: the average
+//! level of those drivers plus the effect. 80 % ranges: 400 draws, each with the drivers resampled. Before [`TYPICAL_FROM`] too few
+//! long careers place it, so it is not drawn.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -21,12 +21,13 @@ use nalgebra::{DMatrix, DVector};
 use postgres::Transaction;
 
 use crate::car_race::percentile;
-use crate::fastest_drivers::{best_three, enough, fit, spread, years, FastestDrivers, Fit, Pair, People, Year, SESSIONS};
+use crate::fastest_drivers::{best_three, enough, named, years, Year, SESSIONS};
+use crate::history::results::EventTable;
 use crate::normals::Normals;
+use crate::pipeline::fingerprint::fingerprint;
 use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
 use crate::skills::STARTED;
 
-const DRAWS: usize = 2000;
 const TYPICAL_DRAWS: usize = 400;
 /// Measured seasons a driver needs to count in the typical career.
 const LONG: usize = 4;
@@ -67,7 +68,7 @@ fn within(points: &[DVector<f64>], of: &[Vec<usize>], value: &dyn Fn(usize) -> f
     Ok(e.add_scalar(level))
 }
 
-/// The typical career along one axis, in steps.
+/// The typical career along one axis, in points.
 struct Typical {
     /// Year or age; the figure with its range; the distance behind the best with its range.
     at: Vec<(i64, [f64; 3], [f64; 3])>,
@@ -82,21 +83,13 @@ struct Table {
     draws: DMatrix<f64>,
 }
 
-fn table(key: &str, fit: &Fit, of: &BTreeMap<String, Vec<Year>>, draws: usize) -> Result<Table> {
-    let cols: Vec<DVector<f64>> = of.values().flatten().map(|y| y.w.clone()).collect();
-    let a = DMatrix::from_columns(&cols);
-    let l = fit.chol.l().solve_lower_triangular(&a).context("the careers' draws")?;
-    let z = Normals::new(&format!("careers/{key}")).matrix(draws, l.nrows()).transpose();
-    let figure: Vec<f64> = cols.iter().map(|w| w.dot(&fit.beta)).collect();
-    let mut d = l.tr_mul(&z);
-    for (i, f) in figure.iter().enumerate() {
-        d.row_mut(i).add_scalar_mut(*f);
-    }
-    Ok(Table { figure, draws: d })
+fn table(of: &BTreeMap<&str, Vec<Year>>) -> Table {
+    let rows: Vec<&[f64]> = of.values().flatten().map(|y| y.points).collect();
+    Table { figure: rows.iter().map(|r| r[0]).collect(), draws: DMatrix::from_fn(rows.len(), rows.first().map_or(1, |r| r.len()) - 1, |i, q| rows[i][1 + q]) }
 }
 
 /// `x`: a driver-season's place on the axis (none: the driver does not count).
-fn typical(key: &str, of: &BTreeMap<String, Vec<Year>>, t: &Table, knots: &[f64], x: &dyn Fn(&str, i64) -> Option<f64>) -> Result<Option<Typical>> {
+fn typical(key: &str, of: &BTreeMap<&str, Vec<Year>>, t: &Table, knots: &[f64], x: &dyn Fn(&str, i64) -> Option<f64>) -> Result<Option<Typical>> {
     let mut points = Vec::new();
     let mut at = Vec::new(); // a point's row in the table
     let mut by: Vec<Vec<usize>> = Vec::new();
@@ -137,17 +130,6 @@ fn typical(key: &str, of: &BTreeMap<String, Vec<Year>>, t: &Table, knots: &[f64]
     Ok(Some(Typical { at: out, peak: (peak(&e) as i64, lo.round() as i64, hi.round() as i64), drivers: by.len() }))
 }
 
-/// One session's typical careers (by year in F1, by age), from a fit that assumes nothing about age or first seasons.
-fn typicals(session: &str, pairs: &[Pair], who: &People, first: &dyn Fn(&str, i64) -> i64) -> Result<[Option<Typical>; 2]> {
-    let plain = fit(pairs, who, false)?;
-    let of = years(pairs, who, &plain);
-    let t = table(&format!("{session}/plain"), &plain, &of, TYPICAL_DRAWS)?;
-    Ok([
-        typical(&format!("{session}/year"), &of, &t, &YEARS, &|d, s| Some((s - first(d, of[d][0].season) + 1) as f64))?,
-        typical(&format!("{session}/age"), &of, &t, &AGES, &|d, s| who.born.get(d).map(|b| s as f64 + 0.5 - b))?,
-    ])
-}
-
 /// The best three seasons: the place of the first in the driver's seasons, and the 80 % range of the years they span.
 fn best(v: &[Year], row: usize, t: &Table, year: &dyn Fn(i64) -> i64) -> Option<(usize, i32, i32)> {
     let i = enough(v).then(|| best_three(v, &|j| t.figure[row + j])).flatten()?;
@@ -158,20 +140,12 @@ fn best(v: &[Year], row: usize, t: &Table, year: &dyn Fn(i64) -> i64) -> Option<
     Some((i, percentile(&mut from, 10.0).round() as i32, percentile(&mut to, 90.0).round() as i32))
 }
 
-pub struct Careers {
-    /// The same upstreams as the fastest drivers.
-    up: crate::threads::Once<Vec<Target>>,
-}
+#[derive(Default)]
+pub struct Careers;
 
 impl Careers {
     pub fn new() -> Self {
-        Careers { up: crate::threads::Once::new() }
-    }
-}
-
-impl Default for Careers {
-    fn default() -> Self {
-        Self::new()
+        Careers
     }
 }
 
@@ -185,15 +159,25 @@ impl Product for Careers {
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
-        self.up.get_or_make(|| {
-            Ok(FastestDrivers::new().targets(data)?)
-        })?;
-        Ok(self.up.get().unwrap().clone())
+        let race = EventTable::race();
+        let events: Vec<Target> = race.targets(data)?.into_iter().filter(|t| !is_sealed(&t.scope_key)).collect();
+        let Some(latest) = events.iter().map(|t| t.scope_key.clone()).max() else { return Ok(vec![]) };
+        let mut inputs = data.skills.inputs(data, latest[..4].parse()?)?;
+        inputs.extend(events.iter().map(|t| (format!("{}/{}", race.kind(), t.scope_key), fingerprint(race.kind(), &t.inputs))));
+        Ok(vec![Target { scope_key: "all".into(), as_of_event: latest, inputs }])
     }
 
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut Transaction, out_id: i64) -> Result<()> {
-        let (uni, results) = crate::fastest_drivers::upstream_ids(tx, target)?;
-        let (all, who) = crate::fastest_drivers::load(tx, data.root(), &uni, &results)?;
+        let results = named(tx, target, "results.race")?;
+        let last: i64 = target.as_of_event[..4].parse()?;
+        let career = data.skills.career(data, tx, last)?;
+        // birth years, with the month as a fraction
+        let mut born: BTreeMap<String, f64> = BTreeMap::new();
+        for r in tx.query("select driver_id, min(to_char(driver_date_of_birth, 'YYYY-MM')) from analysis.event_results where output_id = any($1) and session = 'race'
+                           and driver_date_of_birth is not null group by 1", &[&results])? {
+            let b: String = r.get(1);
+            born.insert(r.get(0), b[..4].parse::<f64>()? + (b[5..7].parse::<f64>()? - 1.0) / 12.0);
+        }
         let mut raced: BTreeMap<String, BTreeSet<i64>> = BTreeMap::new();
         for r in tx.query(&format!("select distinct driver_id, event_key from analysis.event_results where output_id = any($1) and session = 'race' and {STARTED}"),
                           &[&results])? {
@@ -223,50 +207,49 @@ impl Product for Careers {
             "analysis.career_best",
             "output_id, session, driver_id, first_season, last_season, first_year, last_year, year_lo, year_hi",
         )?;
-        for (session, pairs) in SESSIONS.iter().zip(&all) {
+        for (kind, start) in SESSIONS {
+            let session = kind.name();
+            let of = years(&career, kind, start);
             // a driver measured before the first start counts from the measured season
-            let first = |d: &str, measured: i64| who.debut.get(d).copied().unwrap_or(measured).min(measured);
-            let seasons: BTreeSet<i64> = pairs.iter().map(|p| p.season).collect();
-            let step: BTreeMap<i64, f64> = seasons.into_iter().filter_map(|s| Some((s, spread(pairs, s)?))).collect();
-            let (Some((&start, _)), Some((_, &now))) = (step.first_key_value(), step.last_key_value()) else { continue };
-            let typical = typicals(session, pairs, &who, &first)?;
+            let first = |d: &str, measured: i64| raced.get(d).and_then(|s| s.first()).copied().unwrap_or(measured).min(measured);
+            // points behind the best -> % of a lap
+            let pct = |y: i64, points: f64| -career.in_percent(kind, y, points);
+            let t = table(&of);
+            let typical = [
+                typical(&format!("{session}/year"), &of, &t, &YEARS, &|d, s| Some((s - first(d, of[d][0].season) + 1) as f64))?,
+                typical(&format!("{session}/age"), &of, &t, &AGES, &|d, s| born.get(d).map(|b| s as f64 + 0.5 - b))?,
+            ];
             for (axis, t) in ["year", "age"].iter().zip(&typical) {
                 let Some(t) = t else { continue };
                 for (at, _, b) in &t.at {
-                    career_typical_rows.add(&[&out_id, session, axis, &(*at as i32), &(b[0] * now), &(b[1] * now), &(b[2] * now)])?;
+                    let b = b.map(|x| pct(last, x));
+                    career_typical_rows.add(&[&out_id, &session, axis, &(*at as i32), &b[0], &b[1], &b[2]])?;
                 }
-                career_peak_rows.add(&[&out_id, session, axis, &(t.peak.0 as i32), &(t.peak.1 as i32), &(t.peak.2 as i32), &(t.drivers as i32)])?;
+                career_peak_rows.add(&[&out_id, &session, axis, &(t.peak.0 as i32), &(t.peak.1 as i32), &(t.peak.2 as i32), &(t.drivers as i32)])?;
             }
             let usual: BTreeMap<i64, [f64; 3]> = typical[0].iter().flat_map(|t| t.at.iter().map(|x| (x.0, x.1))).collect();
 
-            let fit = fit(pairs, &who, true)?;
-            let of = years(pairs, &who, &fit);
-            let t = table(session, &fit, &of, DRAWS)?;
-            let mut seen: BTreeMap<(&str, i64), i64> = BTreeMap::new();
-            for p in pairs {
-                *seen.entry((&p.a, p.season)).or_default() += p.n;
-                *seen.entry((&p.b, p.season)).or_default() += p.n;
-            }
+            let seen: BTreeMap<i64, _> = (start..=last).map(|y| (y, career.comparisons(kind, y))).collect();
             let mut at: BTreeMap<&str, usize> = BTreeMap::new();
             let mut row = 0;
             for (d, v) in &of {
                 at.insert(d, row);
                 row += v.len();
             }
-            let drivers: BTreeSet<&String> = raced.keys().chain(of.keys()).collect();
+            let drivers: BTreeSet<&str> = raced.keys().map(String::as_str).chain(of.keys().copied()).collect();
             for d in drivers {
                 let v: &[Year] = of.get(d).map_or(&[], |v| v);
                 let seasons: BTreeSet<i64> = raced.get(d).into_iter().flatten().copied().chain(v.iter().map(|y| y.season)).collect();
                 let from = first(d, *seasons.first().unwrap());
                 let year = |s: i64| s - from + 1;
                 for &s in &seasons {
-                    let n = seen.get(&(d.as_str(), s)).copied().unwrap_or(0);
+                    let n = seen.get(&s).and_then(|c| c.get(d)).map_or(0, |n| n.0);
                     let mut figures: [Option<f64>; 6] = [None; 6];
                     let mut reason = None;
                     if let Some(i) = v.iter().position(|y| y.season == s) {
-                        let (k, r) = (step[&s], at[d.as_str()] + i);
+                        let r = at[d] + i;
                         let mut x: Vec<f64> = t.draws.row(r).iter().copied().collect();
-                        figures[..3].copy_from_slice(&[Some(k * t.figure[r]), Some(k * percentile(&mut x, 10.0)), Some(k * percentile(&mut x, 90.0))]);
+                        figures[..3].copy_from_slice(&[Some(pct(s, t.figure[r])), Some(pct(s, percentile(&mut x, 10.0))), Some(pct(s, percentile(&mut x, 90.0)))]);
                     } else if s < start {
                         reason = Some(format!("There are no lap times before {start}."));
                     } else if n == 0 {
@@ -274,15 +257,15 @@ impl Product for Careers {
                     } else {
                         reason = Some(format!("Only {n} counted comparison{} with a teammate.", if n == 1 { "" } else { "s" }));
                     }
-                    if let (Some(u), Some(k), true) = (usual.get(&year(s)), step.get(&s), s >= TYPICAL_FROM) {
-                        figures[3..].copy_from_slice(&[Some(k * u[0]), Some(k * u[1]), Some(k * u[2])]);
+                    if let (Some(u), true) = (usual.get(&year(s)), s >= TYPICAL_FROM.max(start)) {
+                        figures[3..].copy_from_slice(&u.map(|x| Some(pct(s, x))));
                     }
-                    career_seasons_rows.add(&[&out_id, session, d, &(s as i32), &(year(s) as i32), &(n as i32), &figures[0], &figures[1], &figures[2], &figures[3], &figures[4],
+                    career_seasons_rows.add(&[&out_id, &session, &d, &(s as i32), &(year(s) as i32), &n, &figures[0], &figures[1], &figures[2], &figures[3], &figures[4],
                           &figures[5], &reason])?;
                 }
-                if let Some((i, lo, hi)) = at.get(d.as_str()).and_then(|&r| best(v, r, &t, &year)) {
+                if let Some((i, lo, hi)) = at.get(d).and_then(|&r| best(v, r, &t, &year)) {
                     let (a, b) = (v[i].season, v[i + 2].season);
-                    career_best_rows.add(&[&out_id, session, d, &(a as i32), &(b as i32), &(year(a) as i32), &(year(b) as i32), &lo, &hi])?;
+                    career_best_rows.add(&[&out_id, &session, &d, &(a as i32), &(b as i32), &(year(a) as i32), &(year(b) as i32), &lo, &hi])?;
                 }
             }
         }
@@ -298,8 +281,8 @@ impl Product for Careers {
 mod tests {
     use super::*;
 
-    fn year(season: i64, n: i64) -> Year {
-        Year { season, w: DVector::zeros(1), n }
+    fn year(season: i64, n: i64) -> Year<'static> {
+        Year { season, points: &[0.0, 0.0], n }
     }
 
     #[test]
@@ -315,8 +298,8 @@ mod tests {
     #[test]
     fn the_typical_career_is_found_whoever_stays_longest() {
         let curve = |y: f64| if y <= 5.0 { -0.2 * (5.0 - y) } else { -0.1 * (y - 5.0) };
-        let of: BTreeMap<String, Vec<Year>> =
-            (0..30).map(|d| (format!("d{d:02}"), (0..4 + d / 5).map(|s| year(2000 + s, 20)).collect())).collect();
+        let names: Vec<String> = (0..30).map(|d| format!("d{d:02}")).collect();
+        let of: BTreeMap<&str, Vec<Year>> = names.iter().enumerate().map(|(d, n)| (n.as_str(), (0..4 + d as i64 / 5).map(|s| year(2000 + s, 20)).collect())).collect();
         let figure: Vec<f64> = of.values().enumerate()
             .flat_map(|(i, v)| v.iter().map(move |y| i as f64 * 0.1 + curve((y.season - 1999) as f64))).collect();
         let draws = DMatrix::from_fn(figure.len(), 20, |i, _| figure[i]);

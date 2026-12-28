@@ -33,7 +33,7 @@ championship penalties, engine makers, tyre compounds, circuit layouts and turns
 |---|---|---|
 | Race lap times, tyres, traffic | Race pace of every car on equal tyres and fuel | [Team race pace](design/analysis/team-race-pace.md) |
 | Qualifying segment times | Qualifying pace of every car | [Qualifying pace](design/analysis/qualifying-pace.md) |
-| Teammates' times | Driver skill, and each car with its drivers taken out | [Driver skills](design/analysis/driver-skills.md), [Car-only race pace](design/analysis/car-only-race-pace.md) |
+| Every driver's speed on one lap and in the race since 1950 | Driver skill, and each car with its drivers taken out | [Driver skills](design/analysis/driver-skills.md), [Car-only race pace](design/analysis/car-only-race-pace.md) |
 | Lap flags and gaps | Clear air, time lost in traffic, consistency, tyre wear | [Laps and races](design/analysis/laps-and-races.md) |
 | Pit entry and exit times | What each stop cost, crews, undercuts | [Pit crews](design/analysis/pit-crews.md) |
 | Positions at every lap | Passes, starts, safety-car luck | [Laps and races](design/analysis/laps-and-races.md), [Starts](design/analysis/starts.md), [Safety-car luck](design/analysis/safety-car-luck.md) |
@@ -42,7 +42,7 @@ championship penalties, engine makers, tyre compounds, circuit layouts and turns
 | Results since 1950 | Standings, statistics, head-to-heads, points systems | [History](design/analysis/history.md), [Points systems](design/points-systems.md) |
 | Retirement causes and engines | What broke, how often, whose engine | [Reliability](design/reliability.md) |
 | All of the above since 2018 | Driver ratings | [Driver ratings](design/analysis/driver-ratings.md) |
-| Results, qualifying and retirement causes since 1950 | The all-time rating | [All-time rating](design/analysis/all-time-rating.md) |
+| Results, qualifying, retirement causes and the measured speeds since 1950 | The all-time rating | [All-time rating](design/analysis/all-time-rating.md) |
 | Daily weather 1996-2025 | The climate of every circuit on every weekend | [Calendar](design/calendar.md#climate) |
 | Circuit coordinates | Travel of a season and its shortest order | [Calendar](design/calendar.md#the-shortest-order) |
 
@@ -71,7 +71,7 @@ championship penalties, engine makers, tyre compounds, circuit layouts and turns
 | **Across eras** | Two drivers compared, teammate pairs and graph | 1996 |
 | | Fastest drivers, careers | 1950 in qualifying, 1996 in races |
 | **Champions** | Title cars, rivals, how close the field was | 1950 |
-| | How hard the title was to win | 1998 |
+| | How hard the title was to win | 1996 |
 | **Rookies** | Every first season | 1980 |
 | **Best drives**, **Ratings** | Six categories for every Grand Prix drive | 2018 |
 | **Ratings, all time** | One rating for a whole career: its peak and where it stands today | 1950 |
@@ -89,9 +89,9 @@ championship penalties, engine makers, tyre compounds, circuit layouts and turns
 
 | Years | Available |
 |---|---|
-| 1950-1993 | Results, standings, fastest laps, best qualifying times |
+| 1950-1993 | Results, standings, fastest laps, best qualifying times; from these the driver skill and each car with its drivers taken out |
 | 1994-1995 | Also qualifying classifications |
-| 1996-2017 | Also race lap times: teammate gaps, driver skills, car-only qualifying pace |
+| 1996-2017 | Also race lap times: teammate gaps, race pace of the champions' cars, car-only qualifying pace |
 | 2018 on | Also full timing and telemetry: every analysis view |
 | 2025 on | Also the trace of every race lap |
 

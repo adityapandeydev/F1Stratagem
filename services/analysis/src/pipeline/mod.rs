@@ -108,7 +108,9 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(crate::teammates::race_modern::TeammatesRaceModern::new()),
         // after its three upstreams (qualifying, race_history, race_modern): reads their exact outputs by fingerprint
         Box::new(crate::teammates::unified::TeammatesUnified::new()),
-        // after pace.race and teammates.unified: reads their exact outputs by fingerprint
+        // after the results, teammates.unified, pace.race and pace.team_qualifying: the measured speeds behind every driver skill
+        Box::new(crate::level::speeds::DriverSpeeds::new()),
+        // after pace.race and skills.speeds: reads their exact outputs by fingerprint
         Box::new(crate::car_race::CarRacePace::new()),
         // after teammates.unified and results.race: driver skills before every weekend
         Box::new(crate::weekend_skills::WeekendSkills::new()),

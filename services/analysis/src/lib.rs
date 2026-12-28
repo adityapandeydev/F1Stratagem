@@ -27,6 +27,7 @@ pub mod full_skills;
 pub mod held_up;
 pub mod history;
 pub mod laps;
+pub mod level;
 pub mod normals;
 pub mod pace;
 pub mod pass_places;

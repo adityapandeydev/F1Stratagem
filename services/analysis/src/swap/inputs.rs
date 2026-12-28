@@ -63,7 +63,6 @@ pub struct Cross {
     pub race: usize,
     pub qualifying: usize,
     pub cov: f64,
-    pub correlation: f64,
 }
 
 /// A measured gap to the quickest, % of a lap. `range_var`: the variance its stated range stands for.
@@ -137,18 +136,18 @@ pub struct Season {
 pub struct Skill {
     pub mean_pct: f64,
     pub sd_pct: f64,
-    /// Mean, spread and covariance with the skill of the wet adjustment.
-    pub wet: Option<[f64; 3]>,
+    /// Mean, spread and covariance with the skill of what the rain adds.
+    pub wet: [f64; 3],
 }
 
-/// A driver as good as at the end of another season.
+/// A driver as good as at the end of another season, in % of a lap of the season they are put in.
 #[derive(Debug, Clone)]
 pub struct Guest {
     pub driver: String,
     pub year: i64,
     pub skill: Kinds<Skill>,
-    /// What carries the skill to the scale of the season's own fit.
-    pub shift: Kinds<f64>,
+    /// The covariance of the race and the qualifying skill.
+    pub other: f64,
     /// None: before 2018, or no race with a place to fight for; then the average.
     pub traits: Option<Traits>,
 }
@@ -292,21 +291,16 @@ impl Season {
             let skill = guest.skill.get(kind);
             let params = out.params.get_mut(kind);
             let size = params.len();
-            let mut block = vec![vec![skill.sd_pct * skill.sd_pct]];
-            params.push(Param { driver: guest.driver.clone(), season: Some(guest.year), mean_pct: skill.mean_pct + guest.shift.get(kind), sd_pct: skill.sd_pct });
-            if let Some([mean, sd, cov]) = skill.wet {
-                params.push(Param { driver: guest_name(&guest.driver, guest.year), season: None, mean_pct: mean, sd_pct: sd });
-                block[0].push(cov);
-                block.push(vec![cov, sd * sd]);
-            }
+            let [mean, sd, both] = skill.wet;
+            let block = [[skill.sd_pct * skill.sd_pct, both], [both, sd * sd]];
+            params.push(Param { driver: guest.driver.clone(), season: Some(guest.year), mean_pct: skill.mean_pct, sd_pct: skill.sd_pct });
+            params.push(Param { driver: guest_name(&guest.driver, guest.year), season: None, mean_pct: mean, sd_pct: sd });
             let cov = out.cov.get_mut(kind);
             cov.iter_mut().for_each(|row| row.resize(size + block.len(), 0.0));
-            cov.extend(block.into_iter().map(|b| [vec![0.0; size], b].concat()));
+            cov.extend(block.into_iter().map(|b| [vec![0.0; size], b.to_vec()].concat()));
         }
-        ensure!(!self.together.is_empty(), "no driver with a race and a qualifying skill");
-        let correlation = crate::all_time::contests::median(self.together.iter().map(|c| c.correlation).collect());
         let (race, qualifying) = (self.params.race.len(), self.params.qualifying.len());
-        out.together.push(Cross { race, qualifying, cov: correlation * guest.skill.race.sd_pct * guest.skill.qualifying.sd_pct, correlation });
+        out.together.push(Cross { race, qualifying, cov: guest.other });
         Ok(out)
     }
 }

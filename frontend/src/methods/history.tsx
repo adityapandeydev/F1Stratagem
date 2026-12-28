@@ -38,13 +38,13 @@ export const closestGrids = method({ id: 'closest-grids', area: 'History', card:
   ['Same figures as', 'The team pace in "How close the field was" on the Champions page.']] })
 
 export const careerYears = method({ id: 'career-years', area: 'History', card: 'Their career, year by year', at: '/history/drivers', parts: () => [
-  ['Speed', <>The driver's <T k="skill">skill</T> in each season against the average driver of that season, in % of lap time. It comes only from gaps between teammates in the same car, so the car is taken out.</>],
-  ['A season', 'Needs five counted comparisons with a teammate. It also leans a little on the driver\'s seasons around it and on the usual curve with age.'],
+  ['Speed', <>The driver's <T k="skill">skill</T> in each season against the average driver of that season, in % of lap time. The car is taken out, mostly by the gap to teammates in the same car.</>],
+  ['A season', 'Needs five counted comparisons with a teammate. It also leans a little on the driver\'s seasons around it. Nothing is assumed about age.'],
   ['The best three seasons', 'Three measured seasons in a row (one may be missing) with the highest average, seasons with more comparisons counting more. The same seasons as in "The fastest drivers".'],
-  ['Could be', <>Where the best three seasons lie in 2,000 draws of all the figures together: the <T k="range">80 % range</T>.</>],
+  ['Could be', <>Where the best three seasons lie in 1,000 draws of all the figures together: the <T k="range">80 % range</T>.</>],
   ['Year in F1', 'Counted from the season of the first start, also through seasons away.'],
   ['A typical career', 'Every driver with four measured seasons or more, each compared only with themselves in other years. The line is the average of those drivers, who are a little quicker than the whole field.'],
-  ['On Across eras', '"How quick they were, year by year" measures from 1996 against the average driver of all those years, not of one season, so its figures differ.']] })
+  ['On Across eras', '"How quick they were, year by year" shows the same speeds from 1996 on.']] })
 
 export const careerStarts = method({ id: 'career-starts', area: 'History', card: 'Every start of a career', at: '/history/drivers', parts: () => [
   ['A tile', 'One Grand Prix the driver started, in the colour of the car that day. Points: a finish in the points as they were given that year. Did not finish: the car stopped and has no place in the classification, also when its fastest lap brought a point.'],

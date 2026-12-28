@@ -18,10 +18,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub const DRAWS: usize = 4000;
 const Z80: f64 = 1.2816;
-/// The skill models' noise settings in force at the weekend (calibration.rs): race c and tau, qualifying dry and wet spreads.
+/// The noise in force at the weekend (calibration.rs): race c and tau, qualifying dry and wet spreads.
 fn noise(event: &str) -> (f64, f64, f64, f64) {
-    let (r, q) = (crate::calibration::race_skill(event).value, crate::calibration::quali_skill(event).value);
-    (r.c, r.tau, q.tau_q_dry, q.tau_q_wet)
+    let (r, q) = (crate::calibration::race_noise(event).value, crate::calibration::quali_noise(event).value);
+    (r.c, r.tau, q.dry, q.wet)
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -284,7 +284,7 @@ pub fn m5(event: &str, race: &[RaceDriverPace], race_counted: bool, quali: &[Qua
 pub fn m6(event: &str, ri: Option<&RaceIngredients>, race_counted: bool, qi: Option<&QualiIngredients>) -> Result<Vec<Row>> {
     #[allow(non_snake_case)]
     let RHO_DAY = crate::calibration::in_force(crate::calibration::RHO_DAY, event).value;
-    let tau = crate::calibration::race_skill(event).value.tau;
+    let tau = crate::calibration::race_noise(event).value.tau;
     let vr = || tau * tau / 2.0;
     let empty_r = RaceIngredients { drivers: vec![], teams: vec![], est: vec![], meas_var: vec![], strong_c: vec![], cov: vec![], weights: BTreeMap::new() };
     let empty_q = QualiIngredients { drivers: vec![], teams: vec![], time_ms: vec![], gap: vec![], skill: vec![], noise: vec![], strong: vec![],
@@ -616,7 +616,7 @@ impl crate::pipeline::Product for CombinedPace {
             let mut inputs = crate::pipeline::fingerprint::Inputs::new();
             inputs.insert(format!("pace.car_qualifying/{season}"), q.clone());
             inputs.insert("calibration/rho-day".into(), crate::calibration::identity(crate::calibration::RHO_DAY));
-            inputs.insert("calibration/skills".into(), crate::calibration::skills_identity());
+            inputs.insert("calibration/noise".into(), crate::calibration::noise_identity());
             if let Some(fp) = e15.get(season) {
                 inputs.insert(format!("pace.team_qualifying/{season}"), fp.clone());
             }

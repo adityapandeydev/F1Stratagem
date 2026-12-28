@@ -2,12 +2,12 @@
 //! and the season Grand Prix by Grand Prix. One output as of the last finished season; a running season is not in it.
 //!
 //! Pace. [`crate::champion_pace`]: qualifying from 1950 (not 2003-2005: one lap with race fuel, in running order), the race from 1996
-//! from lap times and before that from the finish: a driver's average lap (time and laps; who was lapped: half a lap more than counted).
+//! from lap times and before that from the finish.
 //! A season whose cars cannot be freed of their drivers (as in [`crate::champions`]) uses that session as driven.
 //!
 //! Season. A car's figure in a session: the median of its Grand Prix figures ahead of the middle car's, divided by the usual gap
-//! between two teammates (median of the five seasons around it), so that every year is on one scale; drawn towards the middle by how
-//! unsure it is against how far apart cars usually are. Sessions count the same. Only cars measured in every session used. Ranges:
+//! between two teammates of the three seasons before ([`speeds::usual`]), so that every year is on one scale; drawn towards the middle by
+//! how unsure it is against how far apart cars usually are ([`crate::level::CARS_APART`]). Sessions count the same. Only cars measured in every session used. Ranges:
 //! 80 % of the season's draws ([`champions::measure`]).
 //!
 //! Grand Prix by Grand Prix. The same distances of one weekend, not drawn towards the middle, each behind the weekend's best car; and
@@ -18,84 +18,26 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use anyhow::{Context, Result};
 use postgres::Transaction;
 
-use crate::all_time::contests::{self, median, Contest, End, Upstream};
+use crate::all_time::contests::{self, median, Contest, Upstream};
 use crate::archive::Archive;
 use crate::car_race::percentile;
-use crate::champion_pace::{self, Lap, Pace, EARLY};
+use crate::champion_pace::{self, Pace};
 use crate::champions::{self, output_ids, MIN_LINKED, MIN_SHARE};
 use crate::history::reliability::Reliability;
 use crate::history::results::EventTable;
-use crate::pipeline::fingerprint::{fingerprint, sha256, Inputs};
+use crate::level::{CARS_APART, RACE_WORTH};
+use crate::level::speeds::{self, Source, FULL, LAP_TIMES};
+use crate::pipeline::fingerprint::{fingerprint, Inputs};
 use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
-use crate::skills::{self, GapRow};
-use crate::teammates::race_history;
 
 /// Cars nearest in lead whose races won are averaged.
 const ALIKE: usize = 15;
 /// Width of the line through a season, Grands Prix.
 const WIDTH: f64 = 1.5;
-/// First season with lap times of every race.
-const LAP_TIMES: i64 = 1996;
 const CALENDARS: [&str; 2] = ["reference/events.parquet", "external/jolpica/tables/races.parquet"];
-const UP: [&str; 7] = ["pace.team_qualifying", "teammates.unified", "results.race", "pace.car_qualifying", "pace.race", "pace.car_race", "results.reliability"];
+const UP: [&str; 6] = ["pace.team_qualifying", "results.race", "pace.car_qualifying", "pace.race", "pace.car_race", "results.reliability"];
 
 type Cars = BTreeMap<String, f64>;
-
-/// Average laps of the races before 1996, from the finish.
-fn finish_laps(contests: &[Contest]) -> Vec<Lap> {
-    let mut out = vec![];
-    for c in contests.iter().filter(|c| c.season < LAP_TIMES) {
-        let ran: Vec<_> = c.field.iter().filter(|x| x.end == End::Ran && x.share == 1.0).filter_map(|x| Some((x, x.laps.filter(|l| *l > 0)?))).collect();
-        let Some(all) = ran.iter().map(|x| x.1).max() else { continue };
-        let Some(won) = ran.iter().filter(|x| x.1 == all).filter_map(|x| x.0.ms).filter(|t| *t > 0).min() else { continue };
-        for (x, laps) in ran {
-            let ms = match x.ms.filter(|t| *t > 0) {
-                Some(ms) if laps == all => ms as f64 / all as f64,
-                _ if laps < all => won as f64 / (laps as f64 + 0.5),
-                _ => continue,
-            };
-            out.push(Lap { event: c.event.clone(), season: c.season, driver: Some(x.driver.clone()), team: x.team.clone(), entrant: Some(x.entrant.clone()), ms });
-        }
-    }
-    out
-}
-
-/// What a session's distances are measured with, per season: values of the five seasons around it, else of the nearest season.
-struct Around(BTreeMap<i64, Vec<f64>>);
-
-impl Around {
-    fn of(&self, y: i64) -> Result<f64> {
-        let mut v: Vec<f64> = self.0.range(y - 2..=y + 2).flat_map(|x| x.1).copied().collect();
-        if v.is_empty() {
-            let near = self.0.keys().map(|k| (k - y).abs()).min().context("no season measured")?;
-            v = self.0.iter().filter(|(k, _)| (*k - y).abs() == near).flat_map(|x| x.1).copied().collect();
-        }
-        Ok(median(v))
-    }
-}
-
-/// The usual gap between two teammates, and how far apart the cars usually are (%), of one session.
-fn rulers(seasons: &BTreeMap<i64, Pace>) -> (Around, Around) {
-    let (mut mates, mut cars) = (BTreeMap::new(), BTreeMap::new());
-    for (&y, p) in seasons {
-        let (mut m, mut c) = (vec![], vec![]);
-        for (event, speeds) in p.car.iter().zip(&p.speeds) {
-            for (i, a) in speeds.iter().enumerate() {
-                m.extend(speeds[i + 1..].iter().filter(|b| a.team == b.team && a.entrant == b.entrant).map(|b| (a.gap - b.gap).abs()));
-            }
-            if event.len() >= 5 {
-                let mid = median(event.values().copied().collect());
-                c.push(1.4826 * median(event.values().map(|v| (v - mid).abs()).collect()));
-            }
-        }
-        for (to, v) in [(&mut mates, m), (&mut cars, c)] {
-            if !v.is_empty() {
-                to.insert(y, v);
-            }
-        }
-    }
-    (Around(mates), Around(cars))
-}
 
 /// One session of a season.
 struct Part {
@@ -107,7 +49,8 @@ struct Part {
     pct: Cars,
 }
 
-/// `name`: the session's name in the draws' seed.
+/// `name`: the session's name in the draws' seed; `mates`: the usual gap between two teammates (%); `spread`: how far apart cars are, in
+/// those gaps.
 fn part(name: &str, season: i64, p: &Pace, mates: f64, spread: f64) -> Option<Part> {
     let n = p.team.len();
     let car = champions::measure(&format!("champions/{name}/car/{season}"), n, &p.car, &mut |rng| p.car_draw(rng));
@@ -130,7 +73,7 @@ fn part(name: &str, season: i64, p: &Pace, mates: f64, spread: f64) -> Option<Pa
         let v: Vec<f64> = raw.iter().filter_map(|d| d.get(t).copied()).collect();
         let mean = v.iter().sum::<f64>() / v.len() as f64;
         let var = v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / v.len() as f64;
-        (t.clone(), 1.0 / (1.0 + var * (mates / spread).powi(2)))
+        (t.clone(), 1.0 / (1.0 + var / spread.powi(2)))
     }).collect();
     let drawn = |c: Cars| -> Cars { c.into_iter().map(|(t, v)| (sure[&t] * v, t)).map(|(v, t)| (t, v)).collect() };
     Some(Part { race: name != "qualifying", driven, ahead: drawn(ahead(&pct)), draws: raw.into_iter().map(drawn).collect(), pct })
@@ -252,8 +195,8 @@ impl DominantCars {
             let last = calendar.iter().filter_map(|(y, c)| c.last().filter(|e| races.contains(*e)).map(|e| (*y, e.clone()))).max();
             let mut out = Inputs::new();
             let Some((year, event)) = last else { return Ok((None, out)) };
-            let kinds: [Box<dyn Product>; 7] = [Box::new(crate::team_quali::TeamQualifyingPace::new()), Box::new(crate::teammates::unified::TeammatesUnified::new()),
-                Box::new(EventTable::race()), Box::new(crate::car_quali::CarQualifyingPace::new()), Box::new(crate::timing::race_pace::RacePaceRace::new()),
+            let kinds: [Box<dyn Product>; 6] = [Box::new(crate::team_quali::TeamQualifyingPace::new()), Box::new(EventTable::race()),
+                Box::new(crate::car_quali::CarQualifyingPace::new()), Box::new(crate::timing::race_pace::RacePaceRace::new()),
                 Box::new(crate::car_race::CarRacePace::new()), Box::new(Reliability::new())];
             for (kind, p) in UP.iter().zip(&kinds) {
                 anyhow::ensure!(*kind == p.kind(), "{kind} is not {}", p.kind());
@@ -261,6 +204,7 @@ impl DominantCars {
                     out.insert(format!("{kind}/{}", t.scope_key), fingerprint(kind, &t.inputs));
                 }
             }
+            out.extend(data.skills.inputs(data, year)?);
             Ok((Some(event), out))
         })?;
         Ok(self.up.get().unwrap())
@@ -286,13 +230,9 @@ impl Product for DominantCars {
         let (last, inputs) = self.upstream(data)?;
         let Some(last) = last else { return Ok(vec![]) };
         let mut inputs = inputs.clone();
-        for t in [EARLY].iter().chain(&race_history::INPUT_TABLES).chain(&CALENDARS) {
+        for t in CALENDARS {
             inputs.insert(format!("table/{t}"), data.table(t)?);
         }
-        let conditions = crate::teammates::qualifying::history_dir().join(race_history::CONDITIONS);
-        inputs.insert(format!("f1data/history/{}", race_history::CONDITIONS), sha256(&std::fs::read(conditions)?));
-        inputs.insert("calibration/skills".into(), crate::calibration::skills_identity());
-        inputs.insert("calibration/race-history-m2".into(), crate::calibration::identity(crate::calibration::RACE_HISTORY_M2));
         Ok(vec![Target { scope_key: "all".into(), as_of_event: last.clone(), inputs }])
     }
 
@@ -309,26 +249,18 @@ impl Product for DominantCars {
             v.sort_unstable();
             Ok(v)
         };
-        let (team_q, unified, results, car_q, race, car_race, reliability) = (ids(UP[0])?, ids(UP[1])?, ids(UP[2])?, ids(UP[3])?, ids(UP[4])?, ids(UP[5])?, ids(UP[6])?);
+        let (team_q, results, car_q, race, car_race, reliability) = (ids(UP[0])?, ids(UP[1])?, ids(UP[2])?, ids(UP[3])?, ids(UP[4])?, ids(UP[5])?);
 
         // every Grand Prix's pace, per session and season
-        let archive = Archive::locate(Some(data.root()))?;
-        let exp = skills::experience_through(tx, &fps[UP[2]].iter().map(|(k, v)| (k.clone(), v.clone())).collect(), year)?;
         let up = Upstream { results: results.clone(), qualifying: vec![], reliability: reliability.clone() };
-        let contests: Vec<Contest> = contests::load(tx, data.root(), &up, &HashSet::new())?.into_iter().filter(|c| !c.sprint).collect();
-        let mut laps = champion_pace::early_laps(data.root())?;
-        laps.retain(|l| l.season < LAP_TIMES);
-        let mut qualifying = champion_pace::early(&laps, &exp, false)?;
+        let contests: Vec<Contest> = contests::load(tx, &contests::Sheets::read(data.root())?, &up, &HashSet::new())?.into_iter().filter(|c| !c.sprint).collect();
+        let mut qualifying = champion_pace::from_speeds(data, tx, Source::Lap, 1950, LAP_TIMES - 1)?;
         qualifying.extend(champion_pace::modern_qualifying(tx, &team_q, &car_q)?);
-        let finish = champion_pace::early(&finish_laps(&contests), &exp, true)?;
-        let mut rows: Vec<GapRow> = tx
-            .query(&format!("select {} from analysis.teammate_gaps where output_id = any($1) and {} and season < 2018 order by {}",
-                            skills::GAP_COLUMNS, skills::GAP_FILTER, skills::GAP_ORDER), &[&unified])?
-            .iter().map(GapRow::from_row).collect();
-        exp.apply(&mut rows);
-        let mut races = champion_pace::history_race(&archive, &rows, &skills::weekend_starts(&archive)?, &exp)?;
+        let finish = champion_pace::from_speeds(data, tx, Source::Finish, 1950, LAP_TIMES - 1)?;
+        let mut races = champion_pace::from_speeds(data, tx, Source::Laps, LAP_TIMES, FULL - 1)?;
         races.extend(champion_pace::modern_race(tx, &race, &car_race)?);
-        let pace = [("qualifying", &qualifying, rulers(&qualifying)), ("finish", &finish, rulers(&finish)), ("race", &races, rulers(&races))];
+        let pace = [("qualifying", &qualifying, Source::Lap), ("finish", &finish, Source::Finish), ("race", &races, Source::Laps)];
+        let years = data.skills.years(data, tx, year)?;
 
         let mut wins: HashMap<(i64, &str), i32> = HashMap::new();
         let mut held: BTreeMap<i64, Vec<String>> = BTreeMap::new();
@@ -355,10 +287,11 @@ impl Product for DominantCars {
             let mut parts = vec![];
             // per session used: (race, per event each car ahead of the middle one)
             let mut weekends: Vec<(bool, HashMap<String, Cars>)> = vec![];
-            for (name, of, (mates, spread)) in &pace {
+            let spread = CARS_APART / RACE_WORTH;
+            for (name, of, source) in &pace {
                 let Some(p) = of.get(&y).filter(|p| !p.team.is_empty() && !champions::weak(name, y)) else { continue };
-                let mates = mates.of(y)?;
-                let Some(x) = part(name, y, p, mates, spread.of(y)?) else { continue };
+                let mates = speeds::usual(&years, *source, y)?;
+                let Some(x) = part(name, y, p, mates, spread) else { continue };
                 let (keys, cars) = if x.driven { (&p.team_events, &p.team) } else { (&p.events, &p.car) };
                 weekends.push((x.race, keys.iter().zip(cars).map(|(e, c)| {
                     let c: Cars = c.iter().filter(|t| x.pct.contains_key(t.0)).map(|t| (t.0.clone(), *t.1)).collect();
@@ -440,16 +373,5 @@ mod tests {
     fn the_nearest_leads_leave_the_car_itself_out() {
         let l: Vec<(f64, f64)> = (0..40).map(|i| (i as f64, if i == 20 { 0.0 } else { 0.5 })).collect();
         assert!((alike(&l, 20) - 0.5).abs() < 1e-12);
-    }
-
-    #[test]
-    fn a_lapped_car_counts_half_a_lap_more() {
-        let x = |d: &str, laps: i32, ms: Option<i64>, end: End| contests::Entry { driver: d.into(), team: "t".into(), entrant: String::new(), position: 1, end, grid: 0,
-            laps: Some(laps), ms, qualifying: None, part: 1, proper: true, share: 1.0 };
-        let c = Contest { event: "1970-01".into(), season: 1970, sprint: false,
-            field: vec![x("a", 50, Some(5_000_000), End::Ran), x("b", 49, None, End::Ran), x("c", 20, None, End::NotOwn)] };
-        let l = finish_laps(&[c]);
-        assert_eq!(l.len(), 2);
-        assert!((l[0].ms - 100_000.0).abs() < 1e-9 && (l[1].ms - 5_000_000.0 / 49.5).abs() < 1e-9);
     }
 }

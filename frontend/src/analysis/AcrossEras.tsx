@@ -311,7 +311,7 @@ function CareersCard({ skills, kind, setKind, c, choose }: {
       {lines.map(l => { const s = l.list.find(x => x.season === l.season)
         return s && <text key={l.side} x={Math.max(L + 50, Math.min(W - 60, X(at(s)!)))} y={Y(-s.mean_pct) - 17} textAnchor="middle" className="pointer-events-none [&&]:fill-ink [&&]:text-[14px] font-[680] [paint-order:stroke] stroke-canvas stroke-[3px]">{n[l.side]}</text> })}
     </svg>
-    <p className={KEY}><span>higher: quicker than the average driver since 1996, car taken out</span><span>big dot: the season compared · click another season to compare that one</span><span>shaded: the 80 % range</span></p>
+    <p className={KEY}><span>higher: quicker than the average driver of that season, car taken out</span><span>big dot: the season compared · click another season to compare that one</span><span>shaded: the 80 % range</span></p>
     <Method m={acrossCareers} notes={lines.map(l => !l.list.some(s => s.season === l.season) && [n[l.side], skills.some(s => s.driver === l.id && s.season === l.season) ? 'No teammates link this driver to the rest, so the speed cannot be placed.' : `No ${session} comparison with a teammate that season.`])}/>
   </Card>
 }

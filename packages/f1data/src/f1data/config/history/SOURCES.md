@@ -5,13 +5,17 @@ Reviewed conditions of every race and qualifying session from 1996 to 2017, and 
 | file | rows | sha256 | made from (file: sha256) |
 |---|---|---|---|
 | race-conditions-1996-2017.csv | 395 | 1e46459f2434fa13 | dry_set_frozen_v2_1996_2017.csv: 9e875e3294b38e1c |
+| race-conditions-1950-1995.csv | 570 | f2e162f698c3deae | the weather line of each race's Wikipedia article; Open-Meteo hourly rain; Jolpica and F1DB times |
 | qualifying-conditions-1996-2017.csv | 763 | 9f6e9be20d96001c | quali_teammate_gaps_1996_2026_segment_conditions.csv: cf0d110957893fdb; quali_segment_overrides_1996_2017.csv: 712f2ab37756257a; quali_review_verdicts_1996_2017.csv: b862a23216e48f83; quali_review_verdicts_addendum_1996_2017.csv: d063638448b19847 |
 | qualifying-review-verdicts-1996-2017.csv | 167 | 99fa8b8181afdd36 | quali_review_verdicts_1996_2017.csv: b862a23216e48f83; quali_review_verdicts_addendum_1996_2017.csv: d063638448b19847 |
 | race-review-verdicts-1996-2017.csv | 147 | 136e173b8136487c | review_hist_verdicts.csv: eeee91b5060cf3ce |
 | team-aliases-f1db-jolpica.csv | 47 | 062ad25879a9c862 | team_aliases_f1db_to_jolpica.csv: 9f17223dbe89fc09 |
 
 For 1996–2017, ERA5 and the Wikipedia wet-word screen triggered review. The source-backed verdict determines whether a session is dry, wet or mixed, or uncertain.
-The skill fit uses the vetted dry sessions from this period.
+For 1950–1995 a race is wet when the weather line of its article names rain, or when two measurements agree: at least 0.3 mm of rain
+at the circuit between 11 and 17 h local time, and an average lap of the winner more than 4 % slower against the best qualifying lap
+than usual in those years. On the reviewed races since 1996 the weather line finds 90 % of the wet races and calls 1 % of the dry
+ones wet. `decided_by` says which of them decided. No qualifying session before 1996 has a label.
 
 ## pole-starters.csv
 

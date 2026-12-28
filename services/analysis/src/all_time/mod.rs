@@ -1,27 +1,23 @@
 //! The all-time rating: one number for a driver's whole career, from every race and sprint since 1950. One output as of the latest
 //! race.
 //!
-//! Every driver and every car has a level on the chess scale (400 points: ten wins to one; [`rating::AVERAGE`] is the average driver
-//! on the grid). What is expected of a driver is driver and car together. After each contest every driver is compared with every
-//! other: a win over a stronger one earns more, a defeat by a weaker one costs more, and a teammate counts far more than any other
-//! driver. Levels carry their uncertainty, so how far a contest moves a driver follows from how sure the rating is, and a result also
-//! tells about the car. A car's level can change during a season.
+//! Every driver and every car has a level on the chess scale (400 points: ten wins to one; [`AVERAGE`] is the average driver on the
+//! grid). What is expected of a driver is driver and car together. The levels are those of [`crate::level`], the calculation behind the
+//! driver skill of the site; the rating hears the results as well as the speeds, and lets levels move further.
 //!
-//! - Counted: the finishing order, the gap at the flag against the usual one of the three seasons before, and the qualifying order.
+//! - Results: the finishing order, the gap at the flag against the usual one of the three seasons before, and the qualifying order
+//!   ([`crate::level::results`]). A teammate counts far more than any other driver.
+//! - Speeds: one lap and the race ([`crate::level::speeds`]). They tell how quick the car is, and the driver in it.
+//! - Rain counts in full.
 //! - Places lost before the start make the race harder. Qualifying does not count with a heavy grid penalty known before it; without a
 //!   proper lap a driver is compared only with those already out ([`contests`]).
-//! - An own mistake and a collision count part of a defeat; whatever was not the driver's doing counts nothing.
-//! - A driver who beat the teammate loses nothing when the car finished at least where it belongs, and is forgiven part of the loss
-//!   otherwise ([`rating`]).
 //! - A new driver is weaker at first and learns with every race. Beating a newcomer earns less, losing to one costs more, and the
-//!   rating is the level driven at right now ([`rating`]).
+//!   rating is the level driven at right now.
 //! - A contest adds up to zero, uses only what was known before it, and is counted once: a new race never changes an earlier rating.
 //!
-//! The peak is the highest rating held after a race, from the 20th race on; drivers with 25 races or more have one. Every change is
-//! stored with the parts it is made of.
+//! The peak is the highest rating held after a race, from the 20th race on; drivers with 25 races or more have one.
 
 pub mod contests;
-pub mod rating;
 
 use std::collections::{BTreeMap, HashSet};
 
@@ -33,8 +29,16 @@ use crate::history::reliability::Reliability;
 use crate::history::results::EventTable;
 use crate::pipeline::fingerprint::{fingerprint, sha256, Inputs};
 use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
-use contests::{Contest, End, Upstream};
-use rating::Change;
+use crate::level::results::Judge;
+use crate::level::speeds::{hear, Heard, Hearing};
+use crate::level::{self, Carry, Settings, NEW_DRIVER_SD};
+use contests::{Contest, End, Sheets, Upstream};
+
+/// The average driver on the grid.
+pub const AVERAGE: f64 = 1500.0;
+/// Chosen by how well the levels foretell the next contest's results, on halves of the seasons in turn.
+const SETTINGS: Settings = Settings { new_driver: NEW_DRIVER_SD, race: 22.3, winter: 42.2, lap_winter: 20.0, seat: 0.0 };
+const HEARING: Hearing = Hearing { own: [2.21, 2.97, 2.97], finish: 1.0, tail: 0.0 };
 
 /// Races a driver needs for a place among the others, and the first one a peak can come from.
 pub const RANKED: usize = 25;
@@ -47,6 +51,38 @@ const RACES: &str = "results.race";
 const SPRINTS: &str = "results.sprint";
 const QUALIFYING: &str = "results.qualifying";
 const RELIABILITY: &str = "results.reliability";
+
+/// One driver after one contest.
+#[derive(Debug, Clone)]
+struct Change {
+    contest: usize,
+    driver: String,
+    team: String,
+    end: End,
+    /// The level driven at right now, and how unsure it is (SD).
+    rating: f64,
+    sd: f64,
+    /// Points won or lost in the contest, and those a new driver still lacks after it.
+    change: f64,
+    to_learn: f64,
+}
+
+/// Rates every contest in turn, season by season. `heard`: the speeds of a season.
+fn rate(contests: &[Contest], heard: &dyn Fn(i64) -> Result<Heard>) -> Result<Vec<Change>> {
+    let judge = Judge::new(contests);
+    let mut carry = Carry::new(SETTINGS);
+    let (mut out, mut from) = (vec![], 0);
+    for of in contests.chunk_by(|a, b| a.season == b.season) {
+        let year = of[0].season;
+        for c in level::season(&mut carry, year, of, &heard(year)?, Some((&judge, from)), &mut |_, _| Ok(()), None)? {
+            let x = &of[c.contest].field[c.at];
+            out.push(Change { contest: from + c.contest, driver: x.driver.clone(), team: x.team.clone(), end: x.end, rating: AVERAGE + c.level, sd: c.sd, change: c.change,
+                to_learn: c.to_learn });
+        }
+        from += of.len();
+    }
+    Ok(out)
+}
 
 /// A driver's career in the rating: indices into the changes.
 #[derive(Debug, PartialEq)]
@@ -122,6 +158,7 @@ impl Product for AllTime {
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let mut inputs: Inputs = self.upstream(data)?.clone();
         let Some(latest) = inputs.keys().filter_map(|k| k.strip_prefix(RACES)?.strip_prefix('/')).max().map(str::to_string) else { return Ok(vec![]) };
+        inputs.extend(data.skills.inputs(data, latest[..4].parse()?)?);
         for t in [EARLY, contests::TIMES] {
             inputs.insert(format!("table/{t}"), data.table(t)?);
         }
@@ -134,8 +171,12 @@ impl Product for AllTime {
         results.extend(ids(tx, target, SPRINTS)?);
         let up = Upstream { results, qualifying: ids(tx, target, QUALIFYING)?, reliability: ids(tx, target, RELIABILITY)? };
         let heavy: HashSet<(String, String)> = crate::ratings::known_before_qualifying(data)?.into_keys().collect();
-        let contests = contests::load(tx, data.root(), &up, &heavy)?;
-        let changes = rating::rate(&contests)?;
+        let mut contests = contests::load(tx, &Sheets::read(data.root())?, &up, &heavy)?;
+        let years = data.skills.years(data, tx, target.as_of_event[..4].parse()?)?;
+        for c in contests.iter_mut().filter(|c| !c.sprint) {
+            c.wet = years.get(&c.season).and_then(|y| y.wet.get(&c.event)).copied().unwrap_or_default();
+        }
+        let changes = rate(&contests, &|y| hear(&years, y, &HEARING))?;
 
         let mut rows = crate::rows::Rows::of(tx, "analysis.all_time_ratings",
             "output_id, driver_id, races, first_season, last_season, finished, own_mistakes, collisions, not_own,
@@ -151,15 +192,12 @@ impl Product for AllTime {
         }
         rows.save(tx)?;
         let mut rows = crate::rows::Rows::of(tx, "analysis.all_time_changes",
-            "output_id, event_key, session, driver_id, rating, change, race_teammate, race_field, gap_teammate, gap_field,
-             qualifying_teammate, qualifying_field, newcomer_limit, teammate_rule, to_learn")?;
+            "output_id, event_key, session, driver_id, rating, change, to_learn")?;
         for c in &changes {
-            let (at, p) = (&contests[c.contest], &c.parts);
-            rows.add(&[&out_id, &at.event, &if at.sprint { "sprint" } else { "race" }, &c.driver, &c.rating, &c.change, &p.race_teammate, &p.race_field, &p.gap_teammate,
-                &p.gap_field, &p.qualifying_teammate, &p.qualifying_field, &p.newcomer, &p.teammate_rule, &c.to_learn])?;
+            let at = &contests[c.contest];
+            rows.add(&[&out_id, &at.event, &if at.sprint { "sprint" } else { "race" }, &c.driver, &c.rating, &c.change, &c.to_learn])?;
         }
-        rows.save(tx)?;
-        Ok(())
+        rows.save(tx)
     }
 }
 
@@ -174,7 +212,12 @@ mod tests {
             driver: d.to_string(), team: d[..1].to_string(), entrant: String::new(), position: i as i32 + 1, end: End::Ran, grid: i as i32 + 1,
             laps: Some(50), ms: Some(5_000_000 + 8_000 * i as i64), qualifying: Some(i as i32 + 1), part: 1, proper: true, share: 1.0,
         }).collect();
-        Contest { event: event.into(), season: event[..4].parse().unwrap(), sprint: false, field }
+        Contest { event: event.into(), season: event[..4].parse().unwrap(), sprint: false, field, wet: [0.0; 2] }
+    }
+
+    /// Without measured speeds.
+    fn rated(h: &[Contest]) -> Vec<Change> {
+        rate(h, &|_| Ok(Heard::default())).unwrap()
     }
 
     /// Six seasons of ten races: the first driver of every team is ahead, team A is quickest, now and then the order changes.
@@ -195,19 +238,18 @@ mod tests {
     }
 
     #[test]
-    fn a_contest_adds_up_to_zero_and_so_do_the_parts_of_a_change() {
+    fn a_contest_adds_up_to_zero() {
         let h = history();
-        let c = rating::rate(&h).unwrap();
+        let c = rated(&h);
         for k in 0..h.len() {
             assert!(c.iter().filter(|x| x.contest == k).map(|x| x.change).sum::<f64>().abs() < 1e-9);
         }
-        assert!(c.iter().all(|x| (x.parts.sum() - x.change).abs() < 1e-6), "the parts are the change");
     }
 
     #[test]
     fn a_new_race_never_changes_an_earlier_rating() {
         let h = history();
-        let (all, before) = (rating::rate(&h).unwrap(), rating::rate(&h[..h.len() - 1]).unwrap());
+        let (all, before) = (rated(&h), rated(&h[..h.len() - 1]));
         assert!(before.iter().zip(&all).all(|(a, b)| a.driver == b.driver && a.rating.to_bits() == b.rating.to_bits()));
     }
 
@@ -215,10 +257,10 @@ mod tests {
     fn a_new_driver_is_weaker_at_first_and_who_raced_in_the_first_season_is_never_new() {
         let mut h = history();
         h.iter_mut().filter(|c| c.season > 2010).flat_map(|c| &mut c.field).filter(|x| x.driver == "D2").for_each(|x| x.driver = "D3".into());
-        let c = rating::rate(&h).unwrap();
+        let c = rated(&h);
         assert!(c.iter().filter(|x| x.driver != "D3").all(|x| x.to_learn == 0.0));
         let left: Vec<f64> = c.iter().filter(|x| x.driver == "D3").map(|x| x.to_learn).collect();
-        assert!(left.len() == 50 && left[0] < 200.0 && left.windows(2).all(|w| w[1] < w[0]) && left[49] > 0.0);
+        assert!(left.len() == 50 && left[0] < 200.0 * level::whole() && left.windows(2).all(|w| w[1] < w[0]) && left[49] > 0.0);
         // the points of a race are won at the level to be reached; the rating is that level without what is missing
         let at = |k: usize| of(&c, k, "D3");
         assert!((21..30).all(|k| (at(k).rating + at(k).to_learn - at(k - 1).rating - at(k - 1).to_learn - at(k).change).abs() < 1e-9));
@@ -232,7 +274,7 @@ mod tests {
         away.event = "2015-12".into();
         away.field.push(h[0].field.iter().find(|x| x.driver == "A1").map(|x| Entry { position: 8, ..x.clone() }).unwrap());
         h.push(away);
-        let c = rating::rate(&h).unwrap();
+        let c = rated(&h);
         let (last, back) = (of(&c, 59, "A1"), of(&c, 61, "A1"));
         assert!((back.rating - back.change - last.rating).abs() < 1e-9);
     }
@@ -241,23 +283,24 @@ mod tests {
     fn a_stop_that_was_not_the_drivers_doing_counts_nothing_in_the_race() {
         let mut h = history();
         let mut x = contest("2016-01", &["B1", "A2", "B2", "C1", "C2", "D1", "D2", "A1"]);
-        for (end, below) in [(End::NotOwn, false), (End::Own, true)] {
+        x.field.iter_mut().for_each(|e| e.qualifying = None);
+        let mut lost = |end: End| {
             x.field[7].end = end;
-            x.field.iter_mut().for_each(|e| e.qualifying = None);
             h.push(x.clone());
-            let c = rating::rate(&h).unwrap();
-            let p = of(&c, h.len() - 1, "A1").parts;
-            assert_eq!(p.race_teammate < -1e-9, below, "{end:?}");
+            let c = of(&rated(&h), h.len() - 1, "A1").change;
             h.pop();
-        }
+            c
+        };
+        let (own, ran) = (lost(End::Own), lost(End::Ran));
+        assert!(lost(End::NotOwn).abs() < own.abs() && own < 0.0 && ran < own, "a mistake costs a part of a defeat");
     }
 
     #[test]
     fn a_peak_needs_25_races_and_never_lies_below_the_rating_after_the_last_race() {
         let h = history();
-        let c = rating::rate(&h[..24]).unwrap();
+        let c = rated(&h[..24]);
         assert!(careers(&h[..24], &c).values().all(|x| x.peak.is_none() && x.races.len() == 24));
-        let c = rating::rate(&h).unwrap();
+        let c = rated(&h);
         for x in careers(&h, &c).values() {
             let p = x.peak.unwrap();
             assert!(c[p].rating >= c[*x.races.last().unwrap()].rating && x.races.iter().position(|i| *i == p).unwrap() >= SETTLED - 1);
