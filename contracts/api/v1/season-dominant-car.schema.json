@@ -1,0 +1,242 @@
+{
+  "$defs": {
+    "DominantClimb": {
+      "additionalProperties": false,
+      "properties": {
+        "jump": {
+          "type": "number"
+        },
+        "jump_at": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "x": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "jump",
+        "jump_at",
+        "team",
+        "x"
+      ],
+      "type": "object"
+    },
+    "DominantFacts": {
+      "additionalProperties": false,
+      "properties": {
+        "alone": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DominantWeekend"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "beaten": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DominantWeekend"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "best": {
+          "type": "integer"
+        },
+        "climb": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DominantClimb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "measured": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "alone",
+        "beaten",
+        "best",
+        "climb",
+        "measured"
+      ],
+      "type": "object"
+    },
+    "DominantRace": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "clear": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "best",
+        "clear",
+        "event_key",
+        "name",
+        "round"
+      ],
+      "type": "object"
+    },
+    "DominantSeasonResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "car": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "cars": {
+          "items": {
+            "$ref": "#/$defs/DominantTrace"
+          },
+          "type": "array"
+        },
+        "facts": {
+          "$ref": "#/$defs/DominantFacts"
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/DominantRace"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
+        "sessions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "car",
+        "cars",
+        "facts",
+        "races",
+        "season",
+        "session",
+        "sessions"
+      ],
+      "type": "object"
+    },
+    "DominantTrace": {
+      "additionalProperties": false,
+      "properties": {
+        "behind": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "gain": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "line": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "behind",
+        "gain",
+        "line",
+        "team"
+      ],
+      "type": "object"
+    },
+    "DominantWeekend": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "by",
+        "event_key",
+        "name",
+        "x"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/DominantSeasonResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-dominant-car"
+}

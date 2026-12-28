@@ -246,3 +246,27 @@ export const reliabilitySeason = method({ id: 'reliability-season', area: 'Car',
   ['Few starts', 'A maker with one team has some 40 starts a season, so one failure more or less moves its figure a lot. Read it with the counts beside it.'],
   ['Season by season', 'The same count for every season since 2018, as a share of the starts. "The most since" compares with every season from 1950.']] })
 export const reliabilityRace = method({ id: 'reliability-race', area: 'Car', card: 'Reliability: one race', at: at('reliability'), parts: () => COUNTS })
+
+const ALONE: Part = ['The car alone', 'Each driver’s own speed, known from teammates in the same car, is taken out of the lap times, so what is left is the car. From 1996 the race is measured from the lap times; before that from each finisher’s average speed, a lapped car counted half a lap further than its laps. Qualifying counts from 1950.']
+const RULER: Part = ['1×', 'The usual gap between two teammates of the time (the middle one of all pairs in the five seasons around the year). Fields were much further apart in 1950 than today, so a gap in % would only reward old seasons.']
+const TOGETHER: Part = ['Qualifying and race', 'Both count the same, and a car needs a figure in both. A car is counted when it was measured in at least half of the season’s Grands Prix. The Indianapolis 500 is left out.']
+const UNSURE: Part = ['Unsure figures count less', 'A car’s distance is drawn towards the middle of the field by how unsure it is, so a few odd weekends cannot make a dominant car.']
+
+export const dominantRoad = method({ id: 'dominant-road', area: 'Car', card: 'The most dominant cars', at: at('dominant-cars'), parts: () => [
+  ['The road', 'Every car at its real distance behind the best one of its season. The coloured stretch is the clear road.'], ALONE, RULER, TOGETHER, UNSURE,
+  ['The two leads', 'To the second best: how alone the car was. To the middle car: how far it stood from the ordinary car of its year. The lead in one session is over the best other car there, which can be a different one in qualifying and in the race.'],
+  ['Likely', 'The lead lies in this range with 80 % certainty: 1,000 repeats of the season with its Grands Prix drawn at random.'],
+  ['Best car', 'In the full list: the share of those repeats in which the car was the best of its season.']] })
+
+export const dominantReigns = method({ id: 'dominant-reigns', area: 'Car', card: 'Who had the best car, and how alone it was', at: at('dominant-cars'), parts: () => [
+  ['The beams', 'From the best car down to the second best; the dots are the other cars of the season.'], ['The band', 'Seasons in a row with the same team’s car as the best.'], ALONE, RULER, TOGETHER] })
+
+export const dominantSeason = method({ id: 'dominant-season', area: 'Car', card: 'The season as it happened', at: at('dominant-cars'), parts: () => [
+  ['The lines', 'Each car behind the best one, smoothed over about three Grands Prix; a weekend far off the line weighs little. The dots are the single weekends.'],
+  ['The strip', 'The best car of that weekend alone, as measured. A weekend counts with whatever was measured: qualifying, the race or both.'],
+  ['The figures on top', 'Best car, most alone and beaten come from the single weekends; the biggest climb from the line, first Grand Prix to last, among the cars that end the season in the front half.'], ALONE, RULER] })
+
+export const dominantWins = method({ id: 'dominant-wins', area: 'Car', card: 'Did the best car win?', at: at('dominant-cars'), parts: () => [
+  ['The map', 'To the right: more clear road to the second best car. Upwards: a larger share of the season’s Grands Prix won.'],
+  ['Cars like it usually win', 'The average share of races won by the 15 best cars of other seasons with the closest lead.'],
+  ['Breakdowns', 'Starts of the car that ended because something on it broke.'], ['Title', 'Whether the drivers’ champion drove the best car for most of the season.'], ALONE, RULER] })

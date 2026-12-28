@@ -18,6 +18,7 @@ pub mod cloud;
 pub mod combined;
 pub mod corner_speeds;
 pub mod corners;
+pub mod dominant_cars;
 pub mod envelope;
 pub mod careers;
 pub mod fastest_drivers;

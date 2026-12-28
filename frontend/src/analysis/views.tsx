@@ -27,6 +27,7 @@ const pace = (session: 'race' | 'qualifying') => async (): Promise<Draw> => {
 export const views: View[] = [
   { id: 'car-profile', group: 'Car', label: 'Car profile', line: 'Straights, slow, medium and fast corners', icon: 'columns', load: () => import('./CarProfile').then(m => p => <m.CarProfile {...p}/>) },
   { id: 'circuit-fit', group: 'Car', label: 'Circuit fit', line: 'Which tracks suit which car', icon: 'dots', load: () => import('./CircuitFit').then(m => p => <m.CircuitFit year={p.year} round={p.round}/>) },
+  { id: 'dominant-cars', group: 'Car', label: 'Dominant cars', allTime: true, since: 1950, line: 'The best car of every season', icon: 'bars', load: () => import('./DominantCars').then(m => () => <m.DominantCarsView/>) },
   { id: 'qualifying-pace', group: 'Car', label: 'Qualifying pace', line: 'One lap, with and without the driver', icon: 'bars', load: pace('qualifying') },
   { id: 'race-pace', group: 'Car', label: 'Race pace', line: 'A race distance, traffic taken out', icon: 'bars', load: pace('race') },
   { id: 'reliability', group: 'Car', label: 'Reliability', line: 'What broke, and how often', icon: 'columns', load: () => import('./Reliability').then(m => p => <m.Reliability year={p.year} round={p.round}/>) },

@@ -44,6 +44,8 @@ import type { DriverSwapAsked } from './types/driver-swap-asked'
 import type { DriverSwapPeople } from './types/driver-swap-people'
 import type { TeammateGraph } from './types/teammate-graph'
 import type { Champions } from './types/champions'
+import type { DominantCars } from './types/dominant-cars'
+import type { SeasonDominantCar } from './types/season-dominant-car'
 import type { Career } from './types/career'
 import type { TypicalCareer } from './types/typical-career'
 import type { TeammatePairs } from './types/teammate-pairs'
@@ -200,6 +202,11 @@ export const api = {
   // every driver's first season: since 1996 (qualifying or race, against the average driver or the teammate) or 1980-1995
   rookies: (from: 1996 | 1980, session: 'qualifying' | 'race', against: 'average' | 'teammate', signal?: AbortSignal) =>
     getJson<Rookies>(`/api/v1/rookies${q({ from: String(from), session, against })}`, signal),
+  // the best car of every season since 1950, its drivers taken out, and how far ahead it was
+  dominantCars: (signal?: AbortSignal) => getJson<DominantCars>('/api/v1/dominant-cars', signal),
+  // one season's cars race by race, behind the best one
+  dominantSeason: (season: number, session: 'both' | 'qualifying' | 'race', signal?: AbortSignal) =>
+    getJson<SeasonDominantCar>(`/api/v1/seasons/${season}/dominant-car${q({ session })}`, signal),
   // every season's field, every title and its car, 1950 on
   champions: (session: 'qualifying' | 'race', basis: 'car' | 'team', signal?: AbortSignal) =>
     getJson<Champions>(`/api/v1/champions${q({ session, basis })}`, signal),

@@ -182,18 +182,19 @@ pub fn figure(gaps: &[(i32, f64)], scatter: f64, skill_sd: f64, at_least: usize)
         range: Z80 * (se * se / gaps.len() as f64 + skill_sd * skill_sd).sqrt(),
         change,
         from,
-        line: line(gaps, from, to),
+        line: line(gaps, from, to, WIDTH),
     })
 }
 
-/// The value at each Grand Prix of a straight line fitted around it, gaps far from the line weighing less (three rounds).
-fn line(gaps: &[(i32, f64)], from: i32, to: i32) -> Vec<f64> {
+/// The value at each Grand Prix of a straight line fitted around it (Gaussian weights of `width` Grands Prix), gaps far from the line
+/// weighing less (three rounds).
+pub(crate) fn line(gaps: &[(i32, f64)], from: i32, to: i32, width: f64) -> Vec<f64> {
     let fit = |x: f64, trust: &[f64]| -> f64 {
         // weighted least squares of a + b (n - x); a unit ridge on b keeps the ends steady
         let (mut s0, mut s1, mut s2, mut t0, mut t1) = (0.0, 0.0, 1.0, 0.0, 0.0);
         for ((n, v), w0) in gaps.iter().zip(trust) {
             let d = *n as f64 - x;
-            let w = w0 * (-0.5 * (d / WIDTH).powi(2)).exp();
+            let w = w0 * (-0.5 * (d / width).powi(2)).exp();
             s0 += w;
             s1 += w * d;
             s2 += w * d * d;
@@ -562,7 +563,7 @@ mod tests {
         let steady: Vec<(i32, f64)> = (1..=12).map(|n| (n, 0.2)).collect();
         let mut odd = steady.clone();
         odd[5].1 = 4.0;
-        let (a, b) = (line(&steady, 1, 12), line(&odd, 1, 12));
+        let (a, b) = (line(&steady, 1, 12, WIDTH), line(&odd, 1, 12, WIDTH));
         assert!(a.iter().zip(&b).all(|(x, y)| (x - y).abs() < 0.05), "{b:?}");
     }
 

@@ -139,6 +139,7 @@ GET /events/{event}/{part}
 GET /drivers/{id}              GET /constructors/{id}          GET /careers/{id}
 GET /typical-career            GET /fastest-drivers            GET /closest-grids
 GET /champions                 GET /champions/drivers/{id}     GET /rookies
+GET /dominant-cars             GET /seasons/{season}/dominant-car
 GET /teammate-pairs            GET /teammate-graph             GET /driver-compare
 GET /driver-swap               GET /driver-swap/{matrix | people | seasons/{season}}
 GET /driver-swap/simulation    GET /driver-swap/simulation/matrix

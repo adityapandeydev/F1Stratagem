@@ -366,7 +366,7 @@ impl Product for Champions {
         let exp = skills::experience_through(tx, &result_fps, latest_season)?;
         let mut laps = champion_pace::early_laps(data.root())?;
         laps.retain(|l| l.season < 1996);
-        let mut qualifying = champion_pace::early_qualifying(&laps, &exp)?;
+        let mut qualifying = champion_pace::early(&laps, &exp, false)?;
         qualifying.extend(champion_pace::modern_qualifying(tx, &list(&tq), &list(&car))?);
         let mut rows: Vec<GapRow> = tx
             .query(&format!("select {} from analysis.teammate_gaps where output_id = any($1) and {} and season < 2018 order by {}",

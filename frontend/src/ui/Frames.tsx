@@ -46,6 +46,7 @@ const SETS = {
   eras: () => [['figure', 425], ['lines', 597, 'How quick they were, year by year'], ['network', 791, 'The teammate graph']],
   'best-drives': () => [['figure', 809, undefined, 'Every season since 2018'], ['table', 661]],
   champions: () => [['figure', 549, 'How hard was it to win?', 'Their titles, with an average driver in their place'], ['lines', 754, 'How close the field was', 'Every season since 1950'], ['dots', 640, 'The title car']],
+  'dominant-cars': () => [['lanes', 1066, undefined, 'The car alone, its drivers taken out'], ['bars', 542, 'Who had the best car, and how alone it was'], ['lines', 622, undefined, 'The season as it happened'], ['dots', 770, 'Did the best car win?', 'Car and result']],
   driver: () => [['figure', 402, 'How hard was it to win?', 'Their titles, with an average driver in their place'], ['lines', 750, 'Their career, year by year'], ['lines', 692, 'How close the field was', 'Every season since 1950']],
   'cornering-style': () => [['lines', 957]],
   'driver-swap': () => [{ side: [['lanes', 890, undefined, 'Expected finishing position'], ['sides', 890, 'What he brings', 'Why']], cols: 'minmax(0,1.3fr) minmax(0,1fr)' }],

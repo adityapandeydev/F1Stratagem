@@ -1,0 +1,276 @@
+{
+  "$defs": {
+    "DominantCar": {
+      "additionalProperties": false,
+      "properties": {
+        "behind": {
+          "type": "number"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "behind",
+        "team",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "DominantCarsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "constructors": {
+          "type": "integer"
+        },
+        "constructors_of": {
+          "type": "integer"
+        },
+        "reigns": {
+          "items": {
+            "$ref": "#/$defs/DominantReign"
+          },
+          "type": "array"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/DominantSeason"
+          },
+          "type": "array"
+        },
+        "titles": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "constructors",
+        "constructors_of",
+        "reigns",
+        "seasons",
+        "titles"
+      ],
+      "type": "object"
+    },
+    "DominantLead": {
+      "additionalProperties": false,
+      "properties": {
+        "hi": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "hi",
+        "lo",
+        "x"
+      ],
+      "type": "object"
+    },
+    "DominantReign": {
+      "additionalProperties": false,
+      "properties": {
+        "car": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "to": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "car",
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "DominantSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "alike_share": {
+          "type": "number"
+        },
+        "as_driven": {
+          "type": "boolean"
+        },
+        "breakdowns": {
+          "type": "integer"
+        },
+        "car": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "cars": {
+          "items": {
+            "$ref": "#/$defs/DominantCar"
+          },
+          "type": "array"
+        },
+        "champion": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "champion_team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "constructors": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lead": {
+          "$ref": "#/$defs/DominantLead"
+        },
+        "middle": {
+          "$ref": "#/$defs/DominantLead"
+        },
+        "middle_place": {
+          "type": "integer"
+        },
+        "p_best": {
+          "type": "number"
+        },
+        "place": {
+          "type": "integer"
+        },
+        "qualifying": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DominantSession"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "race": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DominantSession"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "races": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "second": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "boolean"
+        },
+        "win_share": {
+          "type": "number"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "alike_share",
+        "as_driven",
+        "breakdowns",
+        "car",
+        "cars",
+        "champion",
+        "champion_team",
+        "constructors",
+        "lead",
+        "middle",
+        "middle_place",
+        "p_best",
+        "place",
+        "qualifying",
+        "race",
+        "races",
+        "season",
+        "second",
+        "starts",
+        "title",
+        "win_share",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "DominantSession": {
+      "additionalProperties": false,
+      "properties": {
+        "pct": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "pct",
+        "x"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/DominantCarsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "dominant-cars"
+}
