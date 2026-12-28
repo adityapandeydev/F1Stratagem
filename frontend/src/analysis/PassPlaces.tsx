@@ -11,7 +11,7 @@ import { Track } from '../components/Track'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventRaceEvents, PassPlaceTurn } from '../api/types/event-race-events'
 
-const ppSub = 'mb-2.5 text-muted text-[13px]'
+const ppSub = 'mb-2 text-muted text-[13px]'
 
 /** The circuit with a column where passes were made, as high as their number; the overtaking zones as a thin line beside the road. */
 export function PassMap({ map, zones, marks }: { map: CircuitMap; zones: 'drs' | 'straight_mode'; marks: Record<string, number> }) {
@@ -42,9 +42,9 @@ export function PassPlacesCard({ d, session }: { d: EventRaceEvents; session: 'r
   const zones = d.event.season >= 2026 ? 'straight_mode' as const : 'drs' as const
   const what = all ? `${p.layout.races} ${session}s on this layout, ${p.layout.first_season} to ${d.event.season}` : `the ${d.event.name}`
   return card(<>
-    <div className="gap-5.5 grid grid-cols-[minmax(0,1.6fr)_minmax(260px,1fr)] items-center [&&]:upto-860:grid-cols-[1fr]">
+    <div className="gap-6 grid grid-cols-[minmax(0,1.6fr)_minmax(260px,1fr)] items-center [&&]:upto-860:grid-cols-[1fr]">
       <div className="pp-map">
-        {map.status === 'loading' ? <div className="rounded-[14px] h-[min(460px,52vw)] bg-[color:var(--hatch,var(--panel))] [&&]:upto-860:h-[72vw]"/> : map.status === 'error' ? <Empty>No map of this layout.</Empty>
+        {map.status === 'loading' ? <div className="rounded-xl h-[min(460px,52vw)] bg-[color:var(--hatch,var(--panel))] [&&]:upto-860:h-[72vw]"/> : map.status === 'error' ? <Empty>No map of this layout.</Empty>
           : <PassMap map={map.data} zones={zones} marks={marks}/>}
       </div>
       <div className="pp-list">

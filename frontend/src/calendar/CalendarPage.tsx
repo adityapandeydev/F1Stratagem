@@ -44,21 +44,21 @@ export function CalendarPage() {
       <div>
         <p className="eyebrow">Calendar · {year ?? ''} season{run.length ? ahead ? ` · ${ahead} to go` : run.some(s => s.w.status === 'run') ? ' · complete' : ' · planned' : ''}</p>
         <h1 className="tracking-[-.045em]" id="calendar-title">The {year ?? ''} calendar</h1>
-        <p className="mt-2.5 max-w-[640px] text-muted text-[16px] leading-[1.5]">Every round of the season on the globe and weekend by weekend, with what changed from the calendar first published.</p>
+        <p className="mt-2 max-w-[640px] text-muted text-[16px] leading-[1.5]">Every round of the season on the globe and weekend by weekend, with what changed from the calendar first published.</p>
       </div>
       <div className="champ-actions gap-2 flex flex-wrap items-center justify-end relative z-3 [&&]:upto-1080:justify-start">
-        {year != null && cal.status === 'ok' && cal.data && <AddToCalendar year={cal.data.season} buttonClass="px-4.5 py-2.75 rounded-[14px] border border-line inline-flex items-center bg-surface text-ink no-underline text-[14.5px] font-semibold hover:border-muted gap-2.5 cursor-pointer"/>}
-        <Link className="px-4.5 py-2.75 rounded-[14px] border border-line inline-flex items-center bg-surface text-ink no-underline text-[14.5px] font-semibold hover:border-muted" to="/community">Fan calendars</Link>
-        <Link className="px-4.5 py-2.75 rounded-[14px] border border-transparent inline-flex items-center bg-transparent bg-(image:--tab-ink) text-tab-ink-text no-underline text-[14.5px] font-semibold shadow-(--tab-ink-shadow)" to="/calendar/build">Build your own</Link>
+        {year != null && cal.status === 'ok' && cal.data && <AddToCalendar year={cal.data.season} buttonClass="px-4 py-3 rounded-xl border border-line inline-flex items-center bg-surface text-ink no-underline text-[14.5px] font-semibold hover:border-muted gap-2 cursor-pointer"/>}
+        <Link className="px-4 py-3 rounded-xl border border-line inline-flex items-center bg-surface text-ink no-underline text-[14.5px] font-semibold hover:border-muted" to="/community">Fan calendars</Link>
+        <Link className="px-4 py-3 rounded-xl border border-transparent inline-flex items-center bg-transparent bg-(image:--tab-ink) text-tab-ink-text no-underline text-[14.5px] font-semibold shadow-(--tab-ink-shadow)" to="/calendar/build">Build your own</Link>
       </div>
     </header>
     {cal.status === 'loading' || year == null ? <Frames of="calendar"/>
       : cal.status === 'error' || !cal.data ? <Empty>No calendar published for {year} yet.</Empty>
       : <Fragment key={cal.data.season}>
         <Summary cal={cal.data} all={all}/>
-        <div className="gap-4.5 grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-stretch [&&]:upto-1100:grid-cols-[1fr]"><RouteGlobe all={all} year={cal.data.season}/><WeekendList cal={cal.data} all={all}/></div>
+        <div className="gap-4 grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-stretch [&&]:upto-1100:grid-cols-[1fr]"><RouteGlobe all={all} year={cal.data.season}/><WeekendList cal={cal.data} all={all}/></div>
         <WeekStrip all={all} venues={venues}/>
-        <div className="gap-4.5 grid grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] items-start [&&]:upto-1100:grid-cols-[1fr]"><Changes all={all}/><RouteNumbers all={all} year={cal.data.season}/></div>
+        <div className="gap-4 grid grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] items-start [&&]:upto-1100:grid-cols-[1fr]"><Changes all={all}/><RouteNumbers all={all} year={cal.data.season}/></div>
         <RouteShortest season={cal.data.season}/>
         <YourTurn all={all} year={cal.data.season}/>
       </Fragment>}

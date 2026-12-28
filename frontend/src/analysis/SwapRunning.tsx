@@ -17,10 +17,10 @@ export function SwapRunning({ car, team, season, number, driver, draws, waiting 
     return () => clearTimeout(t)
   }, [waiting])
   const n = PLACES + 1, band = (W - L - R) / n, bw = Math.min(band * .58, 26), room = H - T - B
-  return <div className="swap-running tint px-4 pt-4 pb-2 gap-2 rounded-[18px] border border-line grid bg-surface-2" style={colour(team, season)}>
-    <div className="swap-legend gap-4.5 flex items-center flex-wrap text-muted text-[12.5px]">
+  return <div className="swap-running tint px-4 pt-4 pb-2 gap-2 rounded-2xl border border-line grid bg-surface-2" style={colour(team, season)}>
+    <div className="swap-legend gap-4 flex items-center flex-wrap text-muted text-[12.5px]">
       <span className="tint"><i className="size-2.75 rounded-[3px] bg-(color:--series)"/>in the {car}</span>
-      <span className="px-3 py-1.5 ml-auto rounded-[10px] border border-line text-muted" role="status">
+      <span className="px-3 py-1.5 ml-auto rounded-lg border border-line text-muted" role="status">
         {long ? 'Other swaps are simulated first' : draws ? <>Running the season <b className="text-ink tabular-nums">{draws.toLocaleString('en')}</b> times<span className="swap-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></> : 'Looking it up'}</span>
     </div>
     <svg viewBox={`0 0 ${W} ${H}`} className="swap-svg overflow-visible w-full h-auto" aria-hidden="true">

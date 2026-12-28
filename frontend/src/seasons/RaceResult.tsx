@@ -49,8 +49,8 @@ type Best = { mark: string; name: string; sub: string; big: string; side?: strin
 
 /** The three best of a session as cards in their team's colour, the first one larger. */
 function Podium({ best, season }: { best: Best[]; season: number }) {
-  return <div className="gap-4 grid grid-cols-[1.55fr_1fr_1fr] upto-900:grid-cols-2 upto-560:gap-2.5">
-    {best.map((b, i) => <section key={i} style={colour(b.team, season)} className="tint px-6.5 py-5.5 rounded-[26px] border border-line flex flex-col relative overflow-hidden min-h-47.5 [background:linear-gradient(150deg,color-mix(in_srgb,var(--series)_48%,transparent),color-mix(in_srgb,var(--series)_7%,transparent)_62%),var(--glass)] light:[background:linear-gradient(150deg,color-mix(in_srgb,var(--series)_34%,transparent),color-mix(in_srgb,var(--series)_5%,transparent)_62%),var(--glass)] shadow-(--card-shadow) first:upto-900:col-span-2 upto-560:px-4.5 upto-560:py-4 upto-560:min-h-37">
+  return <div className="gap-4 grid grid-cols-[1.55fr_1fr_1fr] upto-900:grid-cols-2 upto-560:gap-2">
+    {best.map((b, i) => <section key={i} style={colour(b.team, season)} className="tint px-6 py-6 rounded-3xl border border-line flex flex-col relative overflow-hidden min-h-47.5 [background:linear-gradient(150deg,color-mix(in_srgb,var(--series)_48%,transparent),color-mix(in_srgb,var(--series)_7%,transparent)_62%),var(--glass)] light:[background:linear-gradient(150deg,color-mix(in_srgb,var(--series)_34%,transparent),color-mix(in_srgb,var(--series)_5%,transparent)_62%),var(--glass)] shadow-(--card-shadow) first:upto-900:col-span-2 upto-560:px-4 upto-560:py-4 upto-560:min-h-37">
       <p className="eyebrow [&&]:text-ink opacity-75">{b.mark}</p>
       <h2 className={`mt-2 font-[720] leading-[1.05] tracking-[-.035em] ${i ? 'text-[clamp(19px,1.75vw,25px)]' : 'text-[clamp(28px,2.9vw,42px)]'}`}>{b.name}</h2>
       <p className="mt-1 text-muted text-[14px] upto-560:text-[12.5px]">{b.sub}</p>
@@ -66,7 +66,7 @@ const ended = (c: Car) => c.place === 1 ? 'won the race' : c.place ? `finished $
 const names = (all: Car[]) => all.length > 3 ? `${all.length} drivers` : all.map(c => c.short).join(', ')
 
 function Fact({ label, children, sub }: { label: string; children: ReactNode; sub: ReactNode }) {
-  return <div className="px-5.5 py-3.75 min-w-0 border-line [&+&]:border-l upto-900:odd:border-l-0 upto-900:nth-[n+3]:border-t upto-560:px-4"><p className="eyebrow [&&]:text-[10.5px]">{label}</p>
+  return <div className="px-6 py-4 min-w-0 border-line [&+&]:border-l upto-900:odd:border-l-0 upto-900:nth-[n+3]:border-t upto-560:px-4"><p className="eyebrow [&&]:text-[10.5px]">{label}</p>
     <b className="mt-0.75 block text-[17px] font-[650] upto-560:text-[15px]">{children}</b><small className="text-muted text-[12.5px]">{sub}</small></div>
 }
 
@@ -77,7 +77,7 @@ function Facts({ cars, pole, sprint }: { cars: Car[]; pole?: { id: string; name:
   const made = (c: Car) => c.place && c.start ? c.start - c.place : 0, most = Math.max(0, ...cars.map(made)), movers = most ? cars.filter(c => made(c) === most) : []
   const out = cars.filter(c => c.mark === 'DNF' || c.mark === 'NC'), dsq = cars.filter(c => c.mark === 'DSQ').length, dns = cars.filter(c => c.mark === 'DNS').length
   const also = [dsq && `${dsq} disqualified`, dns && `${dns} did not start`].filter(Boolean).join(', ')
-  return <section className="rounded-[20px] border border-line grid grid-cols-4 bg-surface-2 upto-900:grid-cols-2" aria-label="The race in four facts">
+  return <section className="rounded-3xl border border-line grid grid-cols-4 bg-surface-2 upto-900:grid-cols-2" aria-label="The race in four facts">
     {pole ? <Fact label="Pole position" sub={first ? ended(first) : 'did not start the race'}>{pole.name}</Fact>
       : <Fact label={sprint ? 'First on the grid' : 'Pole position'} sub={front ? ended(front) : 'no grid published'}>{front?.name ?? '–'}</Fact>}
     <Fact label="Fastest lap" sub={quick ? <span className="text-(color:--fastest) font-bold">{quick.fastest_lap!.time}</span> : 'not published for this race'}>{quick ? fullName(quick.driver) : '–'}</Fact>
@@ -97,7 +97,7 @@ function GridToFlag({ cars, season }: { cars: Car[]; season: number }) {
   const slots = [...new Set(cars.map(slot))].filter(s => s != null).sort((a, b) => a - b), n = Math.max(cars.length, last + pits.length)
   const far = Math.max(1, ...cars.map(c => c.behind ?? 0)), lapped = cars.some(c => c.down > 0), lap = cars.some(c => c.rows.some(r => r.fastest_lap?.time))
   const cols = { '--cols': `44px minmax(150px,1fr) minmax(0,2.1fr) 58px${lap ? ' 88px' : ''} 60px` } as CSSProperties
-  const row = 'px-4.5 gap-x-2.5 grid items-center grid-cols-(--cols) upto-700:px-2.5 upto-700:gap-x-2 upto-700:grid-cols-[23px_minmax(0,1fr)_32px_28px]'
+  const row = 'px-4 gap-x-2 grid items-center grid-cols-(--cols) upto-700:px-2 upto-700:gap-x-2 upto-700:grid-cols-[23px_minmax(0,1fr)_32px_28px]'
   return <div data-least="980" className="[--row:35px] [--lines:236px] upto-1080:[--lines:150px] upto-700:[--row:46px] upto-700:[--lines:72px]" style={cols}>
     <div className={`${row} ml-(--lines) mb-2 relative`}>
       <span className={`${HEAD} absolute -left-(--lines)`}>Grid</span><span className={HEAD}>Finish</span><span/>
@@ -115,13 +115,13 @@ function GridToFlag({ cars, season }: { cars: Car[]; season: number }) {
         const r = c.rows[0], best = c.rows.map(x => x.fastest_lap).find(l => l?.time), change = c.place && c.start ? c.start - c.place : null, out = !c.place
         const p = i === 0 ? 0 : c.down ? 1 : c.behind != null ? c.behind / far * (lapped ? .94 : 1) : null
         return <li key={i} style={colour(r.constructor.name, season)} onPointerEnter={() => setOn(i)} className="tint h-(--row) py-0.5">
-          <div className={`${row} h-full rounded-[10px] transition-colors duration-150 ${on === i ? 'bg-surface-hover' : i < 3 ? 'bg-surface' : 'bg-surface-2'}`}
+          <div className={`${row} h-full rounded-lg transition-colors duration-150 ${on === i ? 'bg-surface-hover' : i < 3 ? 'bg-surface' : 'bg-surface-2'}`}
             {...tip({ who: c.name, side: c.team, rows: [['Started', c.grid === 0 ? 'Pit lane' : c.grid ? ordinal(c.grid) : 'not published'], ['Laps', r.laps ?? '–'], ...(best ? [['Best lap', best.time!] as const] : []), ['Result', c.says]] })}>
             <b className={`text-[14px] tabular-nums ${i < 3 ? 'font-[750]' : 'font-semibold'} ${out ? 'text-muted upto-700:text-[10.5px]' : ''}`}>{c.mark}</b>
-            <span className={`gap-2.5 flex items-center min-w-0 upto-700:gap-1.5 ${out ? 'opacity-65 upto-700:col-span-2' : ''}`}><i className="flex-none w-1 h-4 rounded-[2px] bg-(--series) upto-700:h-7"/>
+            <span className={`gap-2 flex items-center min-w-0 upto-700:gap-2 ${out ? 'opacity-65 upto-700:col-span-2' : ''}`}><i className="flex-none w-1 h-4 rounded-[2px] bg-(--series) upto-700:h-7"/>
               <span className="min-w-0 grid"><span className={`truncate text-[14px] ${i < 3 ? 'font-bold' : 'font-semibold'}`}>{c.rows.map((x, k) => <span key={k}>{k > 0 && ' / '}<Link className="hover:underline underline-offset-3" to={`/history/drivers/${x.driver.id}`}>{c.rows.length > 1 ? x.driver.family_name : <><span className="upto-700:hidden">{x.driver.given_name} </span>{x.driver.family_name}</>}</Link></span>)}</span>
                 <small className="hidden truncate text-muted text-[11.5px] tabular-nums upto-700:block">{c.says}</small></span></span>
-            {p != null ? <span className="gap-2.5 flex items-center upto-700:hidden"><i className="flex-none h-1.5 min-w-0.75 rounded-[3px] bg-(--series) opacity-85" style={{ width: `calc((100% - 150px) * ${p.toFixed(4)})` }}/>
+            {p != null ? <span className="gap-2 flex items-center upto-700:hidden"><i className="flex-none h-1.5 min-w-0.75 rounded-[3px] bg-(--series) opacity-85" style={{ width: `calc((100% - 150px) * ${p.toFixed(4)})` }}/>
               <span className={`truncate text-[13px] tabular-nums ${i ? 'font-[550]' : 'font-bold'}`}>{c.says}</span></span>
               : <span className="truncate text-muted text-[13px] upto-700:hidden">{c.says}</span>}
             <b className={`text-right text-[13px] tabular-nums ${change ? change > 0 ? 'text-better' : 'text-worse' : 'text-quiet'} ${out ? 'upto-700:hidden' : ''}`}>{change == null ? '' : change ? <>{change > 0 ? '▲' : '▼'} {Math.abs(change)}</> : 'same'}</b>
@@ -168,7 +168,7 @@ export function QualifyingResult({ season, keyed, link }: At) {
         <thead><tr><th>Pos</th><th>Driver</th><th>Team</th>{parts.map(q => <th key={q}>{parts.length === 1 ? 'Time' : q.toUpperCase()}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => <tr key={r.driver.id + i} className="standing-row tint" style={colour(r.constructor.name, season)}>
           <td>{r.position ?? '–'}</td>
-          <td><div className="gap-2.25 flex items-center font-[650]"><i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>{fullName(r.driver)}</div></td>
+          <td><div className="gap-2 flex items-center font-[650]"><i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>{fullName(r.driver)}</div></td>
           <td>{teamDisplayName(r.constructor.name, season)}</td>
           {parts.map(q => <td key={q}>{r[q] ?? '–'}</td>)}
         </tr>)}</tbody>

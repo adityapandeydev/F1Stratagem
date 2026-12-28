@@ -12,11 +12,11 @@
 @keyframes acct-draw { to { stroke-dashoffset: 0; } }
 
 /* signing in and creating an account: what an account is for beside the form (the side folds away on narrow screens) */
-dialog.acct[data-split] .acct-main { padding: 34px 36px 26px; }
-dialog.acct[data-split] .acct-head { justify-items: start; text-align: left; margin-bottom: 18px; padding-right: 36px; }
+dialog.acct[data-split] .acct-main { padding: 32px 32px 24px; }
+dialog.acct[data-split] .acct-head { justify-items: start; text-align: left; margin-bottom: 16px; padding-right: 32px; }
 dialog.acct[data-split] .acct-tabs { max-width: none; }
 @media (max-width: 760px) {
-  dialog.acct[data-split] .acct-main { padding: 26px 24px 20px; }
+  dialog.acct[data-split] .acct-main { padding: 24px 24px 16px; }
 }
 
 /* signed in: the account panel under the account button (a click outside or Esc closes it) */

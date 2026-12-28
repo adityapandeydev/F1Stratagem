@@ -33,7 +33,7 @@ export function StraightCorner({ rows, year, middle, left, right }: { rows: Trad
   const who = (r: Trade) => <span className={`pace-team min-w-0 [&&]:font-[650] ${thin ? 'text-[13px]' : 'text-[14px]'}`}><i className="flex-none"/><span className="truncate">{r.name}</span>{r.small && <small className="truncate upto-1100:hidden">{r.small}</small>}</span>
   const names = thin ? 'grid-cols-[150px_minmax(0,1fr)] upto-1100:grid-cols-[64px_minmax(0,1fr)]' : 'grid-cols-[128px_minmax(0,1fr)]'
   const total = Math.max(1, straight.length * h)
-  return <div className={`mt-6 grid ${measured.length ? 'grid-cols-[minmax(0,1.35fr)_minmax(60px,.36fr)_minmax(0,1fr)] upto-700:grid-cols-[minmax(0,1fr)] upto-700:gap-7' : ''}`}>
+  return <div className={`mt-6 grid ${measured.length ? 'grid-cols-[minmax(0,1.35fr)_minmax(60px,.36fr)_minmax(0,1fr)] upto-700:grid-cols-[minmax(0,1fr)] upto-700:gap-6' : ''}`}>
     <section>
       <div className={`grid ${names} gap-x-3`}><div className="col-span-2 relative">{head(left)}
         <small className={`absolute bottom-0 text-[11.5px] text-muted ${thin ? 'left-[162px] upto-1100:left-[76px]' : 'left-[140px]'} right-0`}><span className="absolute bottom-0 -translate-x-1/2 whitespace-nowrap" style={{ left: `${at(middle.at)}%` }}>{middle.label}</span></small></div></div>

@@ -36,7 +36,7 @@ export function HowHardCard({ data, picks }: { data: Champions; picks: Picked[] 
   return <Card eyebrow={every ? `Every title since ${first}, hardest first` : 'Their titles, with an average driver in their place'} title="How hard was it to win?" table={oddsTable(every ? data.odds.titles : picks.flatMap(p => p.d.odds?.titles ?? []))}
     actions={<Segments label="Titles" options={['These drivers', 'Every title'] as const} value={view} change={setView}/>}>
     {every ? <EveryTitle titles={data.odds.titles}/>
-      : <div className="gap-2.5 grid upto-900:grid-cols-1!" style={{ gridTemplateColumns: `repeat(${picks.length}, minmax(0, 1fr))` }}>
+      : <div className="gap-2 grid upto-900:grid-cols-1!" style={{ gridTemplateColumns: `repeat(${picks.length}, minmax(0, 1fr))` }}>
         {picks.map(p => <Tile key={p.d.driver.id} p={p} wide={one} hardest={hardest != null && p.d.odds?.car_share === hardest}/>)}</div>}
     <Key/>
     <Notes data={data} titles={every ? data.odds.titles : picks.flatMap(p => p.d.odds?.titles ?? []).sort((a, b) => a.season - b.season)} filters/>
@@ -57,24 +57,24 @@ const Notes = ({ data, titles, filters }: { data: Champions; titles: Title[]; fi
 
 function Key() {
   const i = '[&_i]:inline-block [&_i]:size-3 [&_i]:mr-1.75 [&_i]:rounded-[3px] [&_i]:align-[-1px]'
-  return <p className={`gap-x-5 gap-y-2 mt-3.5 flex flex-wrap text-muted text-[12.5px] ${i}`}><span><i className="bg-ink opacity-35"/>pale: the car still wins the title</span>
+  return <p className={`gap-x-6 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px] ${i}`}><span><i className="bg-ink opacity-35"/>pale: the car still wins the title</span>
     <span><i className="bg-ink"/>full: the average driver wins it</span><span>a short bar is a hard title</span></p>
 }
 
 function Tile({ p, wide, hardest }: { p: Picked; wide?: boolean; hardest?: boolean }) {
   const o = p.d.odds, ts = o?.titles.filter(t => t.car != null) ?? []
-  return <div className={`${TONE} px-4.5 pt-4 pb-3.5 rounded-[18px] border border-line border-l-4 border-l-(--c) bg-surface-2`} style={tone(p)}>
+  return <div className={`${TONE} px-4 pt-4 pb-3 rounded-2xl border border-line border-l-4 border-l-(--c) bg-surface-2`} style={tone(p)}>
     <div className="gap-2 min-h-6 flex items-center justify-between"><small className="text-muted text-[13px]">{p.d.driver.name} · {ts.length ? `${ts.length} title${ts.length > 1 ? 's' : ''} measured` : 'no title measured'}</small>
-      {hardest && <span className="px-2.25 py-0.75 rounded-[99px] bg-[color-mix(in_srgb,var(--c)_22%,transparent)] text-[11px] font-bold">hardest</span>}</div>
+      {hardest && <span className="px-2 py-0.75 rounded-[99px] bg-[color-mix(in_srgb,var(--c)_22%,transparent)] text-[11px] font-bold">hardest</span>}</div>
     {o && ts.length > 0 && <div className={wide ? 'gap-x-12 grid grid-cols-[1fr_1.4fr] items-center upto-900:grid-cols-1' : ''}>
       <div>
         <b className="block mt-2 mb-0.5 text-[34px] font-[760] tracking-[-.03em] leading-none">{o.car.toFixed(1)} of {o.measured}</b>
         <p className="text-muted text-[12.5px] leading-[1.45]">title{o.measured > 1 ? 's' : ''} their car would still have won with an average driver in their place</p>
-        <p className="mt-3 pt-2.5 border-t border-line text-muted text-[12.5px] leading-[1.45]"><b className="text-ink text-[15px]">{o.seat.toFixed(1)} of {o.measured}</b> won by that average driver, not by the teammate</p>
+        <p className="mt-3 pt-2 border-t border-line text-muted text-[12.5px] leading-[1.45]"><b className="text-ink text-[15px]">{o.seat.toFixed(1)} of {o.measured}</b> won by that average driver, not by the teammate</p>
       </div>
-      <div className="mt-4 gap-1.5 h-33 flex items-end">{ts.map(t => <div key={t.season} className="gap-1.25 flex-1 min-w-0 grid justify-items-center text-muted text-[11px]" {...tip(told(t, String(t.season), teamDisplayName(t.team.name, t.season)))}>
+      <div className="mt-4 gap-2 h-33 flex items-end">{ts.map(t => <div key={t.season} className="gap-1 flex-1 min-w-0 grid justify-items-center text-muted text-[11px]" {...tip(told(t, String(t.season), teamDisplayName(t.team.name, t.season)))}>
         <b className="text-ink text-[12px] tabular-nums">{chance(t.car!)}</b>
-        <span className="w-full max-w-11.5 h-23 rounded-[7px] relative overflow-hidden bg-[color-mix(in_srgb,var(--muted)_14%,transparent)]">
+        <span className="w-full max-w-11.5 h-23 rounded-lg relative overflow-hidden bg-[color-mix(in_srgb,var(--muted)_14%,transparent)]">
           <i className="absolute inset-x-0 bottom-0 bg-[color-mix(in_srgb,var(--c)_45%,transparent)]" style={{ height: t.car! * 100 + '%' }}/><em className="absolute inset-x-0 bottom-0 bg-(--c)" style={{ height: t.seat! * 100 + '%' }}/></span>
         {t.season}</div>)}</div>
     </div>}
@@ -87,15 +87,15 @@ function EveryTitle({ titles }: { titles: Title[] }) {
   const list = titles.filter(t => t.car != null).sort((a, b) => a.car! - b.car! || a.season - b.season)
   return <div>
     {list.slice(0, all ? undefined : FIRST_ROWS).map((t, i) => <div key={t.season} {...tip(told(t, t.driver.name, `${teamDisplayName(t.team.name, t.season)} · ${t.season}`))} style={colour(t.team.name, t.season)}
-      className={`${TEAM_TONE} p-2 gap-3.5 rounded-[10px] grid grid-cols-[28px_230px_minmax(0,1fr)_70px_150px] items-center border-t border-line first:border-t-0 text-[14px] hover:bg-surface-hover upto-640:gap-2.5 upto-640:grid-cols-[24px_minmax(0,1.2fr)_minmax(0,1fr)_46px] upto-640:text-[13px]`}>
+      className={`${TEAM_TONE} p-2 gap-3 rounded-lg grid grid-cols-[28px_230px_minmax(0,1fr)_70px_150px] items-center border-t border-line first:border-t-0 text-[14px] hover:bg-surface-hover upto-640:gap-2 upto-640:grid-cols-[24px_minmax(0,1.2fr)_minmax(0,1fr)_46px] upto-640:text-[13px]`}>
       <span className="text-right text-muted font-bold">{i + 1}</span>
       <span className="min-w-0"><b>{t.season}</b> <span className="upto-640:hidden">{t.driver.name}</span><span className="hidden upto-640:inline">{surname(t.driver.name)}</span>
         <small className="block text-muted text-[12px]">{teamDisplayName(t.team.name, t.season)}</small></span>
-      <span className="h-3.5 rounded-[7px] relative overflow-hidden bg-[color-mix(in_srgb,var(--muted)_14%,transparent)]">
+      <span className="h-3.5 rounded-lg relative overflow-hidden bg-[color-mix(in_srgb,var(--muted)_14%,transparent)]">
         <i className="absolute inset-y-0 left-0 bg-[color-mix(in_srgb,var(--c)_45%,transparent)]" style={{ width: t.car! * 100 + '%' }}/><em className="absolute inset-y-0 left-0 bg-(--c)" style={{ width: t.seat! * 100 + '%' }}/></span>
       <b className="text-right tabular-nums">{chance(t.car!)}</b>
       <small className="text-right text-muted text-[12.5px] tabular-nums upto-640:hidden">average driver {chance(t.seat!)}</small></div>)}
     {!all && list.length > FIRST_ROWS && <button type="button" onClick={() => setAll(true)}
-      className="px-4.5 py-2.25 mx-auto mt-3.5 rounded-[99px] border border-line block bg-surface text-ink text-[13px] font-[650] cursor-pointer hover:bg-pressed">Show all {list.length} titles</button>}
+      className="px-4 py-2 mx-auto mt-3 rounded-[99px] border border-line block bg-surface text-ink text-[13px] font-[650] cursor-pointer hover:bg-pressed">Show all {list.length} titles</button>}
   </div>
 }

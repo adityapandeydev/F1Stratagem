@@ -16,7 +16,7 @@ import type { SeasonCorneringStyle } from '../api/types/season-cornering-style'
 import { usePhone } from '../ui/phone'
 import { LEVEL_M, ThroughCorner, steps, type StylePair, type StyleRow } from './ThroughCorner'
 
-const cstCard = 'gap-3.5 grid content-start'
+const cstCard = 'gap-3 grid content-start'
 const cstLabel = 'text-[12px] font-bold fill-(color:--series)'
 
 type Session = 'qualifying' | 'sprint_qualifying'
@@ -101,7 +101,7 @@ function CloseUp({ d, year, session }: { d: EventCorneringStyle; year: number; s
   const shade = steps(pair.map(p => p.driver))
   const sec = d.sections[Math.min(at, d.sections.length - 1)]
   const labels = d.sections.map(sectionLabel)
-  const head = <div className="cst-closeup-bar gap-2.5 flex flex-wrap items-center">
+  const head = <div className="cst-closeup-bar gap-2 flex flex-wrap items-center">
     <div className="analysis-pickers"><ChampionshipPicker docked={false} label="Team" caption={teamDisplayName(pair[0].driver.team.name, year)} value={pair[0].driver.team.id}
       options={pairs.map(([a, b]) => ({ id: a.driver.team.id, label: teamDisplayName(a.driver.team.name, year), detail: `${a.driver.code} · ${b.driver.code}` }))} onChange={setTeam}/></div>
     <Segments label="Corner" options={labels} value={labels[d.sections.indexOf(sec)]} change={v => setAt(labels.indexOf(v))}/>

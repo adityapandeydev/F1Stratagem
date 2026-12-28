@@ -13,11 +13,11 @@ export type PassOrder = typeof PASS_ORDERS[number]
 
 const net = (d: Driver) => d.passes_made - d.passes_lost
 const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v)
-const row = 'grid items-center gap-x-3 px-3 -mx-3 rounded-[12px] grid-cols-[150px_minmax(0,1fr)_56px] upto-560:grid-cols-[52px_minmax(0,1fr)_50px] upto-560:gap-x-2'
+const row = 'grid items-center gap-x-3 px-3 -mx-3 rounded-xl grid-cols-[150px_minmax(0,1fr)_56px] upto-560:grid-cols-[52px_minmax(0,1fr)_50px] upto-560:gap-x-2'
 const lane = 'relative self-stretch mx-8.5 upto-560:mx-6'
 
 function Leader({ label, d, year, big, say }: { label: string; d: Driver; year: number; big: string; say: string }) {
-  return <div style={colour(d.driver.team.name, year)} className="tint min-w-0 px-4 py-3 rounded-[18px] border border-line bg-[radial-gradient(ellipse_120%_120%_at_100%_0,color-mix(in_srgb,var(--series)_22%,transparent),transparent_65%)] bg-surface-2">
+  return <div style={colour(d.driver.team.name, year)} className="tint min-w-0 px-4 py-3 rounded-2xl border border-line bg-[radial-gradient(ellipse_120%_120%_at_100%_0,color-mix(in_srgb,var(--series)_22%,transparent),transparent_65%)] bg-surface-2">
     <small className="text-[10.5px] font-bold tracking-[.12em] uppercase text-muted">{label}</small>
     <p className="mt-0.5 flex items-baseline justify-between"><span className="text-[38px] font-extralight tracking-[-.045em] leading-[1.15] tabular-nums">{big}</span><span className="pace-team [&&]:font-bold"><i/>{d.driver.code}</span></p>
     <p className="text-[12px] text-muted">{say}</p></div>

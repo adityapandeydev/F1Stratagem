@@ -29,7 +29,7 @@ import type { RaceSummary } from '../api/types/season-races'
 import { tip } from '../ui/tip'
 
 const reH = 'mb-2 text-[13px] tracking-[.06em] uppercase text-muted'
-const reListLi = 'gap-x-2.5 gap-y-1 flex flex-wrap items-baseline text-[13.5px]'
+const reListLi = 'gap-x-2 gap-y-1 flex flex-wrap items-baseline text-[13.5px]'
 
 const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v)
 
@@ -99,8 +99,8 @@ function RaceOvertaking({ year, round, session }: { year: number; round: number;
   const team = (code: string) => d.drivers.find(r => r.driver.code === code)?.driver.team.name
   const mine = focus ? d.passes.filter(p => p.passer === focus || p.passed === focus) : []
   const pick = (c: string) => setFocus(focus === c ? '' : c)
-  const passList = focus && <div className="pt-3 mt-3.5 border-t border-t-line"><h3 className={reH}>{focus}: every pass</h3>
-    {mine.length === 0 ? <Empty>No passes on track either way.</Empty> : <ol className="gap-1.5 grid">{mine.map((p, k) => <li className={reListLi} key={k}>
+  const passList = focus && <div className="pt-3 mt-3 border-t border-t-line"><h3 className={reH}>{focus}: every pass</h3>
+    {mine.length === 0 ? <Empty>No passes on track either way.</Empty> : <ol className="gap-2 grid">{mine.map((p, k) => <li className={reListLi} key={k}>
       <span className="pit-n">lap {p.lap}</span>
       {p.passer === focus ? <span>passed <span className="pace-team tint" style={colour(team(p.passed), year) as CSSProperties}><i/>{p.passed}</span> for P{p.position}</span>
         : <span>passed by <span className="pace-team tint" style={colour(team(p.passer), year) as CSSProperties}><i/>{p.passer}</span>, down to P{p.position + 1}</span>}
@@ -108,7 +108,7 @@ function RaceOvertaking({ year, round, session }: { year: number; round: number;
   return <>
     <Card className="champ-full" eyebrow="Each driver's race" title="Grid, lap one, flag" table={view === 'Chart' ? gridFlagTable(d) : undefined}
       actions={<><span className="pit-n mr-1.5 text-[11.5px]">{d.passes.length} passes on track · × did not finish</span><Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/></>}>
-      {view === 'Chart' ? <div data-least="1100" className="gap-7 grid grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] items-start [&&]:upto-1100:grid-cols-[1fr]"><GridFlag d={d} year={year} focus={focus} pick={pick}/><PassBars d={d} year={year} focus={focus} pick={pick}/></div>
+      {view === 'Chart' ? <div data-least="1100" className="gap-6 grid grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] items-start [&&]:upto-1100:grid-cols-[1fr]"><GridFlag d={d} year={year} focus={focus} pick={pick}/><PassBars d={d} year={year} focus={focus} pick={pick}/></div>
         : <div className="tg-table-wrap"><table className="tg-table">
         <thead><tr><th>Driver</th><th>Grid</th><th>Lap 1</th><th>Finish</th><th>At the start</th><th>Passes made</th><th>Passed</th><th/></tr></thead>
         <tbody>{d.drivers.map(r => { const g = r.lap1 == null ? null : (r.grid ?? d.starters) - r.lap1
@@ -118,7 +118,7 @@ function RaceOvertaking({ year, round, session }: { year: number; round: number;
             <td className="fl-num">{r.cause ? <span className="pit-n" {...tip({ who: r.driver.code, side: r.cause_group === 'dns' ? 'did not start' : r.cause_group === 'dsq' ? 'disqualified' : 'stopped', text: r.cause })}>{r.cause_group === 'dns' ? 'DNS' : r.cause_group === 'dsq' ? 'DSQ' : 'out'}</span> : r.finish ?? '–'}</td>
             <td className={'fl-num' + (g != null && g > 0 ? ' re-up' : g != null && g < 0 ? ' re-down' : '')}>{g == null ? '–' : signed(g)}</td>
             <td className="fl-num">{r.passes_made || '–'}</td><td className="fl-num">{r.passes_lost || '–'}</td>
-            <td><button type="button" className="px-2.5 py-0.5 rounded-pill border border-line bg-transparent text-muted text-[12px] [font-weight:inherit] cursor-pointer enabled:cursor-pointer aria-pressed:text-ink aria-pressed:font-bold" aria-pressed={focus === r.driver.code} onClick={() => setFocus(focus === r.driver.code ? '' : r.driver.code)}>{focus === r.driver.code ? 'Hide' : 'Show'} passes</button></td>
+            <td><button type="button" className="px-2 py-0.5 rounded-pill border border-line bg-transparent text-muted text-[12px] [font-weight:inherit] cursor-pointer enabled:cursor-pointer aria-pressed:text-ink aria-pressed:font-bold" aria-pressed={focus === r.driver.code} onClick={() => setFocus(focus === r.driver.code ? '' : r.driver.code)}>{focus === r.driver.code ? 'Hide' : 'Show'} passes</button></td>
           </tr> })}</tbody></table></div>}
       {passList}
       <Method m={passesRace}/>

@@ -19,7 +19,7 @@
 :root[data-theme=light] .analysis .tint { --series: var(--team-light); }
 .pace-controls label { display: grid; gap: 6px; }
 .pace-controls label > span { color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
-.pace-team { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; white-space: nowrap; }
+.pace-team { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
 .pace-team i { width: 3px; height: 16px; border-radius: 2px; background: var(--series); }
 .pace-team small { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 11.5px; }
 @keyframes bar-grow { from { transform: scaleX(0); } }
@@ -28,7 +28,7 @@
 .pace-lines .axis { fill: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .06em; }
 .pace-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .pace-legend i { width: 8px; height: 8px; border-radius: 2px; background: var(--k, var(--series)); }
-.pace-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+.pace-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 12px; color: var(--muted); }
 .pace-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--section-gap); }
 @media (max-width: 1180px) { .pace-pair { grid-template-columns: 1fr; } }
 
@@ -38,7 +38,7 @@
 :root[data-theme=light] .tip-layer { --c-soft: #d4213a; --c-medium: #c99a00; --c-hard: #9aa3ad; --c-intermediate: #23964a; --c-wet: #1f63c6; --c-unknown: #8a93a3; }
 :is(.analysis, .tip-layer) .c-soft { --compound: var(--c-soft); } :is(.analysis, .tip-layer) .c-medium { --compound: var(--c-medium); } :is(.analysis, .tip-layer) .c-hard { --compound: var(--c-hard); }
 :is(.analysis, .tip-layer) .c-intermediate { --compound: var(--c-intermediate); } :is(.analysis, .tip-layer) .c-wet { --compound: var(--c-wet); } :is(.analysis, .tip-layer) .c-unknown { --compound: var(--c-unknown); }
-.story-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: var(--section-gap); }
+.story-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: var(--section-gap); }
 .story-chips button.on { border-color: var(--series); background: color-mix(in srgb, var(--series) 18%, transparent); }
 
 /* tyre labels: three letters, one size, outlined in the compound's colour; a used set is hatched */
@@ -65,7 +65,7 @@
 .pit-n { color: var(--muted); font-size: 11.5px; }
 
 /* tyre degradation */
-.wear-group + .wear-group { margin-top: 18px; }
+.wear-group + .wear-group { margin-top: 16px; }
 .wear-list li { display: grid; grid-template-columns: minmax(130px, 1fr) 48px minmax(150px, 1.1fr) minmax(140px, 2fr) 64px 64px; align-items: center; gap: 12px; font-size: 13px; }
 .wear-laps, .wear-list li > small { color: var(--muted); font-size: 11.5px; }
 @media (max-width: 760px) { .wear-list li { grid-template-columns: 70px 48px minmax(0, 1fr) 60px; } .wear-laps, .wear-list li > small, .wear-list .pace-team small { display: none; } }
@@ -84,7 +84,7 @@
 .cpx-kind-straight { stroke: #338ced; color: #338ced; } .cpx-kind-flat { stroke: #8fc1f5; color: #8fc1f5; }
 
 /* car profile: the lap's leaders beside its make-up */
-.cpx-sub { margin: 26px 0 8px; }
+.cpx-sub { margin: 24px 0 8px; }
 .cpx-won b { text-align: right; }
 
 /* car profile: time lost in each kind of section */
@@ -143,8 +143,8 @@
   font-size: 12px; font-weight: 650; letter-spacing: 0; }
 .swap-pick .swap-year .round-options { grid-template-columns: repeat(4, minmax(0, 1fr)); width: 260px; }
 .swap-pick .swap-year .round-options button { justify-content: center; }
-.swap-card { display: grid; gap: 18px; align-content: start; }
-.swap-legend > span.tint { display: inline-flex; align-items: center; gap: 7px; }
+.swap-card { display: grid; gap: 16px; align-content: start; }
+.swap-legend > span.tint { display: inline-flex; align-items: center; gap: 8px; }
 .swap-legend i.ring { border: 1.5px dashed var(--series); }
 .swap-svg .grid { stroke: var(--line); }
 .swap-svg .axis { fill: var(--muted); font-size: 10.5px; font-weight: 600; }
@@ -163,7 +163,7 @@
 .swap-dots i { font-style: normal; animation: swap-dot 1.2s ease-in-out infinite; }
 .swap-dots i:nth-child(2) { animation-delay: .18s; } .swap-dots i:nth-child(3) { animation-delay: .36s; }
 .swap-rise path { transform-box: fill-box; transform-origin: bottom; animation: swap-up .55s cubic-bezier(.2, .8, .25, 1) calc(var(--k) * 18ms) both; }
-.swap-tile .swap-wait { display: block; width: 84px; height: 28px; margin: 5px 0; border-radius: 9px; }
+.swap-tile .swap-wait { display: block; width: 84px; height: 28px; margin: 5px 0; border-radius: 8px; }
 .swap-wait, .swap-matrix button.swap-wait:disabled { background: var(--sk) fixed; background-size: 220vw 100%; animation: sk-sweep 1.8s ease-in-out infinite; }
 .swap-landed { animation: swap-land .45s cubic-bezier(.2, .8, .25, 1); }
 @keyframes swap-spring { 0% { transform: scaleY(.05); } 7% { transform: scaleY(1); } 16% { transform: scaleY(.84); } 60%, 100% { transform: scaleY(.05); } }
@@ -215,10 +215,10 @@
 .ov-bars li > .fl-num, .ov-bars li > b { text-align: right; }
 
 /* teammates */
-.tw-team { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+.tw-team { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
 .tw-who { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 @media (max-width: 760px) { .tw-team { display: none; } }
-.du-head > span:first-child { display: inline-flex; align-items: center; gap: 7px; }
+.du-head > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
 .du-ahead-row i.none { background: none; box-shadow: inset 0 0 0 1px var(--muted); }
 
 /* consistency: the same rows as the traffic chart */
@@ -298,7 +298,7 @@
 .analysis .cf-matrix .cf-circuit { padding: 0 1px 8px; text-align: center; }
 .cf-circuit .circuit-drawing { aspect-ratio: 1; margin: 0 0 6px; }
 .cf-tile .circuit-drawing { aspect-ratio: 1; margin: 0; }
-.cf-asks .dir-foot { margin: 14px 0 24px; }
+.cf-asks .dir-foot { margin: 12px 0 24px; }
 .cf-like .circuit-drawing { aspect-ratio: 1.3; margin: 0 0 6px; }
 .analysis .cf-outcome th { text-align: left; }
 .analysis .cf-outcome td.fl-num { width: 7%; font-weight: 700; }

@@ -48,7 +48,7 @@ export function SeasonStrip({ rows, venues, rules, view, shared, target, picked,
     {answers && <div className={`${line} h-15 mt-1 items-end`} aria-hidden="true">{answers.map(f => f.add != null && <i key={f.weekend} className={`mx-0.5 rounded-[3px] ${best.has(f.weekend) ? 'bg-better' : f.add <= least + 1 ? 'bg-[color-mix(in_srgb,var(--better)_55%,transparent)]' : 'bg-ink-34'}`} style={{ gridColumn: f.weekend + 1, height: `${alike ? 30 : Math.max(7, Math.max(0, f.add) / top * 100)}%` }}/>)}</div>}
     <div className="relative mt-2">
       <AnimatePresence initial={false}>{rows.map((row, y) => <motion.div key={row.year} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: .42, ease: [.23, .75, .22, 1] }} className="overflow-clip [overflow-clip-margin:6px]">
-        <div className={`${line} ${y ? 'pt-2.5' : ''}`}>
+        <div className={`${line} ${y ? 'pt-2' : ''}`}>
           <p className="self-center text-[13.5px] font-[650] upto-700:text-[12px]">Year {row.year}{fresh === row.year && <small className="block text-better text-[11.5px] font-bold">new row</small>}</p>
           {WEEKENDS.map(w => { const id = at[y].get(w), f = answers?.[w - 1]
             if (!id) { const closed = f ? f.add == null : open ? !open.has(w) : false, on = target === w && !answers
@@ -69,7 +69,7 @@ export function SeasonStrip({ rows, venues, rules, view, shared, target, picked,
               <b className="self-end [writing-mode:vertical-rl] rotate-180 whitespace-nowrap font-[720] leading-[1.35] max-h-full overflow-hidden" style={{ fontSize: name.size }}>{name.text}</b>
             </button> })}
         </div></motion.div>)}</AnimatePresence>
-      {through.length > 0 && <div className={`${line} absolute -inset-y-1 inset-x-0 pointer-events-none`}>{through.map(w => <i key={w} className="-mx-0.75 rounded-[11px] border-2 border-ink" style={{ gridColumn: w + 1, gridRow: 1 }}/>)}</div>}
+      {through.length > 0 && <div className={`${line} absolute -inset-y-1 inset-x-0 pointer-events-none`}>{through.map(w => <i key={w} className="-mx-0.75 rounded-xl border-2 border-ink" style={{ gridColumn: w + 1, gridRow: 1 }}/>)}</div>}
     </div>
     <div className={`${line} mt-2 min-h-7`}>{marks.map(m => <span key={m.text + m.from} className={`-mx-px border-t border-line pt-1 text-center text-[11.5px] whitespace-nowrap justify-self-stretch flex justify-center ${m.tone ?? 'text-muted'}`} style={{ gridColumn: `${m.from + 1} / ${m.to + 2}`, gridRow: m.low ? 2 : 1 }}><span>{m.text}</span></span>)}</div>
   </div></div>
@@ -83,6 +83,6 @@ export function ViewSwitch({ view, setView }: { view: View; setView: (v: View) =
 export function StripKey({ view, races, venues, turns }: { view: View; races: Race[]; venues: Venues; turns: boolean }) {
   const used = ZONES.filter(z => races.some(r => { const v = venues.get(r.circuit); return v && zone(v.country) === z }))
   const keys: [string, string][] = view === 'Region' ? used.map(z => [ZONE_COLOUR[z], z]) : view === 'Travel' ? [['#3b3a42', 'near the race before'], ['#ff7a3d', 'the longest trip']] : [['#14b89a', 'fine'], ['#e0a21a', 'heat warning'], ['#e5484d', 'snow or frost']]
-  return <p className="mt-3 gap-x-4.5 gap-y-1.5 flex flex-wrap text-muted text-[12.5px]">{keys.map(([c, t]) => <span key={t} className="gap-1.5 inline-flex items-center"><i className="size-2.5 rounded-[3px]" style={{ background: c }}/>{t}</span>)}
-    {turns && <><span className="gap-1.5 inline-flex items-center"><i className="size-2.5 rounded-[3px] border-2 border-ink"/>a shared weekend</span><span>pale: the same race as in Year 1</span></>}</p>
+  return <p className="mt-3 gap-x-4 gap-y-2 flex flex-wrap text-muted text-[12.5px]">{keys.map(([c, t]) => <span key={t} className="gap-2 inline-flex items-center"><i className="size-2.5 rounded-[3px]" style={{ background: c }}/>{t}</span>)}
+    {turns && <><span className="gap-2 inline-flex items-center"><i className="size-2.5 rounded-[3px] border-2 border-ink"/>a shared weekend</span><span>pale: the same race as in Year 1</span></>}</p>
 }

@@ -31,7 +31,7 @@ export function SeasonPage() {
 function SeasonLinks({ year }: { year: number }) {
   return <>
     <Link className="mb-0 inline-block text-muted text-[13px] font-semibold hover:text-ink" to="/history/seasons">← All seasons</Link>
-    <Link className="px-3.5 py-1.5 rounded-[99px] border border-line bg-surface text-ink text-[13px] font-bold transition-[border-color,background] duration-200 hover:border-muted" to={`/analysis/${year}`}>{year} analysis →</Link>
+    <Link className="px-3 py-1.5 rounded-[99px] border border-line bg-surface text-ink text-[13px] font-bold transition-[border-color,background] duration-200 hover:border-muted" to={`/analysis/${year}`}>{year} analysis →</Link>
   </>
 }
 

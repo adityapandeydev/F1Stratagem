@@ -13,7 +13,7 @@ import { count, TYRE_CODES, TYRE_NAMES } from './Tyre'
 import { plansTable } from './tables'
 
 const ORDERS = ['Most used', 'Best finish', 'Places gained'] as const
-const grid = 'gap-x-4.5 grid grid-cols-[104px_minmax(0,280px)_50px_minmax(0,1fr)_74px] items-center upto-1100:grid-cols-[minmax(0,1fr)_auto_auto] upto-1100:gap-y-2.5 upto-1100:*:nth-2:col-span-full upto-1100:*:nth-2:row-[2] upto-1100:*:nth-4:col-span-full upto-1100:*:nth-4:row-[3]'
+const grid = 'gap-x-4 grid grid-cols-[104px_minmax(0,280px)_50px_minmax(0,1fr)_74px] items-center upto-1100:grid-cols-[minmax(0,1fr)_auto_auto] upto-1100:gap-y-2 upto-1100:*:nth-2:col-span-full upto-1100:*:nth-2:row-[2] upto-1100:*:nth-4:col-span-full upto-1100:*:nth-4:row-[3]'
 const tyre = (c: string | null) => 'c-' + (c && c in TYRE_CODES ? c.toLowerCase() : 'unknown')
 const stops = (n: number) => n === 0 ? 'no stop' : n === 1 ? 'one stop' : `${['', '', 'two', 'three', 'four', 'five', 'six', 'seven'][n] ?? n} stops`
 const said = (p: RacePlan) => p.stints.map(s => s.compound ? TYRE_NAMES[s.compound] ?? s.compound : 'Unknown').join(', ')
@@ -22,12 +22,12 @@ const half = (n: number) => Number.isInteger(n) ? 0 : 1
 /** A plan's tyres in order, a ring in each compound's colour with its letter. */
 function Discs({ plan, big }: { plan: RacePlan; big?: boolean }) {
   const small = big && plan.stints.length > 3
-  return <span className={`flex flex-wrap ${big ? 'gap-1.5 max-w-34' : 'gap-1.25'}`} role="img" aria-label={said(plan)}>{plan.stints.map((s, i) =>
+  return <span className={`flex flex-wrap ${big ? 'gap-2 max-w-34' : 'gap-1'}`} role="img" aria-label={said(plan)}>{plan.stints.map((s, i) =>
     <i key={i} className={`grid place-items-center rounded-circle not-italic font-extrabold border-(color:--compound) ${big && !small ? 'size-10 border-6 text-[14px]' : 'size-6.75 border-4 text-[11px]'} ${tyre(s.compound)}`}>{s.compound?.charAt(0) ?? '?'}</i>)}</span>
 }
 
 function Named({ label, plan, big, say, tone }: { label: string; plan?: RacePlan; big: string; say: string; tone: string }) {
-  return <div className={`min-w-0 px-5 py-4 gap-4.5 flex items-center rounded-[18px] border border-line bg-[radial-gradient(ellipse_120%_120%_at_100%_0,color-mix(in_srgb,var(--tone)_20%,transparent),transparent_65%)] bg-surface-2`} style={{ '--tone': tone } as CSSProperties}>
+  return <div className={`min-w-0 px-4 py-4 gap-4 flex items-center rounded-2xl border border-line bg-[radial-gradient(ellipse_120%_120%_at_100%_0,color-mix(in_srgb,var(--tone)_20%,transparent),transparent_65%)] bg-surface-2`} style={{ '--tone': tone } as CSSProperties}>
     {plan && <Discs plan={plan} big/>}
     <div className="min-w-0"><small className="block text-[10.5px] font-bold tracking-[.12em] uppercase text-muted">{label}</small>
       <p className="mt-0.5 text-[18px] font-bold leading-tight">{big}</p><p className="text-[12.5px] text-muted">{say}</p></div></div>
@@ -47,7 +47,7 @@ export function Plans({ d, year }: { d: EventRaceEvents; year: number }) {
       {...tip({ who: c.driver.code, side: stops(p.stops), big: c.out ? 'Out' : `P${c.place}`, say: c.out || c.gained == null ? undefined : c.gained ? `${count(Math.abs(c.gained), 'place')} ${c.gained > 0 ? 'gained' : 'lost'}` : 'where it started',
         rows: c.laps.map((n, k) => [p.stints[k].compound ? TYRE_NAMES[p.stints[k].compound!] ?? 'Unknown' : 'Unknown', count(n, 'lap')] as const) })}><span className="upto-700:hidden">{c.driver.code}</span></i>
   return <Card className={`champ-full ${TONES}`} eyebrow="Strategy families" title="What each plan was worth" table={plansTable(d)} actions={<Segments label="Order" options={ORDERS} value={order} change={setOrder}/>}>
-    <div className="mb-5.5 gap-3.5 grid grid-cols-3 upto-900:grid-cols-1">
+    <div className="mb-6 gap-3 grid grid-cols-3 upto-900:grid-cols-1">
       <Named label="The winning plan" plan={won} big={won?.cars.find(c => c.place === 1)?.driver.code ?? '–'} say={won ? stops(won.stops) : 'no winner yet'} tone="#f2c200"/>
       <Named label="The most used" plan={most} big={`${most.cars.length} of ${cars} cars`} say={stops(most.stops)} tone="var(--blue)"/>
       <Named label="Gained the most" plan={up} big={up ? `${up.gained!.toFixed(half(up.gained!))} ${up.gained === 1 ? 'place' : 'places'} a car` : 'None'} say={up ? 'of the plans with three finishers or more' : plans.some(p => p.finished >= enough) ? 'no plan with three finishers gained places' : 'no plan had three finishers'} tone="var(--better)"/>

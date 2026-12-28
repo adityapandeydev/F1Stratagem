@@ -84,7 +84,7 @@ export function PaceStandings({ year, drivers, loading }: { year: number; driver
             {!phone && <text x={g.W - 14} y={y + 5} textAnchor="end" fontSize="13" className="fill-muted tabular-nums">{count(r.vals.length, sessions)}</text>}
           </g> })}
       </svg>
-      <p className="mt-2 gap-x-6 gap-y-1.5 flex flex-wrap text-muted text-[12.5px] [&>span]:gap-2 [&>span]:inline-flex [&>span]:items-center"><span><i className="size-2 rounded-circle bg-muted"/>one {sessions}</span>{rows.some(r => r.pts.some(p => p.unsure)) && <span><i className="size-2 rounded-circle border-[1.5px] border-muted"/>less sure: in traffic most of the race</span>}<span><i className="w-6 h-2.5 rounded-pill bg-ink-20"/>half of their {sessions}s</span>
+      <p className="mt-2 gap-x-6 gap-y-2 flex flex-wrap text-muted text-[12.5px] [&>span]:gap-2 [&>span]:inline-flex [&>span]:items-center"><span><i className="size-2 rounded-circle bg-muted"/>one {sessions}</span>{rows.some(r => r.pts.some(p => p.unsure)) && <span><i className="size-2 rounded-circle border-[1.5px] border-muted"/>less sure: in traffic most of the race</span>}<span><i className="w-6 h-2.5 rounded-pill bg-ink-20"/>half of their {sessions}s</span>
         <span><i className="w-0.75 h-4 rounded-[2px] bg-ink"/>{how.toLowerCase()} gap</span><span><i className="text-better not-italic">▲</i>last five: green quicker than the season, red slower</span></p></>}
     <Method m={fieldPace} c={{ how, race: session === 'Race' }} lead={rows.length ? 'A narrow band: much the same every time. A wide one: good and bad days.' : undefined}/>
   </Card>

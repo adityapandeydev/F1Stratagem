@@ -30,7 +30,7 @@ function Pick({ side, label, others, pick }: { side: { id: string; name: string 
     options={others.map(o => ({ id: o.id, label: o.name, detail: code(o.name) }))} onChange={pick}/></span>
 }
 const Picks = ({ a, b, all, choose, children }: { a: { id: string; name: string }; b: { id: string; name: string }; all: { id: string; name: string }[]; choose: (k: 0 | 1) => (id: string) => void; children?: ReactNode }) =>
-  <div className="hh-picks gap-2.5 flex flex-wrap items-center text-muted text-[13px]"><Pick side={a} label="First driver" others={all.filter(o => o.id !== b.id)} pick={choose(0)}/><span data-screen="">against</span><Pick side={b} label="Second driver" others={all.filter(o => o.id !== a.id)} pick={choose(1)}/>{children}</div>
+  <div className="hh-picks gap-2 flex flex-wrap items-center text-muted text-[13px]"><Pick side={a} label="First driver" others={all.filter(o => o.id !== b.id)} pick={choose(0)}/><span data-screen="">against</span><Pick side={b} label="Second driver" others={all.filter(o => o.id !== a.id)} pick={choose(1)}/>{children}</div>
 
 /** The two ratings above their blades, the first left, the second right. */
 function Two({ a, b, va, vb, small }: { a: string; b: string; va: number | null | undefined; vb: number | null | undefined; small?: [string, string] }) {
@@ -45,8 +45,8 @@ function Drives({ x, y, line, tones }: { x: RatingRaceDriver; y: RatingRaceDrive
   return <>
     <Two a={x.driver.name} b={y.driver.name} va={x.overall} vb={y.overall}/>
     <div className="mt-2"><Blades sets={[{ scores: a, tone: tones[0] }, { scores: b, tone: tones[1] }]} line={line} to={reach([a, b], line)} height={200} tips={k => ({ who: catName(k), rows: [[surname(x.driver.name), whole(a[k])], [surname(y.driver.name), whole(b[k])]], foot: `${line[k]} is an average drive in that car` })}/></div>
-    <div className="mt-3 grid grid-cols-6 text-center text-[12px] leading-[1.4] upto-1000:hidden">{CATS.map(([k]) => <div key={k} className="px-2.5"><p>{why(x, k)}</p><p className="mt-1.5 text-muted">{why(y, k)}</p></div>)}</div>
-    <dl className="mt-3 hidden upto-1000:block">{CATS.map(([k, label]) => <div key={k} className="py-2.5 border-t border-line text-[12.5px] leading-[1.45]"><dt className="font-[650]">{label}</dt><dd><b className="font-semibold">{surname(x.driver.name)}:</b> {why(x, k)}</dd><dd className="text-muted"><b className="font-semibold">{surname(y.driver.name)}:</b> {why(y, k)}</dd></div>)}</dl>
+    <div className="mt-3 grid grid-cols-6 text-center text-[12px] leading-[1.4] upto-1000:hidden">{CATS.map(([k]) => <div key={k} className="px-2"><p>{why(x, k)}</p><p className="mt-2 text-muted">{why(y, k)}</p></div>)}</div>
+    <dl className="mt-3 hidden upto-1000:block">{CATS.map(([k, label]) => <div key={k} className="py-2 border-t border-line text-[12.5px] leading-[1.45]"><dt className="font-[650]">{label}</dt><dd><b className="font-semibold">{surname(x.driver.name)}:</b> {why(x, k)}</dd><dd className="text-muted"><b className="font-semibold">{surname(y.driver.name)}:</b> {why(y, k)}</dd></div>)}</dl>
   </>
 }
 
@@ -85,7 +85,7 @@ export function HeadToHead({ sides, races, year, line }: { sides: Side[]; races:
         <p className="text-right text-muted text-[12.5px] leading-[1.45]">{both.length ? <>the better drive in the {both.length === 1 ? 'race' : `${both.length} races`}<br/>both finished{level > 0 && `, ${level === 1 ? 'one' : level} level`}</> : 'no race both finished'}</p></div>
         <Apart rows={rows} a={a} b={b} tones={tones} shared={shared} open={open} pick={r => setOpen(open === r ? null : r)}/></div>
     </div>
-    {shown && <div className="mt-6 pt-5 border-t border-line"><p className="mb-3 text-[16px] font-[650]">{shown.name}<span className="text-muted font-normal"> · why each score, {surname(a.name)} first</span></p><Drives x={shown.x!} y={shown.y!} line={line} tones={tones}/></div>}
+    {shown && <div className="mt-6 pt-4 border-t border-line"><p className="mb-3 text-[16px] font-[650]">{shown.name}<span className="text-muted font-normal"> · why each score, {surname(a.name)} first</span></p><Drives x={shown.x!} y={shown.y!} line={line} tones={tones}/></div>}
     <Method m={ratingsPair} lead={shown ? undefined : 'Click a race for the reasons side by side.'}/>
   </Card>
 }
@@ -98,12 +98,12 @@ function Apart({ rows, a, b, tones, shared, open, pick }: { rows: Row[]; a: Side
     <p className="text-muted text-[11.5px]">↑ {surname(a.name)} better</p>
     <div className="grid grid-flow-col auto-cols-[minmax(0,1fr)] relative"><i className="absolute inset-x-0 border-t border-ink opacity-50" style={{ top: H }}/>
       {rows.map((r, i) => { const g = gaps[i], w = ahead(r.va, r.vb, 2), h = Math.max(3, Math.abs(g ?? 0) / most * (H - 8))
-        return <button key={r.round} type="button" disabled={g == null} aria-pressed={open === r.round} onClick={() => pick(r.round)} className={`px-[13%] rounded-[8px] enabled:cursor-pointer enabled:hover:bg-surface aria-pressed:bg-pressed ${g == null && shared ? 'opacity-35' : ''}`}
+        return <button key={r.round} type="button" disabled={g == null} aria-pressed={open === r.round} onClick={() => pick(r.round)} className={`px-[13%] rounded-lg enabled:cursor-pointer enabled:hover:bg-surface aria-pressed:bg-pressed ${g == null && shared ? 'opacity-35' : ''}`}
           {...tip({ who: place(r.name), side: `round ${r.round}`, duel: g == null ? undefined : { a: surname(a.name), b: surname(b.name), to: g / most, tones }, rows: [[surname(a.name), say(r.va, r.x)], [surname(b.name), say(r.vb, r.y)]], go: g == null ? undefined : 'compare this race' })}>
           <span className="block relative" style={{ height: H * 2 }}>{g == null ? <i className="absolute left-1/2 -ml-0.75 size-1.5 rounded-full bg-quiet" style={{ top: H - 3 }}/>
             : <i className="tint absolute inset-x-0 rounded-[4px] bg-(--series)" style={{ ...tones[w < 0 ? 1 : 0], height: h, top: w < 0 ? H : H - h }}/>}</span></button> })}</div>
     <p className="text-muted text-[11.5px]">↓ {surname(b.name)} better</p>
-    <div className="mt-1.5 grid grid-flow-col auto-cols-[minmax(0,1fr)] text-center text-[10px] font-[650]">{rows.map(r => <span key={r.round} className={open === r.round ? 'text-ink' : 'text-muted'}>{r.circuit_code}</span>)}</div>
+    <div className="mt-2 grid grid-flow-col auto-cols-[minmax(0,1fr)] text-center text-[10px] font-[650]">{rows.map(r => <span key={r.round} className={open === r.round ? 'text-ink' : 'text-muted'}>{r.circuit_code}</span>)}</div>
   </div></div>
 }
 

@@ -115,23 +115,23 @@ function TrapBars({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; y
   const read = rows.filter(r => r[at] != null).sort((a, b) => b[at]! - a[at]!), none = rows.filter(r => r[at] == null)
   const hi = read[0]?.[at] ?? 1, low = read.at(-1)?.[at] ?? 0, lo = low - Math.max(3, (hi - low) * .2)
   return <>
-    <div className="mb-4 gap-2.5 grid grid-cols-4 upto-560:grid-cols-2" role="group" aria-label="Timing point">{TRAPS.map(([k, label]) => { const top = data.best[k], on = k === at
+    <div className="mb-4 gap-2 grid grid-cols-4 upto-560:grid-cols-2" role="group" aria-label="Timing point">{TRAPS.map(([k, label]) => { const top = data.best[k], on = k === at
       const who = rows.filter(r => top != null && r[k] === top).map(r => names.get(r.driver.id) ?? r.driver.code).join(', ')
       return <button key={k} type="button" aria-pressed={on} disabled={top == null} onClick={() => setPicked(k)} {...tip(top == null && { who: label, why: 'No readings at this point in this session.' })}
-        className={'px-3.75 pt-3.25 pb-3 rounded-[18px] border text-left min-w-0 transition-[border-color,background-color] duration-200 disabled:opacity-55 ' + (on
+        className={'px-4 pt-3 pb-3 rounded-2xl border text-left min-w-0 transition-[border-color,background-color] duration-200 disabled:opacity-55 ' + (on
           ? 'border-[color-mix(in_srgb,var(--fastest)_55%,transparent)] bg-[radial-gradient(ellipse_90%_100px_at_20%_0,color-mix(in_srgb,var(--fastest)_18%,transparent),transparent)] bg-surface-2' : 'border-line bg-surface-2 enabled:cursor-pointer enabled:hover:bg-surface-hover')}>
         <small className="block text-[11.5px] text-muted whitespace-nowrap">{label}</small>
         <b className={'block text-[30px] font-light tracking-[-.035em] leading-[1.2] tabular-nums whitespace-nowrap ' + (on ? 'text-(color:--fastest)' : 'text-ink')}>{top ?? '–'}{top != null && <small className="ml-1 text-[12px] tracking-normal text-muted">km/h</small>}</b>
         <span className="block text-[12px] font-[650] text-ink truncate">{who || 'no readings'}</span>
       </button> })}</div>
     <ol>{read.map(r => { const v = r[at]!, best = v === data.best[at]
-      return <li key={r.driver.id} className={'tint grid grid-cols-[18px_138px_minmax(0,1fr)_34px] gap-x-2.5 items-center h-7 text-[13px] upto-560:grid-cols-[18px_52px_minmax(0,1fr)_34px] ' + (best ? '-mx-2.5 px-2.5 rounded-[10px] bg-[color-mix(in_srgb,var(--fastest)_13%,transparent)]' : '')} style={colour(r.driver.team.name, year, r.step)}>
+      return <li key={r.driver.id} className={'tint grid grid-cols-[18px_138px_minmax(0,1fr)_34px] gap-x-2 items-center h-7 text-[13px] upto-560:grid-cols-[18px_52px_minmax(0,1fr)_34px] ' + (best ? '-mx-2.5 px-2.5 rounded-lg bg-[color-mix(in_srgb,var(--fastest)_13%,transparent)]' : '')} style={colour(r.driver.team.name, year, r.step)}>
         <small className="text-[11.5px] text-quiet text-right tabular-nums">{read.findIndex(x => x[at] === v) + 1}</small>
         <span className="pace-team [&&]:font-bold"><i/>{r.driver.code}<small className="upto-560:hidden">{teamDisplayName(r.driver.team.name, year)}</small></span>
         <span className="relative h-full"><span className="absolute inset-x-0 top-1/2 border-t border-dotted border-line"/><span className={`${barRight} left-0 h-2.5`} style={{ width: `${(v - lo) / (hi - lo) * 100}%` }}/></span>
         <b className={'text-right tabular-nums ' + (best ? 'font-[750] text-(color:--fastest)' : 'font-[650]')}>{v}</b>
       </li> })}</ol>
-    {none.length > 0 && <p className="mt-2.5 text-[12.5px] text-muted"><b className="font-[650] text-ink">No reading here:</b> {none.map(r => r.driver.code).join(', ')}.</p>}
+    {none.length > 0 && <p className="mt-2 text-[12.5px] text-muted"><b className="font-[650] text-ink">No reading here:</b> {none.map(r => r.driver.code).join(', ')}.</p>}
   </>
 }
 

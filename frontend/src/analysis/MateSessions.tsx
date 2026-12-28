@@ -29,9 +29,9 @@ export function MateSessions({ year, pairs, noPair, round, unit, keep, controls 
   const apart = here.flatMap(h => { const v = average(h.gaps.flatMap(x => x.v == null ? [] : [Math.abs(x.v)]), 'Mean'); return v == null ? [] : [{ h, v }] }).sort((a, b) => a.v - b.v)
   return <Card className={`champ-full ${TONES}`} eyebrow="Teammates · this race weekend" title="Session by session" actions={controls}
     table={sheet(here, { Team: h => teamDisplayName(h.p.constructor.name, year), Driver: h => h.p.a.name, Teammate: h => h.p.b.name, ...Object.fromEntries(sessions.map((s, i) => [`${s.label} (${unit === 'Percent' ? '%' : 's'}, above zero: the driver quicker)`, (h: Here) => h.gaps[i].v])) })}>
-    {!here.length ? <Empty>No teammates raced together at this race.</Empty> : <div className="gap-3.5 grid grid-cols-4 upto-1200:grid-cols-2 upto-560:grid-cols-[minmax(0,1fr)]">
+    {!here.length ? <Empty>No teammates raced together at this race.</Empty> : <div className="gap-3 grid grid-cols-4 upto-1200:grid-cols-2 upto-560:grid-cols-[minmax(0,1fr)]">
       {here.map(h => <Pair key={h.p.constructor.id + h.p.a.id + h.p.b.id} h={h} year={year} scale={scale} unit={unit}/>)}
-      {apart.length > 1 && <div style={{ '--n': 4 - here.length % 4 } as CSSProperties} className={`min-h-34 px-5 py-4.5 gap-5 rounded-[22px] border border-line bg-[radial-gradient(ellipse_120%_120%_at_100%_100%,color-mix(in_srgb,var(--blue)_20%,transparent),transparent_65%)] bg-surface-2 flex flex-wrap [grid-column:span_var(--n)] upto-1200:[grid-column:auto] ${here.length % 4 === 3 ? 'flex-col justify-between' : 'items-center justify-around'}`}>
+      {apart.length > 1 && <div style={{ '--n': 4 - here.length % 4 } as CSSProperties} className={`min-h-34 px-4 py-4 gap-6 rounded-3xl border border-line bg-[radial-gradient(ellipse_120%_120%_at_100%_100%,color-mix(in_srgb,var(--blue)_20%,transparent),transparent_65%)] bg-surface-2 flex flex-wrap [grid-column:span_var(--n)] upto-1200:[grid-column:auto] ${here.length % 4 === 3 ? 'flex-col justify-between' : 'items-center justify-around'}`}>
         <Extreme label="Closest pair" x={apart[0]} unit={unit}/><Extreme label="Furthest apart" x={apart.at(-1)!} unit={unit}/></div>}
     </div>}
     <Method m={mateGaps} lead={here.length ? 'A bar points to the quicker driver: up for the left name, down for the right.' : undefined} notes={[...raceMissing(year, pairs, round, unit, keep), noPairNote(noPair.filter(n => n.round === round), year)]}/>
@@ -45,8 +45,8 @@ function Extreme({ label, x, unit }: { label: string; x: { h: Here; v: number };
 
 function Pair({ h, year, scale, unit }: { h: Here; year: number; scale: number; unit: Unit }) {
   const [a, b] = names(h.p), team = h.p.constructor.name, first = h.gaps.filter(x => x.v != null && x.v > 0).length, second = h.gaps.filter(x => x.v != null && x.v < 0).length, tones = [colour(team, year, 0), colour(team, year, 1)] as [CSSProperties, CSSProperties]
-  const who = (name: string, k: 0 | 1, behind: boolean) => <span className={`tint min-w-0 gap-2.5 flex items-center text-[15.5px] font-bold ${k ? 'flex-row-reverse' : ''} ${behind ? 'text-muted' : ''}`} style={tones[k]}><i className="w-1 h-5 flex-none rounded-xs bg-(color:--series)"/><span className="truncate">{name}</span></span>
-  return <section aria-label={`${a} and ${b}`} className="min-w-0 px-5 pt-4 pb-3.5 rounded-[22px] border border-line bg-surface-2">
+  const who = (name: string, k: 0 | 1, behind: boolean) => <span className={`tint min-w-0 gap-2 flex items-center text-[15.5px] font-bold ${k ? 'flex-row-reverse' : ''} ${behind ? 'text-muted' : ''}`} style={tones[k]}><i className="w-1 h-5 flex-none rounded-xs bg-(color:--series)"/><span className="truncate">{name}</span></span>
+  return <section aria-label={`${a} and ${b}`} className="min-w-0 px-4 pt-4 pb-3 rounded-3xl border border-line bg-surface-2">
     <header className="gap-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center [&>:last-child]:justify-self-end" {...tip({ who: teamDisplayName(team, year), say: `${a} quicker in ${first}, ${b} in ${second}` })}>
       {who(a, 0, first < second)}<b className="text-[24px] font-extralight tracking-[.06em] tabular-nums">{first}:{second}</b>{who(b, 1, second < first)}</header>
     <div className="relative mt-2" style={{ height: HALF * 2 + 54 }}>

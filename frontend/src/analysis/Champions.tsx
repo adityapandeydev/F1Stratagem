@@ -107,12 +107,12 @@ export function ChampionsView() {
   const latest = Math.max(...data.champions.map(c => c.last))
   const choices: SearchChoice[] = data.champions.filter(c => !ids.includes(c.driver.id)).map(c => ({
     id: c.driver.id, label: c.driver.name, detail: `${c.titles} title${c.titles > 1 ? 's' : ''} · ${c.first}–${c.last}`, last: c.last, current: c.last >= latest }))
-  return <div className="gap-(--section-gap) grid mt-7">
+  return <div className="gap-(--section-gap) grid mt-6">
     <Card share={false}>
       <div className="gap-4 flex flex-wrap items-end justify-between">
-        <div className="gap-1.75 grid"><span className={label}>Compare up to three champions</span>
-          <div className="gap-2.5 flex flex-wrap items-center">
-            {picked.map(p => <span key={p.d.driver.id} className={`${TONE} pl-3.5 pr-2 py-1.75 gap-2.25 rounded-[99px] border border-line inline-flex items-center bg-surface text-[14px] font-[650]`} style={tone(p)}>
+        <div className="gap-2 grid"><span className={label}>Compare up to three champions</span>
+          <div className="gap-2 flex flex-wrap items-center">
+            {picked.map(p => <span key={p.d.driver.id} className={`${TONE} pl-3.5 pr-2 py-2 gap-2 rounded-[99px] border border-line inline-flex items-center bg-surface text-[14px] font-[650]`} style={tone(p)}>
               <i className="size-2.5 rounded-full bg-(--c)"/>{p.d.driver.name}<small className="text-muted text-[12.5px] font-medium">{years(spanOf(p, span))}</small>
               {picked.length > 1 && <button type="button" aria-label={`Remove ${p.d.driver.name}`} className="size-5.5 rounded-full grid place-items-center text-muted cursor-pointer hover:bg-surface-hover hover:text-ink"
                 onClick={() => set(ids.filter(x => x !== p.d.driver.id))}>×</button>}
@@ -121,9 +121,9 @@ export function ChampionsView() {
           </div>
         </div>
         <div className="gap-4 flex flex-wrap items-end">
-          <div className="gap-1.75 grid"><span className={label}>Pace</span><SessionPicker value={session} change={f => set(ids, span, basis, f)}/></div>
-          <div className="gap-1.75 grid"><span className={label}>View</span><BasisPicker value={basis} change={b => set(ids, span, b)}/></div>
-          <div className="gap-1.75 grid"><span className={label}>Seasons</span><SpanPicker value={span} change={s => set(ids, s)}/></div>
+          <div className="gap-2 grid"><span className={label}>Pace</span><SessionPicker value={session} change={f => set(ids, span, basis, f)}/></div>
+          <div className="gap-2 grid"><span className={label}>View</span><BasisPicker value={basis} change={b => set(ids, span, b)}/></div>
+          <div className="gap-2 grid"><span className={label}>Seasons</span><SpanPicker value={span} change={s => set(ids, s)}/></div>
         </div>
       </div>
       <RaceFrom picks={picked} data={data}/>
@@ -165,9 +165,9 @@ export function FieldCard({ data, picks, span }: { data: AllChampions; picks: Pi
   // on a phone the chart scrolls: open it at the earliest span shown
   const from = Math.max(y0, Math.min(...picks.map(p => seasonsIn(p, span)[0]?.season ?? y1)))
   return <Card eyebrow={`Every season since ${y0}`} title="How close the field was" table={sheet(field, { Season: f => f.season, 'Second team (%)': f => f.second?.pct, 'Third team (%)': f => f.third?.pct, 'Middle team (%)': f => f.middle.pct, 'Last team (%)': f => f.last.pct, Teams: f => f.teams, 'Events counted': f => f.events })}>
-    <div className="gap-2.5 grid mb-4.5 upto-640:grid-cols-1!" style={{ gridTemplateColumns: `repeat(${picks.length}, minmax(0, 1fr))` }}>
+    <div className="gap-2 grid mb-4 upto-640:grid-cols-1!" style={{ gridTemplateColumns: `repeat(${picks.length}, minmax(0, 1fr))` }}>
       {picks.map(p => { const s = spanOf(p, span)
-        return <div key={p.d.driver.id} className={`${TONE} px-4 py-3.5 rounded-2xl border border-line border-l-4 border-l-(--c) bg-surface-2`} style={tone(p)}>
+        return <div key={p.d.driver.id} className={`${TONE} px-4 py-3 rounded-2xl border border-line border-l-4 border-l-(--c) bg-surface-2`} style={tone(p)}>
           <small className="block text-muted text-[12.5px]">{p.d.driver.name} · {years(s)}</small>
           <b className="block text-[26px] font-[760] tracking-[-.02em]">{s?.field_middle_pct == null ? '–' : s.field_middle_pct.toFixed(2) + ' %'}</b>
           <small className="block mt-0.5 text-muted text-[12.5px] leading-[1.4]">the middle car's gap to the quickest car, averaged over these seasons · the 3rd car's gap: {s?.field_third_pct == null ? '–' : s.field_third_pct.toFixed(2) + ' %'}</small>
@@ -190,7 +190,7 @@ export function FieldCard({ data, picks, span }: { data: AllChampions; picks: Pi
             ['Middle of the field', pct(f.middle.pct), 'var(--text)'], ['Slowest car', pct(f.last.pct), 'var(--muted)']], foot: `Middle, 80 % range: ${f.middle.lo.toFixed(2)} to ${f.middle.hi.toFixed(2)} %` })}/>)}
       </svg>
     </div>
-    <p className="gap-x-5 gap-y-2 mt-1 flex flex-wrap text-muted text-[12.5px] [&_i]:inline-block [&_i]:w-4 [&_i]:h-0.75 [&_i]:rounded-xs [&_i]:mr-1.75 [&_i]:align-middle">
+    <p className="gap-x-6 gap-y-2 mt-1 flex flex-wrap text-muted text-[12.5px] [&_i]:inline-block [&_i]:w-4 [&_i]:h-0.75 [&_i]:rounded-xs [&_i]:mr-1.75 [&_i]:align-middle">
       <span><i className="bg-[#f2a900]"/>quickest car to the 2nd</span><span><i className="bg-[#3dbb9c]"/>to the 3rd</span><span><i className="bg-ink"/>to the middle car (shaded: its 80 % range)</span>
       <span><i className="bg-muted opacity-60"/>to the slowest regular car</span><span>lower is closer · each season the median over its Grand Prix</span></p>
     <Method m={champField} notes={[...leftOut(data), ...(race ? RACE_NOTES : [
@@ -208,7 +208,7 @@ function TitleCarCard({ data, picks }: { data: AllChampions; picks: Picked[] }) 
   const s = data.title_cars, big = s.biggest
   const who = (id: string) => picks.find(p => p.d.driver.id === id)
   return <Card eyebrow={`Every champion, ${C[0]?.season ?? 1950} to ${C[C.length - 1]?.season ?? ''}`} title="The title car" table={sheet(C, { Season: t => t.season, Champion: t => t.driver.name, Team: t => t.car?.team.name, 'Place of the car': t => t.car?.rank, 'Gap to the quickest other car (%)': t => t.car?.vs_next?.pct, '80 % range from (%)': t => t.car?.vs_next?.lo, 'to (%)': t => t.car?.vs_next?.hi, 'Why it is not measured': t => t.car ? null : t.car_why })}>
-    <div className="gap-2.5 grid grid-cols-4 mb-4.5 upto-900:grid-cols-2 upto-640:grid-cols-1 [&>div]:px-4 [&>div]:py-3.5 [&>div]:rounded-2xl [&>div]:border [&>div]:border-line [&>div]:bg-surface-2 [&_b]:block [&_b]:text-[26px] [&_b]:font-[760] [&_b]:tracking-[-.02em] [&_small]:block [&_small]:mt-0.5 [&_small]:text-muted [&_small]:text-[12.5px]">
+    <div className="gap-2 grid grid-cols-4 mb-4 upto-900:grid-cols-2 upto-640:grid-cols-1 [&>div]:px-4 [&>div]:py-3 [&>div]:rounded-2xl [&>div]:border [&>div]:border-line [&>div]:bg-surface-2 [&_b]:block [&_b]:text-[26px] [&_b]:font-[760] [&_b]:tracking-[-.02em] [&_small]:block [&_small]:mt-0.5 [&_small]:text-muted [&_small]:text-[12.5px]">
       <div><b>{s.fastest} of {ranked}</b><small>titles won in the quickest car{s.unranked > 0 && ` · ${s.unranked} more not ranked`}</small></div>
       <div><b>{s.second}</b><small>won in the 2nd-quickest car</small></div>
       <div><b>{s.further}</b><small>won from the 3rd-quickest or slower</small></div>
@@ -233,9 +233,9 @@ function TitleCarCard({ data, picks }: { data: AllChampions; picks: Picked[] }) 
         <text x={W - R} y={H - B - 6} textAnchor="end">below: another car was quicker, and the title was won anyway</text>
       </svg>
     </div>
-    <p className="gap-x-5 gap-y-2 mt-1 flex flex-wrap text-muted text-[12.5px]">
-      {picks.map(p => <span key={p.d.driver.id} className={`${TONE} gap-1.75 inline-flex items-center`} style={tone(p)}><i className="size-2.5 rounded-[3px] bg-(--c)"/>{p.d.driver.name}</span>)}
-      <span className="gap-1.75 inline-flex items-center"><i className="size-2.5 rounded-[3px] bg-muted opacity-40"/>every other champion</span>
+    <p className="gap-x-6 gap-y-2 mt-1 flex flex-wrap text-muted text-[12.5px]">
+      {picks.map(p => <span key={p.d.driver.id} className={`${TONE} gap-2 inline-flex items-center`} style={tone(p)}><i className="size-2.5 rounded-[3px] bg-(--c)"/>{p.d.driver.name}</span>)}
+      <span className="gap-2 inline-flex items-center"><i className="size-2.5 rounded-[3px] bg-muted opacity-40"/>every other champion</span>
       <span>bar: the title car against the quickest other car over the season · thin line: its 80 % range</span></p>
     <Method m={champTitleCar} notes={[...leftOut(data), ...(data.session === 'race' ? RACE_NOTES : [
       ['1950–1957', "No constructors' title yet, but every car is measured."],
@@ -274,7 +274,7 @@ const ROWS: (string | Row)[] = [
 /** The figures themselves, one column for each driver. */
 export function FiguresTable({ picks, span }: { picks: Picked[]; span: SpanKey }) {
   const n = picks.length
-  const td = 'px-3.5 py-2.75 bg-surface-2 text-left! upto-640:rounded-none!'
+  const td = 'px-3 py-3 bg-surface-2 text-left! upto-640:rounded-none!'
   return <table className="w-full table-fixed [&_td]:border-0 [&_th]:border-0 border-separate border-spacing-y-1 text-[14px] upto-640:block upto-640:[&_tbody]:block upto-640:[&_thead]:block">
     <thead className="upto-640:[&_tr]:grid upto-640:[&_tr]:grid-cols-(--cols)" style={{ '--cols': `repeat(${n}, minmax(0, 1fr))` } as CSSProperties}><tr>
       <th className={`${n === 1 ? 'w-[45%]' : 'w-[24%]'} upto-640:hidden`}/>
@@ -308,7 +308,7 @@ export function SeasonsCard({ picks, span, data }: { picks: Picked[]; span: Span
     return <span key={i} {...tip(!s.car || k == null ? { who: `${s.team.name} ${s.season}`, why: s.car_why ?? 'not ranked' }
       : { who: s.team.name, side: `${s.season}${s.champion ? ' · champion' : ''}`, big: `${ordinal(k)} of ${s.car.of}`, say: `${pct(s.car.gap.pct)} to the quickest car`,
         foot: `80 % range: ${s.car.rank_lo === s.car.rank_hi ? ordinal(s.car.rank_lo!) : `${ordinal(s.car.rank_lo!)} to ${ordinal(s.car.rank_hi!)}`}` })}
-      className={`h-11.5 rounded-[7px] relative grid place-items-center text-[11px] font-bold tabular-nums ${bg} ${s.car?.weak ? 'bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(128_128_128/22%)_4px_6px)]' : ''}`}>
+      className={`h-11.5 rounded-lg relative grid place-items-center text-[11px] font-bold tabular-nums ${bg} ${s.car?.weak ? 'bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(128_128_128/22%)_4px_6px)]' : ''}`}>
       <small className="absolute top-0.75 left-1.25 text-[9.5px] font-semibold opacity-70">{String(s.season).slice(2)}</small>
       {k ? ordinal(k) : '–'}{s.champion && <em className="absolute bottom-0.5 right-1.25 not-italic text-[11px]">★</em>}
     </span>
@@ -316,22 +316,22 @@ export function SeasonsCard({ picks, span, data }: { picks: Picked[]; span: Span
   return <Card eyebrow={`${SPANS[span]} · season 1 to ${n}`} title="Their cars, season by season" table={sheet(picks.flatMap(p => seasonsIn(p, span).map((s, i) => ({ p, s, i }))), { Driver: r => r.p.d.driver.name, 'Season of the career': r => r.i + 1, Season: r => r.s.season, Team: r => r.s.team.name, Champion: r => r.s.champion, 'Place of the car': r => r.s.car?.rank, 'Gap to the quickest car (%)': r => r.s.car?.gap.pct, 'Why it is not measured': r => r.s.car ? null : r.s.car_why })}
     actions={<Segments label="Show as" options={['Chart', 'Strip'] as const} value={view} change={setView}/>}>
     {view === 'Chart' ? <>
-      {picks.map(p => <div key={p.d.driver.id} className={`${TONE} py-3.5 border-t border-line first-of-type:border-t-0`} style={tone(p)}>
+      {picks.map(p => <div key={p.d.driver.id} className={`${TONE} py-3 border-t border-line first-of-type:border-t-0`} style={tone(p)}>
         <p className="mb-1 font-bold"><i className="size-2.5 mr-2.25 rounded-full inline-block bg-(--c)"/>{p.d.driver.name} <small className="ml-1 text-muted text-[12.5px] font-medium">{years(spanOf(p, span))}</small></p>
         {seasonsIn(p, span).length ? <CarChart id={p.d.driver.id} name={p.d.driver.name} seasons={seasonsIn(p, span)} of={n}/> : <p className="text-muted text-[12.5px]">No seasons here.</p>}
       </div>)}
-      <p className="gap-x-5 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px]"><span>above the line: how far their car was ahead of every other · below: how far it was behind the quickest</span>
+      <p className="gap-x-6 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px]"><span>above the line: how far their car was ahead of every other · below: how far it was behind the quickest</span>
         <span>★ and full colour: title season</span><span>under each year: the quickest other car</span></p>
     </> : <>
     {picks.map(p => { const s = spanOf(p, span), list = seasonsIn(p, span)
       return <div key={p.d.driver.id} className={`${TONE} py-3 gap-4 grid grid-cols-[150px_minmax(0,1fr)_230px] items-center border-t border-line first-of-type:border-t-0 upto-900:grid-cols-1`} style={tone(p)}>
         <div className="font-bold">{p.d.driver.name}<small className="block text-muted text-[12.5px] font-medium">{years(s)}</small></div>
         <div className="gap-0.75 grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>{Array.from({ length: n }, (_, i) => cell(list[i], i))}</div>
-        <div className="gap-x-3.5 gap-y-1.5 grid grid-cols-2 text-muted text-[12.5px] [&_b]:block [&_b]:text-ink [&_b]:text-[16px]">
+        <div className="gap-x-3 gap-y-2 grid grid-cols-2 text-muted text-[12.5px] [&_b]:block [&_b]:text-ink [&_b]:text-[16px]">
           <span><b>{s?.vs_next_titles_pct == null ? '–' : pct(s.vs_next_titles_pct)}</b>title years</span>
           <span><b>{s?.vs_next_other_pct == null ? '–' : pct(s.vs_next_other_pct)}</b>other years</span></div>
       </div> })}
-    <p className="gap-x-5 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px]"><span>cell: where the car ranked on {race ? 'race' : 'one-lap'} pace that season, {data.basis === 'team' ? 'as driven' : 'drivers taken out'}</span><span>★ champion</span>
+    <p className="gap-x-6 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px]"><span>cell: where the car ranked on {race ? 'race' : 'one-lap'} pace that season, {data.basis === 'team' ? 'as driven' : 'drivers taken out'}</span><span>★ champion</span>
       <span>darker: quicker car</span><span>right: the car against the quickest other car on average, minus is ahead of it</span></p>
     </>}
     <Method m={champSeasons} notes={[...leftOut(data), ...(race ? RACE_NOTES : [['2003–2005', 'Hatched: a weaker measure, left out of the strip\'s averages.']] as const), ['A dash', 'The car was not ranked: hover it for why.']]}/>
@@ -341,7 +341,7 @@ export function SeasonsCard({ picks, span, data }: { picks: Picked[]; span: Span
 const points = (t: ChampionTitle) => Number(t.margin_points.toFixed(2))
 /** What stands in the place of the bar when the two cars cannot be set apart. */
 const level = (t: ChampionTitle) => t.relation === 'same car' ? 'the same car' : t.relation === 'level' ? 'as quick' : t.diff ? null : 'not measured'
-const titleRow = 'grid grid-cols-[42px_138px_minmax(0,1fr)_52px_130px] gap-x-3 items-center upto-640:grid-cols-[38px_minmax(0,1fr)_52px_44px] upto-640:gap-x-2.5'
+const titleRow = 'grid grid-cols-[42px_138px_minmax(0,1fr)_52px_130px] gap-x-3 items-center upto-640:grid-cols-[38px_minmax(0,1fr)_52px_44px] upto-640:gap-x-2'
 
 /** Every title with its runner-up: which of the two had the quicker car, and how many points were between them. */
 export function BeatCard({ picks, span }: { picks: Picked[]; span: SpanKey }) {
@@ -351,13 +351,13 @@ export function BeatCard({ picks, span }: { picks: Picked[]; span: SpanKey }) {
   const most = Math.max(.5, ...all.map(x => Math.abs(x.t.diff?.pct ?? 0))), widest = Math.max(.01, ...all.map(x => x.t.margin_share ?? 0))
   const tile = (label: string, { p, t }: (typeof all)[number]) => <Tile label={label} big={points(t)} unit={points(t) === 1 ? 'pt' : 'pts'} say={`${surname(p.d.driver.name)}, ${t.season}`} className={TONE} style={tone(p)} tone="var(--c)" icon={CUP}/>
   return <Card eyebrow="Who they beat" title="Each title and the runner-up" table={sheet(all, { Season: x => x.t.season, Champion: x => x.p.d.driver.name, 'Runner-up': x => x.t.runner.name, 'Team of the runner-up': x => x.t.runner_team.name, 'Won by (points)': x => x.t.margin_points, "The runner-up's car minus the champion's (%)": x => x.t.diff?.pct, 'The two cars': x => x.t.relation })}>
-    {all.length > 0 && <div className={`mb-4.5 gap-2.5 grid ${all.length > 1 ? 'grid-cols-3 upto-560:grid-cols-2' : 'grid-cols-2'}`}>
+    {all.length > 0 && <div className={`mb-4 gap-2 grid ${all.length > 1 ? 'grid-cols-3 upto-560:grid-cols-2' : 'grid-cols-2'}`}>
       {all.length > 1 ? <>{tile('Closest', by[0])}{tile('Clearest', by[by.length - 1])}</> : tile('Won by', all[0])}
       <Tile label="In the slower car" big={measured.length ? slower : '–'} unit={measured.length ? `of ${measured.length}` : undefined} say={!measured.length ? 'cars not measured' : measured.length < all.length ? 'titles with both cars measured' : measured.length === 1 ? 'title' : 'titles'} tone="var(--worse)" className={all.length > 1 ? 'upto-560:col-span-2' : ''}/>
     </div>}
     {all.length > 0 && <div className={`${titleRow} h-6 text-[12px] text-muted upto-640:h-auto upto-640:pb-1.5`} aria-hidden="true"><span/><span>beat</span>
       <span className="relative h-4.5 upto-640:col-[2/4] upto-640:row-[2]"><span className="absolute right-1/2 pr-2.25 whitespace-nowrap">← slower car</span><span className="absolute left-1/2 pl-2.25 whitespace-nowrap">quicker car →</span></span><span className="upto-640:hidden"/><span className="text-right whitespace-nowrap upto-640:col-span-2">points ahead</span></div>}
-    {won.map(({ p, ts }) => <section key={p.d.driver.id} className={`${TONE} mt-5 first:mt-0`} style={tone(p)}>
+    {won.map(({ p, ts }) => <section key={p.d.driver.id} className={`${TONE} mt-6 first:mt-0`} style={tone(p)}>
       <p className="mb-1 flex items-baseline text-[15px] font-bold"><i className="w-0.75 h-3.75 mr-2.25 self-center rounded-[2px] bg-(--c)"/>{p.d.driver.name}<small className="ml-auto text-[12.5px] font-medium text-muted">{ts.length ? `${ts.length} title${ts.length > 1 ? 's' : ''}` : 'no title in these seasons'}</small></p>
       {ts.map(t => { const d = t.diff, same = level(t), left = (d?.pct ?? 0) < 0
         return <div key={t.season} className={`${titleRow} h-9.5 text-[13px] upto-640:h-auto upto-640:py-1.5 upto-640:border-t upto-640:border-line`}
@@ -389,16 +389,16 @@ export function Best50Card({ picks, span }: { picks: Picked[]; span: SpanKey }) 
   return <Card eyebrow="Best run of 50 races" title="Fifty starts in a row, most wins" table={sheet(picks.flatMap(p => (spanOf(p, span)?.best50?.starts ?? []).map((s, i) => ({ p, s, i }))), { Driver: r => r.p.d.driver.name, Start: r => r.i + 1, 'Grand Prix': r => race(r.s), Finish: r => finish(r.s) })}>
     {picks.map(p => { const b = spanOf(p, span)?.best50
       return <section key={p.d.driver.id} className={`${TONE} py-4 border-t border-line first-of-type:pt-0 first-of-type:border-t-0`} style={tone(p)}>
-        <p className="gap-x-4 flex flex-wrap items-baseline justify-between"><span className="gap-2.5 inline-flex items-center text-[15.5px] font-bold"><i className="w-0.75 h-3.75 rounded-[2px] bg-(--c)"/>{p.d.driver.name}</span>
+        <p className="gap-x-4 flex flex-wrap items-baseline justify-between"><span className="gap-2 inline-flex items-center text-[15.5px] font-bold"><i className="w-0.75 h-3.75 rounded-[2px] bg-(--c)"/>{p.d.driver.name}</span>
           {b && <span className="text-[12px] text-muted">{race(b.starts[0])} to {race(b.starts[b.starts.length - 1])}</span>}</p>
         {b ? <>
-          <ol className="mt-3 mb-1 gap-1 grid grid-cols-[repeat(25,minmax(0,1fr))] upto-560:grid-cols-[repeat(10,minmax(0,1fr))]">{b.starts.map(s => <li key={s.event_key} className={`relative h-5 mb-1.5 rounded-[5px] ${square(s.result)} ${s.on_pole ? "after:absolute after:inset-x-0.75 after:-bottom-1.25 after:h-0.5 after:rounded-[2px] after:bg-ink after:opacity-75 after:content-['']" : ''}`}
+          <ol className="mt-3 mb-1 gap-1 grid grid-cols-[repeat(25,minmax(0,1fr))] upto-560:grid-cols-[repeat(10,minmax(0,1fr))]">{b.starts.map(s => <li key={s.event_key} className={`relative h-5 mb-2 rounded-[5px] ${square(s.result)} ${s.on_pole ? "after:absolute after:inset-x-0.75 after:-bottom-1.25 after:h-0.5 after:rounded-[2px] after:bg-ink after:opacity-75 after:content-['']" : ''}`}
             {...tip({ who: race(s), big: finish(s), say: s.on_pole ? 'from pole' : undefined, tone: 'var(--muted)' })}/>)}</ol>
-          <p className="gap-6.5 flex items-baseline text-[12.5px] text-muted">{([['wins', b.wins], ['podiums', b.podiums], ['poles', b.poles]] as const).map(([what, n]) => <span key={what}><b className="mr-1.5 text-[34px] font-extralight tracking-[-.045em] text-ink tabular-nums">{n}</b>{what}</span>)}
+          <p className="gap-6 flex items-baseline text-[12.5px] text-muted upto-640:gap-4">{([['wins', b.wins], ['podiums', b.podiums], ['poles', b.poles]] as const).map(([what, n]) => <span key={what}><b className="mr-1.5 text-[34px] font-extralight tracking-[-.045em] text-ink tabular-nums">{n}</b>{what}</span>)}
             <span className="ml-auto upto-560:hidden">of {b.starts.length} starts</span></p></>
           : <p className="mt-2 text-muted text-[12.5px]">Fewer than 50 starts in these seasons.</p>}
       </section> })}
-    {some && <p className="mt-1 gap-x-5 gap-y-1.5 flex flex-wrap items-center text-[12.5px] text-muted [--c:var(--quiet)] *:inline-flex *:items-center *:gap-2">
+    {some && <p className="mt-1 gap-x-6 gap-y-2 flex flex-wrap items-center text-[12.5px] text-muted [--c:var(--quiet)] *:inline-flex *:items-center *:gap-2">
       <span><i className={`${swatch} ${SQUARE.won}`}/>won</span><span><i className={`${swatch} ${SQUARE.podium}`}/>podium</span><span><i className={`${swatch} ${SQUARE.neither} border border-line`}/>neither</span>
       <span><i className="w-3.5 h-0.5 bg-ink opacity-75"/>from pole</span></p>}
     <Method m={champBest50}/>

@@ -46,7 +46,7 @@ export function BestDrivesView() {
   const season = all.find(s => s.season === Number(search.get('season'))) ?? all[0]
   const n = Math.min(season.drives.length, Math.max(1, Number(search.get('drive')) || 1))
   const pick = (y: number, drive = 1) => setSearch(q => { const next = new URLSearchParams(q); next.set('season', String(y)); if (drive > 1) next.set('drive', String(drive)); else next.delete('drive'); return next }, { replace: true, preventScrollReset: true })
-  return <div className="gap-(--section-gap) grid grid-cols-[minmax(0,1fr)] mt-7">
+  return <div className="gap-(--section-gap) grid grid-cols-[minmax(0,1fr)] mt-6">
     <Every seasons={all} open={season.season} pick={pick} rules={state.data.rules}/>
     <Season s={season} years={all.map(s => s.season)} at={n - 1} pick={pick} rules={state.data.rules}/>
   </div>
@@ -59,7 +59,7 @@ function Tile({ d, k, rule, best }: { d: RatingDrive; k: string; rule?: RatingRu
     style={{ '--tone': t < 0 ? 'var(--worse)' : 'var(--better)', '--h': `${Math.round(8 + Math.min(1, Math.abs(t)) * 46)}%` } as CSSProperties}>{v == null ? '' : whole(v)}</span>
 }
 
-const grid = 'grid grid-cols-[52px_minmax(0,1fr)_repeat(6,58px)_74px_150px] gap-1 items-center px-3.5 upto-1100:grid-cols-[48px_minmax(0,1fr)_repeat(6,44px)_60px_120px] upto-960:grid-cols-[44px_minmax(0,1fr)_auto]'
+const grid = 'grid grid-cols-[52px_minmax(0,1fr)_repeat(6,58px)_74px_150px] gap-1 items-center px-3 upto-1100:grid-cols-[48px_minmax(0,1fr)_repeat(6,44px)_60px_120px] upto-960:grid-cols-[44px_minmax(0,1fr)_auto]'
 const sign = 'size-2.5 rounded-[3px]'
 
 /** One row per season: its best drive, the scores and how close the second was. */
@@ -74,16 +74,16 @@ function Every({ seasons, open, pick, rules }: { seasons: RatingDriveSeason[]; o
     ...seasons.flatMap(s => s.drives[0].categories.filter(c => c.basis !== 'measured' && c.score != null).map((c): Note => [`${s.drives[0].driver.name}, ${gp(s.drives[0])} ${s.season}: ${catName(c.key).toLowerCase()} ${whole(c.score)}`, `${cap(said(c))}. It counts as ${c.review?.reason === 'own_mistake' ? 'a mistake of the driver' : 'the average drive'}.`])),
   ]
   return <Card eyebrow={`Every season since ${seasons[seasons.length - 1].season}`} title={`${top.driver.name} at the ${best.season} ${gp(top)} is the best drive of them all`} table={sheet(seasons, { Season: s => s.season, 'Grand Prix': s => gp(s.drives[0]), Driver: s => s.drives[0].driver.name, Team: s => teamDisplayName(s.drives[0].team.name, s.season), ...Object.fromEntries(CATS.map(([k, name]) => [name, (s: RatingDriveSeason) => score(s.drives[0], k)?.score])), Rating: s => s.drives[0].overall, 'Clearly the best': s => s.clear })}
-    actions={<p className="gap-x-4 gap-y-1.5 flex flex-wrap text-muted text-[12.5px]">
-      <span className="gap-1.75 inline-flex items-center"><i className={`${sign} bg-[color-mix(in_srgb,var(--better)_55%,transparent)]`}/>above the average drive</span>
-      <span className="gap-1.75 inline-flex items-center"><i className={`${sign} bg-[color-mix(in_srgb,var(--worse)_55%,transparent)]`}/>below</span>
-      <span className="gap-1.75 inline-flex items-center"><i className={`${sign} [box-shadow:inset_0_0_0_2px_var(--fastest)]`}/>best</span>
-      <span className="gap-1.75 inline-flex items-center"><i className={`${sign} bg-[repeating-linear-gradient(135deg,var(--line)_0_3px,transparent_3px_6px)]`}/>not measured</span></p>}>
+    actions={<p className="gap-x-4 gap-y-2 flex flex-wrap text-muted text-[12.5px]">
+      <span className="gap-2 inline-flex items-center"><i className={`${sign} bg-[color-mix(in_srgb,var(--better)_55%,transparent)]`}/>above the average drive</span>
+      <span className="gap-2 inline-flex items-center"><i className={`${sign} bg-[color-mix(in_srgb,var(--worse)_55%,transparent)]`}/>below</span>
+      <span className="gap-2 inline-flex items-center"><i className={`${sign} [box-shadow:inset_0_0_0_2px_var(--fastest)]`}/>best</span>
+      <span className="gap-2 inline-flex items-center"><i className={`${sign} bg-[repeating-linear-gradient(135deg,var(--line)_0_3px,transparent_3px_6px)]`}/>not measured</span></p>}>
     <div className="gap-1 grid">
       <div className={`${grid} text-muted text-[11.5px] upto-960:hidden`}><span/><span/>{CATS.map(([k, name, short]) => <span key={k} className="text-center whitespace-nowrap"><span className="upto-1280:hidden">{k === 'consistency' ? short : name}</span><span className="hidden upto-1280:inline">{SHORT[k]}</span></span>)}<span className="text-right">Rating</span><span className="text-right">Next best</span></div>
       {seasons.map(s => { const d = s.drives[0], next = s.drives[1]
         return <button type="button" key={s.season} aria-pressed={s.season === open} onClick={() => pick(s.season)} style={colour(d.team.name, s.season)}
-          className={`tint ${grid} min-h-15.5 py-1.5 rounded-[14px] border border-transparent bg-surface text-left text-ink cursor-pointer hover:bg-surface-hover aria-pressed:border-[color-mix(in_srgb,var(--series)_60%,transparent)] aria-pressed:bg-[color-mix(in_srgb,var(--series)_9%,var(--surface))]`}>
+          className={`tint ${grid} min-h-15.5 py-1.5 rounded-xl border border-transparent bg-surface text-left text-ink cursor-pointer hover:bg-surface-hover aria-pressed:border-[color-mix(in_srgb,var(--series)_60%,transparent)] aria-pressed:bg-[color-mix(in_srgb,var(--series)_9%,var(--surface))]`}>
           <span className="text-muted text-[15px] font-[650]">{s.season}</span>
           <span className="grid grid-cols-[4px_minmax(0,1fr)] gap-x-3 items-center"><i className="row-span-2 w-1 h-9 rounded-[3px] bg-(color:--series)"/>
             <b className="text-[15px] font-[650] upto-960:text-[14px]">{d.driver.name}<small className="ml-2 text-muted text-[13px] font-medium upto-700:block upto-700:ml-0">{gp(d)}{d.facts.wet && ' · wet'}{s.running && ' · so far'}</small></b>
@@ -108,18 +108,18 @@ function Season({ s, years, at, pick, rules }: { s: RatingDriveSeason; years: nu
   return <Card eyebrow={`Season ${s.season}${s.running ? ' so far' : ''}`} title={`The best drives of ${s.season}`} table={sheet(s.drives, { Place: (_, i) => i + 1, 'Grand Prix': x => gp(x), Driver: x => x.driver.name, Team: x => teamDisplayName(x.team.name, s.season), ...Object.fromEntries(CATS.map(([k, name]) => [name, (x: RatingDrive) => score(x, k)?.score])), Rating: x => x.overall })}
     actions={<><span className="upto-960:hidden"><Segments label="Season" options={years.map(String)} value={String(s.season)} change={y => pick(Number(y))}/></span>
       <span className="hidden upto-960:inline-flex"><ChampionshipPicker docked={false} label="Season" caption={String(s.season)} value={String(s.season)} options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={y => pick(Number(y))}/></span></>}>
-    <div className="gap-11 grid grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] upto-1200:grid-cols-[minmax(0,1fr)] upto-1200:gap-8">
+    <div className="gap-12 grid grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] upto-1200:grid-cols-[minmax(0,1fr)] upto-1200:gap-8">
       <div><h3 className="mb-3 text-[14.5px] font-[650]">The ten best<small className="ml-2 text-muted text-[12.5px] font-[450]">race rating out of 10</small></h3>
         {s.drives.map((r, i) => <button type="button" key={r.race.event_key + r.driver.id} aria-pressed={i === at} onClick={() => pick(s.season, i + 1)} style={colour(r.team.name, s.season)}
-          className="tint w-full min-h-11.5 px-2.5 gap-3 grid grid-cols-[20px_minmax(0,1fr)_120px_42px] items-center border-t border-line text-left text-ink text-[13.5px] cursor-pointer hover:bg-surface-hover aria-pressed:border-transparent aria-pressed:rounded-xl aria-pressed:bg-pressed upto-700:grid-cols-[18px_minmax(0,1fr)_42px]">
+          className="tint w-full min-h-11.5 px-2 gap-3 grid grid-cols-[20px_minmax(0,1fr)_120px_42px] items-center border-t border-line text-left text-ink text-[13.5px] cursor-pointer hover:bg-surface-hover aria-pressed:border-transparent aria-pressed:rounded-xl aria-pressed:bg-pressed upto-700:grid-cols-[18px_minmax(0,1fr)_42px]">
           <span className="text-muted">{i + 1}</span>
-          <span className="grid grid-cols-[4px_minmax(0,1fr)] gap-x-2.5 items-center"><i className="row-span-2 w-1 h-7.5 rounded-[3px] bg-(color:--series)"/><b className="font-[650] truncate">{r.driver.name}</b><small className="text-muted text-[12px] truncate">{gp(r)} · {r.facts.grid ? `P${r.facts.grid}` : 'pit lane'} to P{r.facts.finish}</small></span>
+          <span className="grid grid-cols-[4px_minmax(0,1fr)] gap-x-2 items-center"><i className="row-span-2 w-1 h-7.5 rounded-[3px] bg-(color:--series)"/><b className="font-[650] truncate">{r.driver.name}</b><small className="text-muted text-[12px] truncate">{gp(r)} · {r.facts.grid ? `P${r.facts.grid}` : 'pit lane'} to P{r.facts.finish}</small></span>
           <span className="upto-700:hidden"><i className="block h-1.5 rounded-[3px] bg-(color:--series)" style={{ width: `${(r.overall - low) / wide * 100}%` }}/></span>
           <b className="text-right font-[650] tabular-nums">{two(r.overall)}</b></button>)}</div>
       <div><h3 className="mb-3 text-[14.5px] font-[650]">{d.driver.name}, {gp(d)}<small className="ml-2 text-muted text-[12.5px] font-[450]">what made it</small></h3>
-        <p className="mb-3.5 gap-x-5.5 gap-y-1.5 flex flex-wrap items-baseline text-muted text-[13px]"><span><b className="text-ink text-[34px] font-light tracking-[-.035em] tabular-nums">{two(d.overall)}</b> out of 10</span>
+        <p className="mb-3 gap-x-6 gap-y-2 flex flex-wrap items-baseline text-muted text-[13px]"><span><b className="text-ink text-[34px] font-light tracking-[-.035em] tabular-nums">{two(d.overall)}</b> out of 10</span>
           <span>{teamDisplayName(d.team.name, s.season)}</span><span>started <b className="text-ink text-[17px] font-semibold">{d.facts.grid ? `P${d.facts.grid}` : 'pit lane'}</b></span><span>finished <b className="text-ink text-[17px] font-semibold">P{d.facts.finish}</b></span></p>
-        {parts.map(({ k, name, c, v }) => <div key={k} className="min-h-13 py-1.5 gap-x-3.5 gap-y-0.5 grid grid-cols-[92px_34px_128px_minmax(0,1fr)] items-center border-t border-line text-[13.5px] upto-700:grid-cols-[92px_34px_minmax(0,1fr)]">
+        {parts.map(({ k, name, c, v }) => <div key={k} className="min-h-13 py-1.5 gap-x-3 gap-y-0.5 grid grid-cols-[92px_34px_128px_minmax(0,1fr)] items-center border-t border-line text-[13.5px] upto-700:grid-cols-[92px_34px_minmax(0,1fr)]">
           <b className="font-[650]">{name}</b><b className="text-right text-[15px] tabular-nums">{whole(c?.score)}</b>
           <span className="relative h-5.5">{v != null && <><i className="absolute inset-y-0 w-px bg-muted opacity-60" style={{ left: `${x(0)}%` }}/><i className={`absolute top-1.5 h-2.5 rounded-[3px] ${v < 0 ? 'bg-worse' : 'bg-better'}`} style={{ left: `${x(Math.min(0, v))}%`, width: `${Math.abs(x(v) - x(0))}%` }}/>
             <em className="absolute top-px not-italic text-[12px] font-[650] tabular-nums whitespace-nowrap" style={{ left: `calc(${x(Math.max(0, v))}% + 6px)` }}>{v < -.005 ? '−' : v > .005 ? '+' : ''}{Math.abs(v).toFixed(2)}</em></>}</span>

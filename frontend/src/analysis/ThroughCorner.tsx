@@ -65,7 +65,7 @@ function Bend({ a, b, tint }: { a: StyleRow; b: StyleRow; tint: (d: LapDriver) =
       {([[second, b], [first, a]] as const).map(([d, r]) => <path key={r.driver.id} d={d} className="tint fill-none stroke-(color:--series) stroke-[6px] [stroke-linecap:round]" style={tint(r.driver)}/>)}
       {GATES.map(([x, y], i) => <g key={i}><circle cx={x} cy={y} r="17" className="fill-canvas stroke-ink stroke-2"/><text x={x} y={y + 5} textAnchor="middle" className="fill-ink text-[14px] font-bold">{i + 1}</text></g>)}
     </svg>
-    <ol className="absolute left-[3%] top-[4%] grid gap-3.5 text-[13px] leading-[1.45] text-muted upto-560:static upto-560:mt-2 upto-560:gap-1.5">{says.map(([t, s], i) => <li key={t} className="flex gap-2.5"><b className="text-ink">{i + 1}</b><span><b className="block font-[650] text-ink text-[14px]">{t}</b>{s}</span></li>)}</ol>
+    <ol className="absolute left-[3%] top-[4%] grid gap-3.5 text-[13px] leading-[1.45] text-muted upto-560:static upto-560:mt-2 upto-560:gap-1.5">{says.map(([t, s], i) => <li key={t} className="flex gap-2"><b className="text-ink">{i + 1}</b><span><b className="block font-[650] text-ink text-[14px]">{t}</b>{s}</span></li>)}</ol>
   </div>
 }
 
@@ -110,7 +110,7 @@ function Mates({ p, measure, tol, on, tint, choose, unit }: { p: StylePair; meas
   const lead = wa >= wb ? p.a : p.b, clear = n > 0 && Math.max(wa, wb) / n >= CLEAR && Math.abs(md) >= tol
   return <button type="button" onClick={choose} aria-pressed={on} style={tint(p.a)}
     {...tip({ who: `${p.a.code} and ${p.b.code}`, side: measure, rows: [[`${p.a.code} ahead`, wa], ['Level', n - wa - wb], [`${p.b.code} ahead`, wb]], foot: `${count(n, unit)} counted`, go: 'put on the corner' })}
-    className={`tint block min-w-0 text-left px-3.75 py-3.25 rounded-2xl border transition-colors ${on ? 'border-[color-mix(in_srgb,var(--series)_65%,transparent)] bg-[color-mix(in_srgb,var(--series)_13%,transparent)]' : 'border-line bg-surface-2 hover:bg-surface-hover'}`}>
+    className={`tint block min-w-0 text-left px-4 py-3 rounded-2xl border transition-colors ${on ? 'border-[color-mix(in_srgb,var(--series)_65%,transparent)] bg-[color-mix(in_srgb,var(--series)_13%,transparent)]' : 'border-line bg-surface-2 hover:bg-surface-hover'}`}>
     <span className="flex justify-between text-[13.5px] font-bold"><span>{p.a.code}</span><span>{p.b.code}</span></span>
     <span className="my-2 flex gap-0.5 h-1.75 *:rounded-[3px]">{!n ? <i className="flex-1 bg-ink-14"/> : <>{wa > 0 && <i className="bg-(--series)" style={{ flexGrow: wa }}/>}{n - wa - wb > 0 && <i className="bg-ink-14" style={{ flexGrow: n - wa - wb }}/>}{wb > 0 && <i className="tint bg-(--series)" style={{ ...tint(p.b), flexGrow: wb }}/>}</>}</span>
     <span className="flex justify-between text-[12.5px] text-muted tabular-nums"><span>{wa}</span><span>{wb}</span></span>
@@ -147,10 +147,10 @@ export function ThroughCorner({ rows, pairs, year, eyebrow, unit, tol, fewest, a
         <tbody>{[...rows].sort((p, q) => q.f.min - p.f.min).map(r => <tr key={r.driver.id}><td><span className="pace-team tint" style={tint(r.driver)}><i/>{r.driver.code}<small>{teamDisplayName(r.driver.team.name, year)}</small></span></td>
           <td className="fl-num">{r.n}</td>{[r.f.min, r.f.gain, r.f.exit].map((v, i) => <td key={i} className={'fl-num' + tone(v, 1)}>{signed(v)}</td>)}
           <td className={`fl-num ${back(r.f.back_m) === 'sooner' ? 'v-better' : back(r.f.back_m) === 'later' ? 'v-worse' : 'text-muted'}`}>{r.f.back_m == null ? '–' : back(r.f.back_m)}</td></tr>)}</tbody></table></div>}
-    {pairs.length > 0 && <><div className="mt-5 mb-3 flex flex-wrap items-center justify-between gap-3"><h3 className="text-[15px] font-bold">Teammates: same car, two ways through a corner</h3><Segments label="Compare teammates by" options={Object.keys(MEASURES) as Measure[]} value={measure} change={setMeasure}/></div>
-      <div className="grid grid-cols-6 gap-2.5 upto-1100:grid-cols-4 upto-900:grid-cols-3 upto-560:grid-cols-2">{pairs.map(p => <Mates key={p.a.id} p={p} measure={measure} tol={measure === 'Full throttle' ? tol : .3} unit={unit} tint={tint}
+    {pairs.length > 0 && <><div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-3"><h3 className="text-[15px] font-bold">Teammates: same car, two ways through a corner</h3><Segments label="Compare teammates by" options={Object.keys(MEASURES) as Measure[]} value={measure} change={setMeasure}/></div>
+      <div className="grid grid-cols-6 gap-2 upto-1100:grid-cols-4 upto-900:grid-cols-3 upto-560:grid-cols-2">{pairs.map(p => <Mates key={p.a.id} p={p} measure={measure} tol={measure === 'Full throttle' ? tol : .3} unit={unit} tint={tint}
         on={view === 'Chart' && [a, b].every(r => r.driver.id === p.a.id || r.driver.id === p.b.id)} choose={() => { setPicked([p.a.id, p.b.id]); setView('Chart') }}/>)}
-        <p className="px-3.75 py-3.25 text-[12.5px] leading-normal text-muted">The bar counts the {units.toLowerCase()} each was ahead; grey: level. A click puts the pair on the corner.</p></div></>}
+        <p className="px-4 py-3 text-[12.5px] leading-normal text-muted">The bar counts the {units.toLowerCase()} each was ahead; grey: level. A click puts the pair on the corner.</p></div></>}
     <Method m={cornerStyle} c={{ tol, clear: CLEAR, level: LEVEL_M, season: unit === 'session' }} notes={notes} lead={`${count(drawn.length, 'driver')}${fewest ? `, at least ${fewest} dry sessions each` : ''}`}/>
   </Card>
 }

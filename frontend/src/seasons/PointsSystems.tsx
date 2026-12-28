@@ -63,20 +63,20 @@ export function SeasonPoints({ year }: { year: number }) {
     d.half_points && ['A race at half points', "It stays at half; today's system uses its own points for a shortened race instead."],
   ]
   return <div ref={box} id="points" className="scroll-mt-20"><Card className="champ-full" eyebrow="Other points systems" title={title} table={sheet(t.entries, { Place: e => e.position, Driver: e => e.driver.name, Team: e => teamDisplayName(e.team.name, year), [`Points, ${t.system.label}`]: e => e.points, Wins: e => e.wins, 'Place as it was': e => e.official })}>
-    <div className="gap-2.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] upto-900:grid-cols-2 upto-900:[&>:last-child:nth-child(odd)]:col-span-2" role="group" aria-label="Points system" style={{ '--n': d.systems.length } as CSSProperties}>
+    <div className="gap-2 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] upto-900:grid-cols-2 upto-900:[&>:last-child:nth-child(odd)]:col-span-2" role="group" aria-label="Points system" style={{ '--n': d.systems.length } as CSSProperties}>
       {d.systems.map(x => { const a = x.entries[0], other = a.driver.id !== real.driver.id
         return <button type="button" key={x.system.id} aria-pressed={x === t} onClick={() => setPicked(x.system.id)}
-          className="px-3.5 pt-3.5 pb-3.25 gap-0.75 grid content-start min-w-0 rounded-2xl border border-line bg-surface text-left transition-[background,border-color] duration-200 hover:bg-surface-hover aria-pressed:bg-surface-hover aria-pressed:border-ink">
+          className="px-3 pt-3 pb-3 gap-0.75 grid content-start min-w-0 rounded-2xl border border-line bg-surface text-left transition-[background,border-color] duration-200 hover:bg-surface-hover aria-pressed:bg-surface-hover aria-pressed:border-ink">
           <b className="text-[13px] font-[650]">{x.system.label}</b>
           <small className={`${small} truncate`} {...tip({ who: x.system.label, text: scale(x.system) })}>{scale(x.system)}</small>
           <small className={small}>{x.counting}</small>
-          <strong className="tint mt-2.5 gap-2 flex items-center min-w-0 text-[17px] font-bold" style={tint(a)}><i className={bar}/><span className="truncate">{a.family}</span></strong>
+          <strong className="tint mt-2 gap-2 flex items-center min-w-0 text-[17px] font-bold" style={tint(a)}><i className={bar}/><span className="truncate">{a.family}</span></strong>
           <small className={small}>{pts(a.points)} to {pts(x.entries[1].points)}</small>
-          <em className={`mt-1.5 px-2 py-0.5 justify-self-start rounded-[99px] text-[11px] font-[650] not-italic ${other ? 'bg-[#f2a900] text-[#16120a]' : 'bg-surface-2 text-muted'}`}>
+          <em className={`mt-2 px-2 py-0.5 justify-self-start rounded-[99px] text-[11px] font-[650] not-italic ${other ? 'bg-[#f2a900] text-[#16120a]' : 'bg-surface-2 text-muted'}`}>
             {x.own ? (d.finished ? `as it was in ${year}` : 'as it is') : other ? (d.finished ? 'new champion' : 'new leader') : d.finished ? 'same champion' : 'same leader'}</em>
         </button> })}
     </div>
-    <div className="mt-7 gap-11 grid grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] upto-1000:grid-cols-[minmax(0,1fr)] upto-1000:gap-8">
+    <div className="mt-6 gap-12 grid grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] upto-1000:grid-cols-[minmax(0,1fr)] upto-1000:gap-8">
       <Drivers key={year} t={t} tint={tint}/>
       <Duel d={d} t={t} tint={tint}/>
     </div>
@@ -96,13 +96,13 @@ function Drivers({ t, tint }: { t: PointsTable; tint: (e: PointsEntry) => CSSPro
     <ol>{shown.map(e => { const move = e.position != null && e.official != null ? e.official - e.position : 0
       return <li key={e.driver.id} className={`tint ${row} min-h-9 border-t border-t-line text-[13.5px]`} style={tint(e)} {...tip(e.gross - e.points > .005 && { who: e.driver.name, rows: [['Scored', pts(e.gross)], ['Dropped', pts(e.gross - e.points)]] })}>
         <span className="text-muted">{e.position ?? '–'}</span>
-        <span className="gap-2.25 flex items-center min-w-0 font-[650]"><i className={bar}/><span className="truncate">{e.driver.name}</span></span>
+        <span className="gap-2 flex items-center min-w-0 font-[650]"><i className={bar}/><span className="truncate">{e.driver.name}</span></span>
         <span className="rounded-md h-2.25 bg-surface-2 upto-560:hidden"><i className="rounded-md block h-full bg-(color:--series) transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${e.points / top * 100}%` }}/></span>
         <b className="text-right">{pts(e.points)}</b>
         <span className="text-right text-muted">{e.position == null ? 'excluded' : t.own ? '–' : e.official == null ? '–' : move === 0 ? 'same'
           : <><b className={move > 0 ? 'text-[#2fae6a]' : 'text-[#e5555a]'}>{move > 0 ? '▲' : '▼'}{Math.abs(move)}</b> was {e.official}</>}</span>
       </li> })}</ol>
-    {t.entries.length > 10 && <button type="button" className="mt-3 px-3.5 py-1.5 rounded-[99px] border border-line bg-surface text-muted text-[12.5px] font-semibold transition-[color,background] duration-200 hover:bg-surface-hover hover:text-ink"
+    {t.entries.length > 10 && <button type="button" className="mt-3 px-3 py-1.5 rounded-[99px] border border-line bg-surface text-muted text-[12.5px] font-semibold transition-[color,background] duration-200 hover:bg-surface-hover hover:text-ink"
       aria-expanded={all} onClick={() => setAll(v => !v)}>{all ? 'First 10 only' : `All ${t.entries.length} drivers`}</button>}
   </section>
 }
@@ -146,7 +146,7 @@ function Duel({ d, t, tint }: { d: SeasonPointsSystems; t: PointsTable; tint: (e
       {d.rounds.map((r, i) => (!crowded || i % 2 === 0) && <text key={r.round} x={x(i)} y={H - 4} textAnchor="middle" className="fill-muted text-[9.5px]">{r.code}</text>)}
       <text x={x(n - 1)} y={y(last) - 10} textAnchor="end" className="fill-ink text-[12.5px] font-bold">{last === 0 ? 'level' : `+${pts(Math.abs(last))}`}</text>
     </svg>
-    <div className="mt-5">
+    <div className="mt-6">
       <div className={`${cols} text-[12px] font-[650]`}><span/>{[a, b].map(e => <span key={e.driver.id} className="tint gap-2 flex items-center justify-end min-w-0" style={tint(e)}><i className={bar}/><span className="truncate">{e.family}</span></span>)}</div>
       {rows.map(([name, p, q]) => <div key={name} className={`${cols} border-t border-t-line`}><span className="text-muted">{name}</span>{cell(p, p > q)}{cell(q, q > p)}</div>)}
     </div>
@@ -167,22 +167,22 @@ export function TitlesCard() {
   return <Card className="champ-full upto-700:[&>.card-head]:flex-wrap" eyebrow="Other points systems" title="Titles that would change hands" table={sheet(systems.flatMap(x => x.changes.map(c => ({ x, c }))), { System: r => r.x.system.label, Season: r => r.c.season, 'Champion under it': r => r.c.champion.driver.name, 'Their points': r => r.c.champion.points, 'The real champion': r => r.c.real.driver.name, 'The real champion\'s points': r => r.c.real.points, 'Decided on wins': r => r.c.on_wins })}
     actions={<Segments label="Points system" options={systems.map(x => x.system.label)} value={s.system.label} change={setLabel}/>}>
     <p className="mb-4 text-muted text-[14px]">With <b className="text-ink font-[650]">{scale(s.system)}</b> and {count} counted, <b className="text-ink font-[650]">{s.changes.length} of {n}</b> drivers' titles go to someone else. Click one to open its season.</p>
-    <div className="mb-1.5 gap-0.75 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] upto-700:gap-px" style={{ '--n': n } as CSSProperties} aria-hidden="true">
+    <div className="mb-2 gap-0.75 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] upto-700:gap-px" style={{ '--n': n } as CSSProperties} aria-hidden="true">
       {seasons.map(y => <i key={y} {...tip({ who: String(y), text: own(y) ? 'Its own era, as it was.' : changed.has(y) ? 'A new champion.' : 'The same champion.' })}
         className={`h-7.5 rounded-[3px] ${changed.has(y) ? 'bg-[#f2a900]' : own(y) ? 'bg-[color-mix(in_srgb,var(--muted)_52%,transparent)]' : 'bg-[color-mix(in_srgb,var(--muted)_22%,transparent)]'}`}/>)}</div>
     <div className="relative h-4 text-muted text-[11.5px]" aria-hidden="true">{seasons.filter(y => y % 10 === 0).map(y => <span key={y} className="absolute" style={{ left: `${(y - y0) / n * 100}%` }}>{y}</span>)}</div>
-    <p className="mt-2 gap-x-5 gap-y-1.5 flex flex-wrap text-muted text-[12.5px]">
+    <p className="mt-2 gap-x-6 gap-y-2 flex flex-wrap text-muted text-[12.5px]">
       {[['bg-[#f2a900]', 'a new champion'], ['bg-[color-mix(in_srgb,var(--muted)_22%,transparent)]', 'the same champion'], ['bg-[color-mix(in_srgb,var(--muted)_52%,transparent)]', 'its own era, as it was']].map(([c, text]) =>
         <span key={text} className="gap-2 inline-flex items-center"><i className={`size-2.5 rounded-[3px] ${c}`}/>{text}</span>)}</p>
-    <ol className="mt-4.5 gap-2.5 grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))]">{s.changes.map(c => <li key={c.season}><Title c={c} system={s.system.id}/></li>)}</ol>
+    <ol className="mt-4 gap-2 grid grid-cols-[repeat(auto-fill,minmax(290px,1fr))]">{s.changes.map(c => <li key={c.season}><Title c={c} system={s.system.id}/></li>)}</ol>
     <Method m={otherPoints} lead={LEAD} notes={[changed.has(1956) && ['1956', "Fangio won the title partly in cars he took over from teammates. From 1958 a shared car scored for nobody, so under the later systems he loses those points."]]}/>
   </Card>
 }
 
 function Title({ c, system }: { c: TitleChange; system: string }) {
-  const who = (d: TitleDriver, real: boolean) => <span className={`tint gap-2.25 flex items-center min-w-0 ${real ? 'text-muted text-[12.5px] font-medium' : 'text-[14.5px] font-[650]'}`} style={colour(d.team.name, c.season)}>
+  const who = (d: TitleDriver, real: boolean) => <span className={`tint gap-2 flex items-center min-w-0 ${real ? 'text-muted text-[12.5px] font-medium' : 'text-[14.5px] font-[650]'}`} style={colour(d.team.name, c.season)}>
     <i className={`${bar} ${real ? 'opacity-45' : ''}`}/><span className="truncate">{real && 'not '}{d.driver.name}</span></span>
-  return <Link to={`/history/seasons/${c.season}#points-${system}`} className="px-4 py-3.25 gap-x-3 gap-y-1 grid grid-cols-[62px_minmax(0,1fr)_auto] items-center rounded-2xl border border-line bg-surface transition-[border-color,background] duration-200 hover:bg-surface-hover hover:border-muted">
+  return <Link to={`/history/seasons/${c.season}#points-${system}`} className="px-4 py-3 gap-x-3 gap-y-1 grid grid-cols-[62px_minmax(0,1fr)_auto] items-center rounded-2xl border border-line bg-surface transition-[border-color,background] duration-200 hover:bg-surface-hover hover:border-muted">
     <b className="row-span-2 text-[23px] font-[760] tracking-[-.03em]">{c.season}</b>
     {who(c.champion, false)}<span className="text-right text-[13.5px] font-bold tabular-nums">{pts(c.champion.points)}</span>
     {who(c.real, true)}<span className="text-right text-muted text-[12.5px] tabular-nums">{pts(c.real.points)}{c.on_wins && ' · on wins'}</span>

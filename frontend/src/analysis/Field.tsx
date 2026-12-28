@@ -19,7 +19,7 @@ import { Segments } from '../championship/Segments'
 import { sheet } from '../share/sheet'
 import { code, median } from './picked'
 
-const fieldTableTd = 'last:rounded-l-none last:rounded-r-[11px]'
+const fieldTableTd = 'last:rounded-l-none last:rounded-r-xl'
 
 /** A driver's figures with their season pace (median gap to the quickest driver, %) beside them. */
 type Row = EntityStat & { racePace: number | null; qualiPace: number | null; run: number | null }
@@ -98,7 +98,7 @@ function FieldCard({ year, asOf, pace, runs, mates }: { year: number; asOf?: str
             <button type="button" className={'sort hover:text-ink [&.on]:text-ink' + (sort === m.key ? ' on' : '')} {...tip({ who: m.label, text: `${m.title}. Click to sort by rank.` })} onClick={() => setSort(m.key)}>{m.label}</button></th>)}
           <th {...tip({ who: 'Best / worst', text: 'The best and the worst classified finish.' })}>Best / worst</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.id} className="standing-row">
-          <th className="px-2 py-0 rounded-l-[11px] rounded-r-none h-12.5 bg-surface-2 last:rounded-l-none last:rounded-r-[11px]" scope="row"><div className="gap-2.25 flex items-center font-[650]">{r.name}</div></th><td className={fieldTableTd}>{r.counts.starts}</td>
+          <th className="px-2 py-0 rounded-l-[11px] rounded-r-none h-12.5 bg-surface-2 last:rounded-l-none last:rounded-r-[11px]" scope="row"><div className="gap-2 flex items-center font-[650]">{r.name}</div></th><td className={fieldTableTd}>{r.counts.starts}</td>
           {metrics.map(m => { const v = m.value(r), k = ranks.get(m.key)!.get(r.id)
             // the one colour rule: teal = top half of the field, rose = bottom half, stronger further from the middle; the leader outlined
             const t = v == null || !k ? null : (mid - k) / (mid - 1)
@@ -113,7 +113,7 @@ function FieldCard({ year, asOf, pace, runs, mates }: { year: number; asOf?: str
 
 /** Every driver on a line for each measure, worst to best by the figure itself; two of them picked, with their figures and places. */
 function Lanes({ year, rows, ranks, look, ids, pick }: { year: number; rows: Row[]; ranks: Map<string, Map<string, number>>; look: (id: string) => CSSProperties; ids: string[]; pick: (id: string) => void }) {
-  const phone = usePhone(), two = ids.map(id => rows.find(r => r.id === id)!), cols = 'gap-x-5 grid grid-cols-[210px_minmax(0,1fr)_92px_92px] items-center upto-1000:grid-cols-[170px_minmax(0,1fr)_66px_66px] [&&]:upto-700:grid-cols-[minmax(0,1fr)_34px_34px] upto-700:gap-x-2'
+  const phone = usePhone(), two = ids.map(id => rows.find(r => r.id === id)!), cols = 'gap-x-6 grid grid-cols-[210px_minmax(0,1fr)_92px_92px] items-center upto-1000:grid-cols-[170px_minmax(0,1fr)_66px_66px] [&&]:upto-700:grid-cols-[minmax(0,1fr)_34px_34px] upto-700:gap-x-2'
   return <div className="mt-2">
     <div className={`${cols} text-muted text-[12px]`}><span className="upto-700:hidden"/><span className="flex justify-between"><span>← further back</span><span>better →</span></span>{two.map(r => <span key={r.id} className="text-center whitespace-nowrap">{code(r.name)}{phone ? '' : ', place'}</span>)}</div>
     {metrics.map(m => { const all = rows.flatMap(r => { const v = m.value(r); return v == null ? [] : [{ r, v }] }), rank = ranks.get(m.key)!

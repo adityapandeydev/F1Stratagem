@@ -4,7 +4,7 @@
 .dir-table th .sort { display: inline-flex; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit;
   letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .dir-table :is(th, td):nth-child(3) { text-align: left; }
-.dir-foot { margin-top: 14px; color: var(--muted); font-size: 12px; }
+.dir-foot { margin-top: 12px; color: var(--muted); font-size: 12px; }
 
 /* circuits */
 .circuit-page .circuit-map-card .track-well { min-height: 0; }
@@ -17,7 +17,7 @@
 
 /* leaderboards, head-to-heads, the field */
 .year-range .round-picker { position: relative; }
-.year-range .round-trigger { justify-content: center; padding: 8px 12px 8px 14px; font-variant-numeric: tabular-nums; }
+.year-range .round-trigger { justify-content: center; padding: 8px 12px; font-variant-numeric: tabular-nums; }
 /* the years: a scrolling grid of five columns */
 .year-range .round-options { z-index: 20; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 300px; max-height: 280px; overflow-y: auto;
   overscroll-behavior: contain; scrollbar-width: thin; }

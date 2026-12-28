@@ -59,7 +59,7 @@ export function StandingsTable({ rows, year, division, loading }: {rows:Entry[];
       </tr></thead>
       <tbody ref={body}>{sorted.map((r,i) => <tr className="tint standing-row" key={r.id}
         style={{...colour(r.team,year),'--row-delay':Math.min(i,14)*20+'ms'} as CSSProperties}>
-        <td>{r.positionText || '–'}</td><th className="px-2 py-0 h-12.5" scope="row"><div className="gap-2.25 flex items-center font-[650]"><i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>{r.name}
+        <td>{r.positionText || '–'}</td><th className="px-2 py-0 h-12.5" scope="row"><div className="gap-2 flex items-center font-[650]"><i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>{r.name}
           {r.country && <span className="nationality px-1.5 py-0.75 rounded-md text-[10px] bg-surface text-muted">{r.country}</span>}</div></th>
         {driverView && <td>{r.teamName ?? r.team ?? '–'}</td>}
         <td className="score text-ink font-bold text-[15px]"><Counter value={score(r)}/></td>

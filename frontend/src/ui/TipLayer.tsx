@@ -20,7 +20,7 @@ function Range({ at, lo, hi }: NonNullable<TipParts['range']>) {
 }
 
 function Duel({ a, b, to, tones = [] }: NonNullable<TipParts['duel']>) {
-  const side = (name: string, k: 0 | 1, on: boolean) => <span className={`${TONE} flex items-center gap-2.25 ${k ? 'flex-row-reverse' : ''}`} style={tones[k]}>
+  const side = (name: string, k: 0 | 1, on: boolean) => <span className={`${TONE} flex items-center gap-2 ${k ? 'flex-row-reverse' : ''}`} style={tones[k]}>
     {tones[k] && <i className="w-1 h-4.5 rounded-[3px] bg-(--c)"/>}<b className={on ? 'text-ink font-[680] text-[14px]' : 'font-[550] text-[14px]'}>{name}</b></span>
   const ahead = to >= 0 ? 0 : 1
   return <span className="block">
@@ -36,28 +36,28 @@ function Body({ t, bar, sheet, el }: { t: Tip; bar: boolean; sheet: boolean; el:
   const figures = t.big != null || t.range || t.steps || t.tyre || t.rows
   const head = t.why ? t.who ?? 'Not measured' : t.who
   return <>
-    {t.duel && (head || t.side) ? <span className="block mb-1.5 text-quiet text-[12px]">{[head, t.side].filter(Boolean).join(' · ')}</span>
-      : (head || t.side) && <span className="flex items-center gap-2.25">
+    {t.duel && (head || t.side) ? <span className="block mb-2 text-quiet text-[12px]">{[head, t.side].filter(Boolean).join(' · ')}</span>
+      : (head || t.side) && <span className="flex items-center gap-2">
         {t.why ? <i aria-hidden="true" className={`size-4.5 flex-none rounded-[5px] border border-dashed border-quiet ${HATCH}`}/>
           : bar && figures && <i aria-hidden="true" className="w-1 h-4.5 flex-none rounded-[3px] bg-(--c)"/>}
         {head && <b className="text-ink font-[680] text-[14px] leading-[1.35]">{head}</b>}
         {t.side && <small className={`text-quiet text-[12px] ${head ? 'ml-auto pl-4 text-right' : ''}`}>{t.side}</small>}</span>}
-    {t.why && <span className="block mt-1.5">{cap(t.why)}</span>}
+    {t.why && <span className="block mt-2">{cap(t.why)}</span>}
     {t.duel && <Duel {...t.duel}/>}
     {t.big != null && <b className={`block text-ink font-[740] tracking-[-.035em] leading-[1.1] tabular-nums ${t.duel ? 'text-[17px]' : 'text-[28px] mt-2'}`}>{t.big}</b>}
     {t.say && <span className={`block ${t.duel && t.big == null ? 'text-ink font-[650] text-[14.5px]' : 'mt-0.5'}`}>{t.say}</span>}
     {t.steps && <span className="mt-2 flex items-start gap-3">{t.steps.map(([v, l], i) => <span key={i} className="contents">
       {i > 0 && <i aria-hidden="true" className="not-italic text-quiet mt-1">→</i>}
       <span className="text-center"><b className="block text-ink text-[22px] font-[740] tracking-[-.03em] leading-[1.15] tabular-nums">{v}</b><small className="text-quiet text-[11.5px]">{l}</small></span></span>)}</span>}
-    {t.tyre && <span className="mt-2.5 flex items-center gap-2"><Tyre compound={t.tyre.compound} used={t.tyre.used}/>{t.tyre.text && <span>{t.tyre.text}</span>}</span>}
-    {t.flag && <span className="mt-2.25 inline-flex items-center gap-1.5 px-2.25 py-0.75 rounded-pill bg-surface text-ink text-[12px] font-semibold"><i aria-hidden="true" className="size-2 rounded-[2px] bg-[#e8b400]"/>{t.flag}</span>}
-    {t.rows && <span className={`grid grid-cols-[auto_auto] gap-x-5.5 gap-y-1 ${head || t.side ? 'mt-2' : ''}`}>{t.rows.map(([l, v, tone], i) => <span key={i} className="contents">
+    {t.tyre && <span className="mt-2 flex items-center gap-2"><Tyre compound={t.tyre.compound} used={t.tyre.used}/>{t.tyre.text && <span>{t.tyre.text}</span>}</span>}
+    {t.flag && <span className="mt-2 inline-flex items-center gap-2 px-2 py-0.75 rounded-pill bg-surface text-ink text-[12px] font-semibold"><i aria-hidden="true" className="size-2 rounded-[2px] bg-[#e8b400]"/>{t.flag}</span>}
+    {t.rows && <span className={`grid grid-cols-[auto_auto] gap-x-6 gap-y-1 ${head || t.side ? 'mt-2' : ''}`}>{t.rows.map(([l, v, tone], i) => <span key={i} className="contents">
       <span className={`flex items-center gap-2 ${v == null ? 'col-span-2' : ''}`}>{tone && <i aria-hidden="true" className="size-2 flex-none rounded-[3px]" style={{ background: tone }}/>}{l}</span>
       {v != null && <b className="text-ink font-[650] text-right tabular-nums">{v}</b>}</span>)}</span>}
     {t.text && <span className={`block ${head ? 'mt-0.5' : ''}`}>{t.text}</span>}
     {t.range && <Range {...t.range}/>}
-    {t.foot && <span className={`block text-quiet text-[12px] ${t.range ? '' : 'mt-1.5'}`}>{t.foot}</span>}
-    {t.go && (sheet ? <button type="button" className="mt-4 w-full rounded-pill bg-ink text-canvas py-2.75 text-[14px] font-[680]" onClick={() => passClick(el)}>{cap(t.go)}</button>
+    {t.foot && <span className={`block text-quiet text-[12px] ${t.range ? '' : 'mt-2'}`}>{t.foot}</span>}
+    {t.go && (sheet ? <button type="button" className="mt-4 w-full rounded-pill bg-ink text-canvas py-3 text-[14px] font-[680]" onClick={() => passClick(el)}>{cap(t.go)}</button>
       : <span className="flex justify-between gap-4 mt-2.75 -mx-4 -mb-3 px-4 py-2 border-t border-line text-ink text-[12.5px] font-semibold"><span>Click to {t.go}</span><span aria-hidden="true">→</span></span>)}
   </>
 }
@@ -106,9 +106,9 @@ function Box({ o }: { o: Open }) {
     onClick={o.sheet ? e => { if (performance.now() - born > 350 && !box.current?.contains(e.target as Node)) tipStore.hide() } : undefined}>
     {ring && <i aria-hidden="true" className={`${TONE} absolute border-2 border-[color-mix(in_srgb,var(--text)_62%,transparent)]`} style={ring}/>}
     {o.sheet ? <div ref={box} role="dialog" aria-label={name ? o.tip as string : 'Details'} style={style}
-      className={`${look} absolute inset-x-2 bottom-2 max-h-[70vh] overflow-y-auto px-5 pt-5 pb-4.5 rounded-[24px] shadow-[0_30px_70px_rgb(0_0_0/.38)] animate-[acct-in_.24s_cubic-bezier(.2,.9,.25,1.05)] motion-reduce:animate-none`}>{body}</div>
+      className={`${look} absolute inset-x-2 bottom-2 max-h-[70vh] overflow-y-auto px-5 pt-5 pb-4.5 rounded-3xl shadow-[0_30px_70px_rgb(0_0_0/.38)] animate-[acct-in_.24s_cubic-bezier(.2,.9,.25,1.05)] motion-reduce:animate-none`}>{body}</div>
       : <div ref={box} role="tooltip" style={{ ...style, ...at }}
-        className={`${look} absolute w-max max-w-[min(320px,calc(100vw_-_20px))] shadow-[0_14px_34px_rgb(0_0_0/.32)] animate-[info-fade_.12s_ease-out] motion-reduce:animate-none ${name ? 'px-3 py-1.5 rounded-[10px]' : 'px-4 py-3 rounded-[14px]'}`}>{body}</div>}
+        className={`${look} absolute w-max max-w-[min(320px,calc(100vw_-_20px))] shadow-[0_14px_34px_rgb(0_0_0/.32)] animate-[info-fade_.12s_ease-out] motion-reduce:animate-none ${name ? 'px-3 py-1.5 rounded-lg' : 'px-4 py-3 rounded-xl'}`}>{body}</div>}
   </div>
 }
 

@@ -45,7 +45,7 @@ export function BuilderStart({ b }: { b: Build }) {
         <button type="button" className="b-btn" disabled={!real} onClick={() => real && b.begin(real)}>{season ? `Use ${season.season}` : 'Loading'}</button></Way>
       <Way title="From a fan calendar" text="Take a published one as your starting point. The original stays as it is." art={<Newest b={b}/>}>
         <InfoDialog buttonClass="b-btn" icon={false} label="Browse" eyebrow="Community" title="Fan calendars"><Published b={b}/></InfoDialog></Way>
-      <Way title="Fill it for me" text="Say how many races each part of the world gets. A short season that keeps the rules comes back." art={<ul className="grid gap-1.5">{ZONES.map(z => <li key={z} className="grid grid-cols-[10px_1fr_auto] items-center gap-2 text-[13.5px]"><i className="size-2.5 rounded-[3px]" style={{ background: ZONE_COLOUR[z] }}/>{z}
+      <Way title="Fill it for me" text="Say how many races each part of the world gets. A short season that keeps the rules comes back." art={<ul className="grid gap-2">{ZONES.map(z => <li key={z} className="grid grid-cols-[10px_1fr_auto] items-center gap-2 text-[13.5px]"><i className="size-2.5 rounded-[3px]" style={{ background: ZONE_COLOUR[z] }}/>{z}
         <span className="grid grid-cols-[24px_22px_24px] items-center text-center tabular-nums"><button type="button" className="text-muted cursor-pointer hover:text-ink disabled:opacity-30 disabled:cursor-default" aria-label={`Fewer in ${z}`} disabled={!want[z] || races <= min} onClick={() => step(z, -1)}>−</button><b>{want[z]}</b><button type="button" className="text-muted cursor-pointer hover:text-ink disabled:opacity-30 disabled:cursor-default" aria-label={`More in ${z}`} disabled={races >= max || want[z] >= have(z)} onClick={() => step(z, 1)}>+</button></span></li>)}</ul>}>
         <button type="button" className="b-btn" disabled={b.busy === 'fill'} onClick={() => b.fill(want, races)}>{b.busy === 'fill' ? 'Searching the shortest order…' : `Fill ${races} races`}</button></Way>
     </div>
@@ -53,7 +53,7 @@ export function BuilderStart({ b }: { b: Build }) {
 }
 
 function Way({ title, text, art, children, first }: { title: string; text: string; art: ReactNode; children: ReactNode; first?: boolean }) {
-  return <section className={`card grid grid-rows-[auto_1fr_auto] gap-5 ${first ? '[&&]:border-muted' : ''}`}><div><h3 className="text-[19px]">{title}</h3><p className="mt-2 text-muted text-[13.5px] leading-[1.55]">{text}</p></div><div className="self-end">{art}</div><p className="flex flex-wrap gap-2">{children}</p></section>
+  return <section className={`card grid grid-rows-[auto_1fr_auto] gap-6 ${first ? '[&&]:border-muted' : ''}`}><div><h3 className="text-[19px]">{title}</h3><p className="mt-2 text-muted text-[13.5px] leading-[1.55]">{text}</p></div><div className="self-end">{art}</div><p className="flex flex-wrap gap-2">{children}</p></section>
 }
 
 /** The calendar published last, as a picture. */

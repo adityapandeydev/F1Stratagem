@@ -10,7 +10,7 @@
 .hh-pick .round-trigger { font-size: 15px; white-space: nowrap; }
 .hh-picks .round-options { left: auto; right: 0; }
 @media (max-width: 760px) {
-  .hh-pick .round-picker { min-width: 0; max-width: 100%; } .hh-pick .round-trigger { padding: 8px 10px; font-size: 13.5px; white-space: normal; text-align: inherit; }
+  .hh-pick .round-picker { min-width: 0; max-width: 100%; } .hh-pick .round-trigger { padding: 8px; font-size: 13.5px; white-space: normal; text-align: inherit; }
   .hh-picks .round-options { max-width: calc(100vw - 60px); } .hh-pick:first-child .round-options { left: 0; right: auto; }
 }
 }

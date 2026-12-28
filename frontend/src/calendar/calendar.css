@@ -7,12 +7,12 @@
 .cs-globe-card .globe { max-width: 640px; margin: 0 auto; } .cs-where small { color: var(--muted); font-size: 12.5px; }
 .cs-list li.cancelled b { text-decoration: line-through; color: var(--muted); } .cs-list li.cancelled .cs-dot { opacity: .5; }
 .cs-list li.run .cs-where small { color: var(--quiet); }
-.cs-list li.next { background: color-mix(in srgb, #8b7cf6 10%, transparent); border-radius: 10px; }
-.cs-key span { display: inline-flex; align-items: center; gap: 7px; }
+.cs-list li.next { background: color-mix(in srgb, #8b7cf6 10%, transparent); border-radius: 8px; }
+.cs-key span { display: inline-flex; align-items: center; gap: 8px; }
 .cs-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; font-style: normal; }
 .cs-ch p.none { color: var(--quiet); }
 .cs-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
-.cs-tiles p { padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.cs-tiles p { padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .cs-tiles b { font-size: 34px; font-weight: 300; letter-spacing: -.03em; margin: 6px 0 2px; }
 .cs-tiles span { color: var(--muted); font-size: 13px; }
 .cs-turn .eyebrow { color: #ff8fb1; }

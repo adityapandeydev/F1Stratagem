@@ -1,6 +1,6 @@
 @layer components {
 /* calendar builder */
-.b-btn { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px;
+.b-btn { padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px;
   cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
 .b-btn:hover:not(:disabled) { border-color: var(--muted); }
 .b-btn.danger { color: #e5484d; }

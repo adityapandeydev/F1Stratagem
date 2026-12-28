@@ -27,7 +27,7 @@ const MEASURES = { car: 'Car only', team: 'Team pace' } as const
 const VIEWS = ['Chart', 'Table'] as const
 const THIRDS = ['First third', 'Middle', 'Last third']
 /** name, the line from first to last third, the change, the parts; on a phone the line goes under the rest */
-const row = 'grid items-center gap-x-3.5 grid-cols-[124px_minmax(0,1fr)_104px_40px] upto-700:grid-cols-[minmax(0,1fr)_104px_40px]'
+const row = 'grid items-center gap-x-3 grid-cols-[124px_minmax(0,1fr)_104px_40px] upto-700:grid-cols-[minmax(0,1fr)_104px_40px]'
 const lane = 'relative h-6 upto-700:row-[2] upto-700:col-span-3 upto-700:mx-2'
 
 /** Who developed their car: each car's gap to the quickest car in the first and the last third of the season. */
@@ -57,18 +57,18 @@ export function Development({ year, races }: { year: number; races: RaceSummary[
     actions={<><Segments label="Measure" options={d.views.map(x => MEASURES[x.view as keyof typeof MEASURES])} value={MEASURES[v.view as keyof typeof MEASURES]} change={setMeasure}/>
       <Segments label="Unit" options={UNITS} value={unit} change={setUnit}/><Segments label="View" options={VIEWS} value={view} change={setView}/></>}>
     {view === 'Chart' ? <>
-      <div className="mb-5.5 gap-3.5 grid grid-cols-3 upto-700:grid-cols-[minmax(0,1fr)]">
+      <div className="mb-6 gap-3 grid grid-cols-3 upto-700:grid-cols-[minmax(0,1fr)]">
         <Tile label="Gained most" className={gained && 'tint'} style={gained && colour(gained.team.name, year)} tone={gained ? 'var(--series)' : 'var(--muted)'} big={gained ? `${signed(gained.change!)} ${sign}` : '–'} say={gained ? say(gained) : 'no car closed in on the quickest'}/>
         <Tile label="Lost most" className={lost && 'tint'} style={lost && colour(lost.team.name, year)} tone={lost ? 'var(--series)' : 'var(--muted)'} big={lost ? `${signed(lost.change!)} ${sign}` : '–'} say={lost ? say(lost) : 'no car fell back from the quickest'}/>
         <Tile label="Clear changes" tone="var(--muted)" big={v.shown ? `${v.clear} of ${v.shown}` : '–'} say={v.shown ? 'teams whose range is clear of nought' : 'no team has enough races yet'}/>
       </div>
-      <div className="gap-x-8.5 gap-y-7 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-start upto-1100:grid-cols-[minmax(0,1fr)]">
+      <div className="gap-x-8 gap-y-6 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-start upto-1100:grid-cols-[minmax(0,1fr)]">
         <div className="min-w-0"><p className={sub}>First third against last third<small>Each car's gap to the quickest car of each race, averaged over the first and the last third of the season{sofar ? ' so far' : ''}. The most gained first.{unit === 'Seconds' && ` In seconds on the season's average lap, ${lapSaid(v.lap_s)}.`}</small></p>
           <Teams v={v} sign={sign} year={year} picked={team.team.id} pick={setPicked} partsReason={d.parts_reason}/></div>
         <div className="min-w-0"><p className={sub}>{name(team)}, race by race<small>Click a team to see its season here. Dashes: the average of each third.</small></p>
           <Season key={`${v.view}-${team.team.id}`} v={v} sign={sign} t={team} year={year} name={name(team)} gp={gp}/></div>
       </div>
-      <p className="mt-4 gap-x-5.5 gap-y-2 flex flex-wrap items-center text-[12.5px] text-muted">
+      <p className="mt-4 gap-x-6 gap-y-2 flex flex-wrap items-center text-[12.5px] text-muted">
         <span className="gap-2 inline-flex items-center"><i className="size-2.75 rounded-circle border-2 border-muted"/>first third</span>
         <span className="gap-2 inline-flex items-center"><i className="size-2.75 rounded-circle bg-muted"/>last third</span>
         <span><b className="text-better">closer</b> / <b className="text-worse">further back</b>: the 80 % range is clear of nought</span>
@@ -95,7 +95,7 @@ function Teams({ v, sign, year, picked, pick, partsReason }: { v: DevelopmentVie
           foot: `${a!.toFixed(2)} ${sign} over ${count(t.first.races, 'race')}, then ${b!.toFixed(2)} ${sign} over ${t.last.races}`, go: 'show its season' }
       return <li key={t.team.id} style={colour(t.team.name, year)} className="tint border-t border-line">
         <button type="button" aria-pressed={on} onClick={() => pick(t.team.id)} {...tip(about)}
-          className={`${row} w-[calc(100%+20px)] -mx-2.5 px-2.5 min-h-11 py-1 rounded-[12px] text-left cursor-pointer transition-colors ${on ? 'bg-surface-2' : 'hover:bg-surface'}`}>
+          className={`${row} w-[calc(100%+20px)] -mx-2.5 px-2.5 min-h-11 py-1 rounded-xl text-left cursor-pointer transition-colors ${on ? 'bg-surface-2' : 'hover:bg-surface'}`}>
           <span className="min-w-0 gap-2 flex items-center text-[13.5px] font-semibold"><i className="w-1 h-3.5 flex-none rounded-[2px] bg-(--series)"/><span className="truncate">{name}</span></span>
           <span className={lane}>
             {a != null && b != null && <i className="absolute top-1/2 h-0.75 -translate-y-1/2 rounded-[2px]" style={{ left: x(Math.min(a, b)), width: x(Math.abs(a - b)),

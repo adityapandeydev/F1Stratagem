@@ -61,21 +61,21 @@ export function Hero({ coming, next, rains, clock, setClock }: { coming: Coming;
     <header className="relative">
       <p className="eyebrow">{coming.eyebrow}</p>
       <h1 className="mt-3.5 bg-none text-ink text-[clamp(46px,6vw,92px)] leading-none tracking-[-.045em] w-auto" id="weekend-title">{first}{rest.length > 0 && <> <br/>{rest}</>}</h1>
-      <p className="mt-3.5 text-muted text-[clamp(17px,1.5vw,22px)]">{coming.days}</p>
+      <p className="mt-3 text-muted text-[clamp(17px,1.5vw,22px)]">{coming.days}</p>
     </header>
     <div className="relative h-[clamp(230px,62vw,460px)] my-2 min-[961px]:hidden">{points && <CircuitLight points={points} rotation={map.status === 'ok' ? map.data.rotation : 0} label={`The circuit of the ${coming.name}`}/>}</div>
     <div className="relative mt-auto pt-8 upto-960:pt-2">
-      {coming.first && <p className="mb-9 upto-960:mb-6 text-[clamp(16px,1.3vw,19px)] font-[680]">{coming.first} <span className="font-normal text-muted">· {dayTime(coming.at, { timeZone: zone, day: 'long' })}</span></p>}
+      {coming.first && <p className="mb-8 upto-960:mb-6 text-[clamp(16px,1.3vw,19px)] font-[680]">{coming.first} <span className="font-normal text-muted">· {dayTime(coming.at, { timeZone: zone, day: 'long' })}</span></p>}
       <Countdown to={coming.at}/>
     </div>
     {next && sessions.length > 0 && <>
-      <div className="relative mt-9 mb-4 min-h-10 gap-4 flex flex-wrap items-center justify-end upto-960:justify-between">
+      <div className="relative mt-8 mb-4 min-h-10 gap-4 flex flex-wrap items-center justify-end upto-960:justify-between">
         <div className="gap-2 flex items-center [&_[data-notes]]:mt-0"><span className="text-muted text-[12.5px]">{rainSource(rains)}</span><Method m={weekendRain}/></div>
         {place && <Segments label="Times" options={CLOCKS} value={clock} change={setClock}/>}
       </div>
-      <section aria-label="The sessions of the weekend" className="wk-strip relative rounded-[26px] border border-line overflow-hidden grid grid-flow-col auto-cols-fr upto-960:grid-flow-row bg-[linear-gradient(180deg,rgb(24_27_38/78%),rgb(10_11_17/86%))] light:bg-[linear-gradient(180deg,#f5f5f8,#eeeff5)]">
+      <section aria-label="The sessions of the weekend" className="wk-strip relative rounded-3xl border border-line overflow-hidden grid grid-flow-col auto-cols-fr upto-960:grid-flow-row bg-[linear-gradient(180deg,rgb(24_27_38/78%),rgb(10_11_17/86%))] light:bg-[linear-gradient(180deg,#f5f5f8,#eeeff5)]">
         {sessions.map((s, i) => { const rain = rains.get(s.start_utc)
-          return <div key={s.start_utc} className="relative min-h-39.5 px-5.5 pt-5 pb-4 flex flex-col border-line not-first:border-l upto-960:min-h-0 upto-960:py-4 upto-960:flex-row upto-960:items-center upto-960:justify-between upto-960:gap-4 upto-960:not-first:border-l-0 upto-960:not-first:border-t">
+          return <div key={s.start_utc} className="relative min-h-39.5 px-6 pt-4 pb-4 flex flex-col border-line not-first:border-l upto-960:min-h-0 upto-960:py-4 upto-960:flex-row upto-960:items-center upto-960:justify-between upto-960:gap-4 upto-960:not-first:border-l-0 upto-960:not-first:border-t">
             {rain && <RainDrawing chance={rain.chance}/>}
             {i === 0 && <i className="absolute inset-x-0 top-0 h-0.75 bg-[linear-gradient(90deg,#ff5a2c,#ffb066)]" aria-hidden="true"/>}
             <div className="relative"><h2 className="text-[18px] font-[680] tracking-[-.02em] leading-tight">{s.name}</h2><p className="mt-0.75 text-muted text-[13.5px] tabular-nums">{dayTime(s.start_utc, { timeZone: zone, zone: false })}</p></div>
@@ -95,6 +95,6 @@ function Countdown({ to }: { to: number }) {
   return <div className="gap-[clamp(18px,3vw,44px)] flex items-end" role="timer" aria-label={`${days} days, ${Math.floor(left % 86400 / 3600)} hours and ${Math.floor(left % 3600 / 60)} minutes`}>
     {units.map(([n, unit], i) => <div key={unit} className={unit === 'sec' ? '[&>b]:text-[#ff9a5c] light:[&>b]:text-[#e8551f]' : ''}>
       <b className={`block font-extralight tracking-[-.06em] leading-[.8] tabular-nums ${i ? 'text-[clamp(44px,6.4vw,92px)]' : big + ' -ml-[.05em]'}`}>{n}</b>
-      <small className="mt-5 block text-quiet text-[12.5px] font-bold tracking-[.16em] uppercase upto-620:mt-3 upto-620:text-[10.5px]">{unit}</small></div>)}
+      <small className="mt-6 block text-quiet text-[12.5px] font-bold tracking-[.16em] uppercase upto-620:mt-3 upto-620:text-[10.5px]">{unit}</small></div>)}
   </div>
 }

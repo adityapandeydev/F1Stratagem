@@ -7,10 +7,10 @@ const ovLab = 'fill-muted text-[10.5px] font-semibold [.on_&]:fill-ink [.on_&]:f
 const ovBarsHeadSpan = '[&:nth-last-child(-n+2)]:text-right'
 const ovDualHB = 'font-bold last:pl-2 first:pr-2 first:text-right first:text-[#e5484d] [&&]:last:text-[#2f9e57]'
 const ovDual = 'grid grid-cols-[1fr_1fr] items-center h-3'
-const ovLost = 'gap-1.25 border-r-[1.5px] border-r-muted flex items-center h-full justify-end'
+const ovLost = 'gap-1 border-r-[1.5px] border-r-muted flex items-center h-full justify-end'
 const ovDualSmall = 'text-muted text-[10.5px] tabular-nums'
 const ovLostI = 'rounded-l-sm rounded-r-none h-2.25 bg-[#e5484d] opacity-85'
-const ovMade = 'gap-1.25 flex items-center h-full'
+const ovMade = 'gap-1 flex items-center h-full'
 const ovMadeI = 'rounded-l-none rounded-r-sm h-2.25 bg-(color:--series)'
 
 const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v)
@@ -47,8 +47,8 @@ export function PassBars({ d, year, focus, pick }: { d: EventRaceEvents; year: n
     .sort((a, b) => b.net - a.net || b.r.passes_made - a.r.passes_made)
   const max = Math.max(1, ...rows.flatMap(x => [x.r.passes_made, x.r.passes_lost]))
   return <div className="ov-bars">
-    <div className="pb-1.5 gap-2.5 grid grid-cols-[22px_minmax(100px,150px)_minmax(0,1fr)_40px_40px] items-center text-muted text-[10.5px] font-bold tracking-[.08em] uppercase"><span className={ovBarsHeadSpan}/><span className={ovBarsHeadSpan}>Driver</span><span className="grid grid-cols-[1fr_1fr] [&:nth-last-child(-n+2)]:text-right"><b className={ovDualHB}>passed by others</b><b className={ovDualHB}>passes made</b></span><span className={ovBarsHeadSpan}>Start</span><span className={ovBarsHeadSpan}>Net</span></div>
-    <ol>{rows.map(({ r, start, net }, i) => <li key={r.driver.number} className={'tint gap-2.5 rounded-md grid grid-cols-[22px_minmax(100px,150px)_minmax(0,1fr)_40px_40px] items-center min-h-6.25 text-[12.5px] cursor-pointer' + (focus === r.driver.code ? ' on' : '')} style={colour(r.driver.team.name, year)}
+    <div className="pb-1.5 gap-2 grid grid-cols-[22px_minmax(100px,150px)_minmax(0,1fr)_40px_40px] items-center text-muted text-[10.5px] font-bold tracking-[.08em] uppercase"><span className={ovBarsHeadSpan}/><span className={ovBarsHeadSpan}>Driver</span><span className="grid grid-cols-[1fr_1fr] [&:nth-last-child(-n+2)]:text-right"><b className={ovDualHB}>passed by others</b><b className={ovDualHB}>passes made</b></span><span className={ovBarsHeadSpan}>Start</span><span className={ovBarsHeadSpan}>Net</span></div>
+    <ol>{rows.map(({ r, start, net }, i) => <li key={r.driver.number} className={'tint gap-2 rounded-md grid grid-cols-[22px_minmax(100px,150px)_minmax(0,1fr)_40px_40px] items-center min-h-6.25 text-[12.5px] cursor-pointer' + (focus === r.driver.code ? ' on' : '')} style={colour(r.driver.team.name, year)}
       onClick={() => pick(r.driver.code)} {...tip({ who: r.driver.code, side: teamDisplayName(r.driver.team.name, year), rows: [['Passes made', r.passes_made], ['Passed by others', r.passes_lost]], go: 'show every pass' })}>
       <span className="fl-num pit-n">{i + 1}</span>
       <span className="pace-team"><i className="bg-(color:--series)"/>{r.driver.code}<small>{teamDisplayName(r.driver.team.name, year)}</small></span>

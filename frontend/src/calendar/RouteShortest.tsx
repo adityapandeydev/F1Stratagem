@@ -28,7 +28,7 @@ const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString(undefin
 const longLegs = (r: RouteStop[]) => r.filter(s => s.leg_km >= LONG_KM).length
 const compared = (s: SeasonRouteSummary): s is SeasonRouteSummary & { shortest_km: number } => s.shortest_km != null && s.shortest_km > 0
 
-const tile = 'm-0 px-4.5 py-4 rounded-[18px] border border-line bg-surface-2 grid gap-1 content-start'
+const tile = 'm-0 px-4 py-4 rounded-2xl border border-line bg-surface-2 grid gap-1 content-start'
 const tileSmall = 'text-[10.5px] tracking-[.12em] uppercase font-bold text-muted'
 const tileB = 'text-[32px] font-light tracking-[-.03em] tabular-nums leading-[1.15] [&&]:upto-600:text-[26px]'
 const tileSpan = 'text-[12.5px] text-muted'
@@ -59,8 +59,8 @@ function Seasons({ list, season }: { list: SeasonRouteSummary[]; season: number 
   const cols = { gridTemplateColumns: `repeat(${hist.length}, minmax(0, 1fr))` }
   const hatch = 'bg-[repeating-linear-gradient(135deg,var(--line)_0_2px,transparent_2px_5px)]'
   return <>
-    <p className="mt-7.5 mb-1 text-[15px] font-bold">Every season since {hist[0].season}</p>
-    <p className="mb-3.5 text-[12.5px] text-muted">Kilometres raced against the shortest order of the same venues.{avg != null && ` Since ${RECENT} the seasons travelled ${avg.toFixed(1)} times the shortest on average.`}</p>
+    <p className="mt-8 mb-1 text-[15px] font-bold">Every season since {hist[0].season}</p>
+    <p className="mb-3 text-[12.5px] text-muted">Kilometres raced against the shortest order of the same venues.{avg != null && ` Since ${RECENT} the seasons travelled ${avg.toFixed(1)} times the shortest on average.`}</p>
     <div className="h-47.5 gap-0.75 grid items-end border-b border-line" style={cols} role="img"
       aria-label={`Kilometres raced and the shortest order of the same venues, ${hist[0].season} to ${hist[hist.length - 1].season}`}>
       {hist.map(h => { const now = h.season === season
@@ -70,12 +70,12 @@ function Seasons({ list, season }: { list: SeasonRouteSummary[]; season: number 
           {compared(h) && <i className="absolute bottom-0 inset-x-[22%] rounded-t-[3px] bg-better" style={{ height: `${h.shortest_km / H * 100}%` }}/>}
         </span> })}
     </div>
-    <div className="mt-1.25 gap-0.75 grid text-[10.5px] text-muted" style={cols}>{hist.map(h =>
+    <div className="mt-1 gap-0.75 grid text-[10.5px] text-muted" style={cols}>{hist.map(h =>
       <small key={h.season} className={`text-center whitespace-nowrap ${h.season === season ? 'text-ink font-bold' : ''}`}>{h.season % 10 === 0 || h.season === season ? h.season : ''}</small>)}</div>
-    <p className="mt-3 gap-x-5 gap-y-2 flex flex-wrap text-[12.5px] text-muted">
-      <span className="gap-1.75 inline-flex items-center"><i className="w-3.5 h-2.5 rounded-[3px] bg-[color-mix(in_srgb,var(--muted)_38%,transparent)]"/>raced</span>
-      <span className="gap-1.75 inline-flex items-center"><i className="w-3.5 h-2.5 rounded-[3px] bg-better"/>shortest order of the same venues</span>
-      <span className="gap-1.75 inline-flex items-center"><i className={`w-3.5 h-2.5 rounded-[3px] ${hatch}`}/>not comparable: under 16 races, or a venue raced twice</span>
+    <p className="mt-3 gap-x-6 gap-y-2 flex flex-wrap text-[12.5px] text-muted">
+      <span className="gap-2 inline-flex items-center"><i className="w-3.5 h-2.5 rounded-[3px] bg-[color-mix(in_srgb,var(--muted)_38%,transparent)]"/>raced</span>
+      <span className="gap-2 inline-flex items-center"><i className="w-3.5 h-2.5 rounded-[3px] bg-better"/>shortest order of the same venues</span>
+      <span className="gap-2 inline-flex items-center"><i className={`w-3.5 h-2.5 rounded-[3px] ${hatch}`}/>not comparable: under 16 races, or a venue raced twice</span>
     </p>
   </>
 }
@@ -110,7 +110,7 @@ export function RouteShortest({ season }: { season: number }) {
     actions={here ? <Segments label="Season shown" options={VIEWS} value={view} change={setPick}/> : undefined}>
     <p className="card-sub">{view === 'This season' && here ? `The same ${r.races} venues` : 'Each season’s venues'} in the order that travels least while keeping the builder’s rules: no snow or freezing weekends, at most three races in a row, rest after a triple, a summer break.</p>
     {view === 'This season' && here ? <>
-      <div className="mt-1.5 mb-6.5 gap-3.5 grid grid-cols-3 [&&]:upto-900:grid-cols-1">
+      <div className="mt-2 mb-6 gap-3 grid grid-cols-3 [&&]:upto-900:grid-cols-1">
         <p className={tile}><small className={tileSmall}>Raced</small><b className={tileB}>{kmText(r.real_km)}</b><span className={tileSpan}>race to race, great circle</span></p>
         <p className={tile}><small className={tileSmall}>Shortest order</small><b className={`${tileB} text-better`}>{kmText(r.shortest_km!)}</b>
           <span className={tileSpan}>{r.proved ? 'proved the shortest possible' : `at most ${kmText(r.gap_km)} above the shortest possible`}</span></p>
@@ -121,7 +121,7 @@ export function RouteShortest({ season }: { season: number }) {
         <Ladder title="As raced" sub="Round, venue, the leg flown to it" stops={r.raced} top={top} label={s => s.date ? day(s.date) : ''}/>
         <Ladder title="Shortest order" sub="The same venues; weekend from the first of March" stops={r.shortest} top={top} label={s => 'W' + s.weekend}/>
       </div>
-    </> : <div className="mt-1.5 mb-2 gap-3.5 grid grid-cols-3 [&&]:upto-900:grid-cols-1">
+    </> : <div className="mt-2 mb-2 gap-3 grid grid-cols-3 [&&]:upto-900:grid-cols-1">
       <p className={tile}><small className={tileSmall}>Seasons compared</small><b className={tileB}>{cmp.length}</b><span className={tileSpan}>{cmp.length ? `${cmp[0].season} to ${cmp[cmp.length - 1].season}` : ''}</span></p>
       <p className={tile}><small className={tileSmall}>Since {RECENT}</small><b className={tileB}>{avg != null ? `${avg.toFixed(1)} ×` : '–'}</b><span className={tileSpan}>raced against shortest, on average</span></p>
       <p className={tile}><small className={tileSmall}>Closest to its shortest</small><b className={tileB}>{closest ? closest.season : '–'}</b>

@@ -7,8 +7,8 @@ import { tip } from '../ui/tip'
 
 const ctlRow = 'gap-2 flex items-center flex-wrap'
 const primaryClass = 'border-(color:--tab-ink) bg-transparent bg-(image:--tab-ink) text-tab-ink-text hover:enabled:border-muted'
-const ctlEmpty = 'py-7 text-center text-muted'
-const ctlBtn = 'px-2.75 py-0 rounded-lg text-[12.5px] h-7.5 bg-transparent'
+const ctlEmpty = 'py-6 text-center text-muted'
+const ctlBtn = 'px-3 py-0 rounded-lg text-[12.5px] h-7.5 bg-transparent'
 
 const when = (s: string | null) => s ? new Date(s).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–'
 const label: Record<string, string> = {
@@ -65,7 +65,7 @@ export function JobsControl() {
     } catch (e) { setMsg({ ok: false, text: e instanceof ApiError ? e.message : String(e) }) }
   }
   const validEvent = /^\d{4}-\d{2}$/.test(event)
-  return <div className="gap-5.5 grid grid-cols-[minmax(300px,380px)_minmax(0,1fr)] items-start [&&]:upto-1050:grid-cols-[1fr]">
+  return <div className="gap-6 grid grid-cols-[minmax(300px,380px)_minmax(0,1fr)] items-start [&&]:upto-1050:grid-cols-[1fr]">
     <div className="gap-4 grid">
       <Card className="ctl-action gap-3 grid" eyebrow="Data" title="Download a race weekend">
         <p className="ctl-hint">Everything the archive keeps for the weekend and the one before it, into the repository's data folder;
@@ -109,14 +109,14 @@ export function JobsControl() {
               <td className="w-[1%] text-right"><span className={`ctl-row ${ctlRow}`} style={{ justifyContent: 'flex-end' }}>
                 {(j.status === 'queued' || j.status === 'running') &&
                   <button type="button" className={`ctl-btn small ghost ${ctlBtn}`} onClick={() => control.cancel(j.id).catch(() => {})}>Cancel</button>}
-                <button type="button" className={'ctl-btn small px-2.75 py-0 rounded-lg text-[12.5px] h-7.5 [&.ghost]:bg-transparent' + (log?.id === j.id ? '' : ' ghost')}
+                <button type="button" className={'ctl-btn small px-3 py-0 rounded-lg text-[12.5px] h-7.5 [&.ghost]:bg-transparent' + (log?.id === j.id ? '' : ' ghost')}
                   onClick={() => setLog(log?.id === j.id ? null : { id: j.id, lines: [] })}>{log?.id === j.id ? 'Hide log' : 'Log'}</button>
               </span></td>
             </tr> })}</tbody>
         </table></div>}
-      {log && <><div className="mt-4.5 flex items-center justify-between"><p className="eyebrow">Log · job {log.id}</p>
+      {log && <><div className="mt-4 flex items-center justify-between"><p className="eyebrow">Log · job {log.id}</p>
         <button type="button" className={`ctl-btn small ghost ${ctlBtn}`} onClick={() => setLog(null)}>Close</button></div>
-        <pre className="px-4 py-3.5 mt-4 overflow-auto rounded-xl max-h-95 bg-[#0b0d12] text-[#d6dae3] font-normal not-italic text-[12px] leading-[1.55] [font-family:ui-monospace,'Cascadia_Mono',Consolas,monospace] normal-nums whitespace-pre-wrap">{log.lines.length ? log.lines.join('\n') : 'No output yet.'}</pre></>}
+        <pre className="px-4 py-3 mt-4 overflow-auto rounded-xl max-h-95 bg-[#0b0d12] text-[#d6dae3] font-normal not-italic text-[12px] leading-[1.55] [font-family:ui-monospace,'Cascadia_Mono',Consolas,monospace] normal-nums whitespace-pre-wrap">{log.lines.length ? log.lines.join('\n') : 'No output yet.'}</pre></>}
     </Card>
   </div>
 }

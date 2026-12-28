@@ -16,7 +16,7 @@ export function Strip({ laps, turns, length, height, d, frozen, playing, play, g
   const [box, W] = useWidth<HTMLDivElement>(240, 1400), drag = useRef(false), x = (m: number) => m / length * W
   const most = Math.max(.001, ...turns.map(t => t.margin)), at = (e: PointerEvent) => { const r = box.current!.getBoundingClientRect(); return Math.max(0, Math.min(length, (e.clientX - r.left) / r.width * length)) }
   const hs = height ? Array.from({ length: 141 }, (_, i) => height(i / 140 * length)) : [], high = Math.max(...hs, 1), here = frozen ?? turns.findIndex(t => d >= t.from && d < t.to), X = x(frozen == null ? d : turns[frozen].d)
-  return <section data-aside="" className="mt-3.5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-2.5 rounded-[26px] border border-line bg-(image:--glass) px-5.5 pt-5 pb-3.5 upto-700:gap-x-3.5 upto-700:rounded-[22px] upto-700:px-4" aria-label="Playback">
+  return <section data-aside="" className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-6 gap-y-2 rounded-3xl border border-line bg-(image:--glass) px-6 pt-4 pb-3 upto-700:gap-x-3 upto-700:rounded-3xl upto-700:px-4" aria-label="Playback">
     <button type="button" className="grid size-13.5 cursor-pointer place-items-center rounded-circle bg-(image:--tab-ink) text-tab-ink-text shadow-(--tab-ink-shadow) transition-transform active:scale-94 upto-700:size-11.5" aria-label={playing ? 'Pause' : 'Play'} onClick={play}>
       {playing ? <svg className="fill-current" width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect x="1" y="1" width="5" height="16" rx="1.5"/><rect x="10" y="1" width="5" height="16" rx="1.5"/></svg>
         : <svg className="ml-0.5 fill-current" width="18" height="20" viewBox="0 0 20 22" aria-hidden="true"><path d="M2 1 19 11 2 21Z"/></svg>}
@@ -35,9 +35,9 @@ export function Strip({ laps, turns, length, height, d, frozen, playing, play, g
         <g className="fill-ink stroke-ink"><path d={`M${X} -4V${H}`} strokeWidth="2"/><circle cx={X} cy={-4} r={6} stroke="none"/></g>
       </svg>
     </div>
-    <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 text-[12.5px] text-muted min-[701px]:pl-18.5">
+    <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[12.5px] text-muted min-[701px]:pl-18.5">
       <span className="min-w-0 flex-1 basis-80 leading-normal">{turns.length ? <>Every turn of the lap: <b style={{ color: laps[0].colour }}>up, {who(laps, 0)} gains</b>; {laps.slice(1).map((l, k) => <span key={l.id}>{k > 0 && ' or '}<b style={{ color: l.colour }}>{k ? '' : 'down, '}{who(laps, k + 1)}</b></span>)}<b style={{ color: laps.length > 2 ? undefined : laps[1].colour }}> gains</b>.{height && ' Below: the height of the road.'}</> : `${timeAt(laps[0], d).toFixed(1)} s into the lap`}</span>
-      <span className="flex flex-wrap gap-2.5"><Choice label="Playback speed" value={rate} change={setRate} items={[[.5, '½×'], [1, '1×'], [2, '2×']]}/>
+      <span className="flex flex-wrap gap-2"><Choice label="Playback speed" value={rate} change={setRate} items={[[.5, '½×'], [1, '1×'], [2, '2×']]}/>
         {<Choice label={ride === 'with' ? 'The car to ride with' : 'Ride behind'} value={follow} change={setFollow} items={laps.map((_, k) => [k, `${ride === 'with' ? 'Ride with' : 'Behind'} ${code(laps, k)}`] as const)}/>}</span>
     </div>
   </section>

@@ -29,8 +29,8 @@ const Unknown = ({ className = '' }: { className?: string }) => <span className=
 const kindsOf = (r: CircuitRace) => ORDER.filter(k => r.neutral.some(n => n.kind === k))
 const when = (n: CircuitRace['neutral'][number]) => n.from_lap == null ? '' : n.to_lap != null && n.to_lap > n.from_lap ? `laps ${n.from_lap}–${n.to_lap}` : `lap ${n.from_lap}`
 
-const row = 'grid items-center gap-x-3.5 grid-cols-[38px_minmax(0,1fr)_calc(var(--n)*25px-4px)_minmax(40px,84px)_46px] upto-700:grid-cols-[30px_minmax(0,1fr)_46px] upto-700:gap-x-2.5'
-const squares = 'grid gap-1 grid-cols-[repeat(var(--n),21px)] upto-700:col-[2/-1] upto-700:row-[2] upto-700:mt-1.5'
+const row = 'grid items-center gap-x-3 grid-cols-[38px_minmax(0,1fr)_calc(var(--n)*25px-4px)_minmax(40px,84px)_46px] upto-700:grid-cols-[30px_minmax(0,1fr)_46px] upto-700:gap-x-2'
+const squares = 'grid gap-1 grid-cols-[repeat(var(--n),21px)] upto-700:col-[2/-1] upto-700:row-[2] upto-700:mt-2'
 
 /** How often each of the season's circuits saw the race neutralised: a square for every race since 2018, and the share of them. */
 export function SafetyCars({ d, year, races }: { d: SeasonRaceEvents; year: number; races: RaceSummary[] }) {
@@ -42,13 +42,13 @@ export function SafetyCars({ d, year, races }: { d: SeasonRaceEvents; year: numb
   const tiles = [['Any of the three', t.any, null], ...ORDER.map(k => [KINDS[k][0], t[k], k] as const)] as const
   return <Card className="champ-full mb-(--section-gap) [--sc:#f2a900] light:[--sc:#dd9700] [--red:#ff4a5c] light:[--red:#dc2f45]" eyebrow="Neutralisations" title="Safety cars by circuit" table={safetyCarTable(d)}
     actions={<Segments label="Order" options={ORDERS} value={order} change={setOrder}/>}>
-    <div className="mb-6 gap-3.5 grid grid-cols-4 upto-1000:grid-cols-2 upto-560:gap-2.5">{tiles.map(([label, n, k]) => <div key={label} className="px-5 py-4.5 rounded-[20px] border border-line bg-surface-2 upto-560:px-3.5" {...tip({ who: label, big: percent(n.share), say: 'of the races', foot: `${n.races} of ${t.races} at these circuits since ${d.since}` })}>
-      <p className="flex items-center gap-2.25 text-[13px] font-[650]">{k && <Square kinds={[k]} className="w-3.75 h-4.25 flex-none [&&]:rounded-[4px]"/>}{label}</p>
+    <div className="mb-6 gap-3 grid grid-cols-4 upto-1000:grid-cols-2 upto-560:gap-2">{tiles.map(([label, n, k]) => <div key={label} className="px-4 py-4 rounded-3xl border border-line bg-surface-2 upto-560:px-3" {...tip({ who: label, big: percent(n.share), say: 'of the races', foot: `${n.races} of ${t.races} at these circuits since ${d.since}` })}>
+      <p className="flex items-center gap-2 text-[13px] font-[650]">{k && <Square kinds={[k]} className="w-3.75 h-4.25 flex-none [&&]:rounded-[4px]"/>}{label}</p>
       <p className="mt-2 mb-3 text-[44px] font-extralight tracking-[-.045em] leading-none tabular-nums">{Math.round(n.share * 100)}<small className="ml-1.5 text-[18px] font-normal text-muted">%</small></p>
       <span className="relative block h-2 rounded-[5px] bg-surface" style={{ '--series': k === 'red' ? 'var(--red)' : 'var(--sc)' } as CSSProperties}><span className={`${barRight} left-0 h-2`} style={{ width: `${n.share * 100}%` }}/></span></div>)}</div>
     <div className="gap-x-12 grid grid-cols-2 upto-1280:grid-cols-[minmax(0,1fr)]" style={{ '--n': seasons.length, '--series': 'var(--sc)' } as CSSProperties}>{[list.slice(0, half), list.slice(half)].filter(l => l.length).map((l, side) => <ol key={side}>
       <li className={`${row} h-6.5 text-[10.5px] text-quiet tabular-nums ${side ? 'upto-1280:hidden' : ''}`} aria-hidden="true"><span className="col-span-2 upto-700:hidden"/><span className={`${squares} text-center upto-700:[&&]:mt-0 upto-700:[&&]:row-[1]`}>{seasons.map(s => <span key={s}>{String(s).slice(2)}</span>)}</span></li>
-      {l.map(c => <li key={c.circuit_id} className={`${row} min-h-12.5 border-t border-line upto-700:py-2.5`}>
+      {l.map(c => <li key={c.circuit_id} className={`${row} min-h-12.5 border-t border-line upto-700:py-2`}>
         <Drawing id={c.drawing} className="[&&]:aspect-square [&&]:m-0"/>
         <span className="min-w-0 leading-[1.3]" {...tip({ who: c.name, side: count(c.races, 'race'), rows: [...ORDER.map(k => [KINDS[k][0], `${c[k]} of ${c.races}`] as const), ['None of them', `${c.races - c.any} of ${c.races}`]] })}><b className="block truncate text-[14px] font-[680]">{name(c)}</b><small className="text-[11.5px] text-muted">{c.any} of {count(c.races, 'race')}</small></span>
         <span className={squares}>{seasons.map(s => { const there = c.history.filter(r => r.season === s)
@@ -59,7 +59,7 @@ export function SafetyCars({ d, year, races }: { d: SeasonRaceEvents; year: numb
         <span className="relative h-full upto-700:hidden">{c.any > 0 && <span className={`${barRight} left-0 h-2.5`} style={{ width: `${c.share * 100}%` }}/>}</span>
         <b className="text-[13.5px] text-right tabular-nums upto-700:row-[1] upto-700:col-[3]">{c.races ? percent(c.share) : '–'}</b>
       </li>)}</ol>)}</div>
-    <p className="mt-3.5 flex flex-wrap items-center gap-x-5.5 gap-y-2 text-[12.5px] text-muted [&>span]:inline-flex [&>span]:items-center [&>span]:gap-2">One square per race since {d.since}
+    <p className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-[12.5px] text-muted [&>span]:inline-flex [&>span]:items-center [&>span]:gap-2">One square per race since {d.since}
       <span><Square kinds={[]} className="w-3.75 h-4.25"/>none</span><span><None className="w-3.75 h-4.25"/>no race there</span>{list.some(c => c.history.some(r => !r.measured)) && <span><Unknown className="w-3.75 h-4.25"/>not measured</span>}<span><Square kinds={['sc', 'red']} className="w-3.75 h-4.25"/>two kinds in one race</span></p>
     <Method m={neutralised} c={{ year }}/>
   </Card>

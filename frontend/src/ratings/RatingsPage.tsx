@@ -20,7 +20,7 @@ import { AllTime, AllTimeSwitches, useAllTime, useCareerList } from './AllTime'
 import { fieldPicture } from './pictures'
 import { sheet } from '../share/sheet'
 
-const rtPodium = 'mt-1.5 gap-4.5 grid grid-cols-[1fr_1.14fr_1fr] items-end [&&]:upto-1000:grid-cols-[1fr]'
+const rtPodium = 'mt-2 gap-4 grid grid-cols-[1fr_1.14fr_1fr] items-end [&&]:upto-1000:grid-cols-[1fr]'
 
 /** The first season with lap data, so with ratings. */
 const FIRST = 2018
@@ -61,7 +61,7 @@ function SeasonPage({ year, career, round: r, years }: { year: number; career: b
           : 'What each driver did with the car they had, out of 10. The line is an average drive in that car: blades above it are better, below it worse.'}</p></div>
       <div className="champ-actions analysis-pickers gap-2 flex flex-wrap items-center justify-end relative z-3 [&&]:upto-1080:justify-start">
         {career && all.status === 'ok' && all.data && <AllTimeSwitches data={all.data} list={list}/>}
-        <Link to="/ratings/all-time" aria-current={career ? 'page' : undefined} className={`px-3.5 py-2 min-h-10 rounded-[13px] border flex items-center text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ${career ? 'bg-ink text-canvas border-transparent' : 'bg-surface text-ink border-line hover:bg-surface-hover'}`}>All time</Link>
+        <Link to="/ratings/all-time" aria-current={career ? 'page' : undefined} className={`px-3 py-2 min-h-10 rounded-xl border flex items-center text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ${career ? 'bg-ink text-canvas border-transparent' : 'bg-surface text-ink border-line hover:bg-surface-hover'}`}>All time</Link>
         <ChampionshipPicker docked={false} label="Season" caption={String(year)} value={career ? undefined : String(year)}
           options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={y => navigate(`/ratings/${y}`)}/>
         <ChampionshipPicker docked={false} label="Grand Prix" caption={shown ? shown.name : 'Whole season'} value={career ? undefined : r ? String(r) : 'season'}
@@ -84,7 +84,7 @@ function reviewNotes(d: RatingsRaceResponse): Note[] {
   const custom = all.filter(({ c }) => c.review?.reason === 'custom'), seen = new Set<string>()
   return [
     ...custom.filter(({ x, c }) => { const k = x.driver.id + c.review!.note; return !seen.has(k) && !!seen.add(k) }).map(({ x, c }): Note => [`${x.driver.name}: set by hand`,
-      <span className="block mt-1 px-3 py-2 rounded-[10px] border border-[rgb(242_169_0/55%)] bg-[rgb(242_169_0/12%)] text-ink">{c.detail ? `${catName(c.key)} ${whole(c.score)}. ` : 'The race rating. '}{c.review!.note}</span>]),
+      <span className="block mt-1 px-3 py-2 rounded-lg border border-[rgb(242_169_0/55%)] bg-[rgb(242_169_0/12%)] text-ink">{c.detail ? `${catName(c.key)} ${whole(c.score)}. ` : 'The race rating. '}{c.review!.note}</span>]),
     ...all.filter(({ c }) => c.review && c.review.reason !== 'custom').map(({ x, c }): Note => [`${x.driver.name}: ${catName(c.key).toLowerCase()} ${whole(c.score)}`,
       <>{c.review!.note || REASON[c.review!.reason]} {c.review!.reason === 'own_mistake' ? 'It counts as a mistake of the driver.' : 'It counts as the average drive, neither for nor against.'}</>]),
     ...all.filter(({ c }) => c.basis === 'neutral').map(({ x, c }): Note => [`${x.driver.name}: ${catName(c.key).toLowerCase()} ${whole(c.score)}`,
@@ -133,7 +133,7 @@ function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
         stats={[{ value: String(d.races), label: 'GPs rated' }, { value: best ? two(best.d!.overall!) : '–', label: best ? `best · ${place(best.name)}` : 'best' }, { value: last == null ? '–' : two(last), label: `last ${n} GPs` }]}/> })}</div>
     <Card eyebrow="The whole field" title="Everyone, category by category"
       table={fieldTable(rows, true)} share={fieldPicture({ rows, year: data.season, when: [`${data.season} season`, `After ${data.races.length} Grands Prix`], range: shades(rows) })}
-      actions={<div className="gap-x-3 gap-y-2.5 flex flex-wrap items-center justify-end"><Segments label="Sort by" options={SORTS} value={sort} change={setSort}/>
+      actions={<div className="gap-x-3 gap-y-2 flex flex-wrap items-center justify-end"><Segments label="Sort by" options={SORTS} value={sort} change={setSort}/>
         <button type="button" aria-pressed={min} onClick={() => setMin(!min)} className={CHIP}>Half the races or more</button></div>}>
       <FieldTable rows={rows} year={data.season} sort={sort} selected={picked?.id ?? null} select={toDrives} line={line} span={span ?? { lo: 7, hi: 10 }} hint={`${shown.length} of ${data.drivers.length} drivers · click one to see every drive`}/>
       <Method m={ratingsDrive} c={{ rules: data.rules, season: true, best: sel, year: data.season }} lead={detail.status === 'loading' ? 'Loading every drive…' : detail.status === 'error' ? 'The single drives could not be loaded.' : 'Every race counts in full; the season is worked out again after each race. An outline: not rated that weekend.'}/>
@@ -144,7 +144,7 @@ function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
     </> : detail.status === 'loading' ? <Frames of="drive"/> : null}
   </>
 }
-const CHIP = 'px-3.5 min-h-9 rounded-pill border border-line text-muted text-[12.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors duration-150 hover:bg-surface-hover aria-pressed:bg-pressed aria-pressed:text-ink'
+const CHIP = 'px-3 min-h-9 rounded-pill border border-line text-muted text-[12.5px] font-semibold whitespace-nowrap cursor-pointer transition-colors duration-150 hover:bg-surface-hover aria-pressed:bg-pressed aria-pressed:text-ink'
 
 /** One Grand Prix: the top three of the weekend as cards, every driver in one table, the picked drive taken apart. */
 function RaceRatings({ round, season }: { round: number; season: RatingsSeasonResponse }) {

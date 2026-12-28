@@ -75,7 +75,7 @@ export function GraphCard({ g, kind, route, onPick }: { g: Graph; kind: Kind; ro
     title="The teammate graph" actions={<div className="gap-4 flex flex-wrap text-muted text-[12px]">
       <span><i className="old mr-1.5 size-2.5 rounded-circle inline-block align-[-1px] bg-[#7c8cff] fill-[#7c8cff]"/>career ended before {FIRST_FULL}</span><span><i className="new mr-1.5 size-2.5 rounded-circle inline-block align-[-1px] bg-[#14b89a] fill-[#14b89a]"/>raced in {FIRST_FULL} or later</span>
       <span><i className="chain mr-1.5 size-2.5 rounded-[2px] inline-block align-[-1px] bg-[#e0a21a]"/>the route above</span></div>}>
-    <div className="px-1 py-1.5 rounded-[18px] border border-line relative bg-surface-2 upto-700:overflow-x-auto upto-700:[overscroll-behavior-x:contain]">
+    <div className="px-1 py-1.5 rounded-2xl border border-line relative bg-surface-2 upto-700:overflow-x-auto upto-700:[overscroll-behavior-x:contain]">
       <svg viewBox={`0 0 ${W} ${H}`} className="block w-full h-auto upto-700:max-w-none [&&]:upto-700:w-[980px]" role="img" aria-label="Every driver since 1996, linked to their teammates; drivers placed at the middle of their career"
         onPointerLeave={() => setHover(null)}>
         <rect className="fill-[color-mix(in_srgb,#14b89a_6%,transparent)]" x={L.X(FIRST_FULL)} y={4} width={W - PX + 12 - L.X(FIRST_FULL)} height={H - PB} rx={14}/>

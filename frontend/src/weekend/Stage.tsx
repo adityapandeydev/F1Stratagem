@@ -116,7 +116,7 @@ function Clock({ snap, lost, next, rain, late }: StageProps) {
     <b className={`mt-2.5 mb-3.5 -ml-1 block font-[250] tracking-[-.05em] leading-none tabular-nums whitespace-nowrap ${big.length > 6 ? 'text-[clamp(38px,3.4vw,50px)]' : 'text-[clamp(56px,5.2vw,78px)]'}`} role="timer" aria-label={said}>{big}</b>
     <div className="h-1.25 rounded-[4px] overflow-hidden bg-pressed" aria-hidden="true"><i className="block h-full rounded-[4px] bg-[linear-gradient(90deg,#ff375f,#ff8a3a)]" style={{ width: `${Math.max(0, Math.min(1, part ?? 0)) * 100}%` }}/></div>
     {under && <p className="mt-3 text-muted text-[13px]">{under}</p>}
-    <div className="mt-6 mb-6 gap-2.25 grid text-[13px] text-muted [&_b]:text-ink">
+    <div className="mt-6 mb-6 gap-2 grid text-[13px] text-muted [&_b]:text-ink">
       {current && snap.qualifying ? snap.qualifying.parts.map(q => <p key={q.part} className="gap-2 grid grid-cols-[28px_1fr_auto]"><b>{partName(snap.session.name, q.part)}</b>
           <span className="tabular-nums">{q.on ? `${q.cars} to ${q.on}` : `${q.cars} cars`}</span><span>{q.fastest ? `fastest ${q.fastest}` : 'no time yet'}</span></p>)
         : current && <p className="flex justify-between"><b>On circuit</b><span className="tabular-nums">{cars} {cars === 1 ? 'car' : 'cars'}</span></p>}
@@ -160,10 +160,10 @@ function Circuit({ snap, trails, lag, season, round, shades }: StageProps) {
   const focus = chosen.at(-1), sectors = live ? snap!.fastest?.sectors ?? [] : [], lap = live ? snap!.fastest?.lap : null
   const figure = (label: string, mine: string | null | undefined, best: { time: string; driver: string } | null | undefined) => {
     const t = focus ? mine ?? null : best?.time ?? null, overall = !!t && t === best?.time && (!focus || best.driver === focus.code)
-    return <span key={label} className="px-3.25 py-1.75 rounded-[11px] border border-white/10 light:border-line bg-white/6 light:bg-surface text-white/60 light:text-muted text-[11.5px] whitespace-nowrap" {...tip(t && `${label}: ${focus?.code ?? best?.driver}`)}>{label}
+    return <span key={label} className="px-3 py-2 rounded-xl border border-white/10 light:border-line bg-white/6 light:bg-surface text-white/60 light:text-muted text-[11.5px] whitespace-nowrap" {...tip(t && `${label}: ${focus?.code ?? best?.driver}`)}>{label}
       <b className={`ml-1.75 text-[14px] tabular-nums ${!t ? 'text-white/50 light:text-quiet' : overall ? 'text-[#c795ff] light:text-(--fastest)' : focus ? 'text-(--personal)' : 'text-white light:text-ink'}`}>{t ?? '–'}</b></span>
   }
-  return <div className="wk-stage relative m-2 upto-760:m-0 upto-760:mt-4 min-h-140 upto-760:min-h-115 rounded-[24px] upto-760:rounded-none flex flex-col text-white light:text-ink">
+  return <div className="wk-stage relative m-2 upto-760:m-0 upto-760:mt-4 min-h-140 upto-760:min-h-115 rounded-3xl upto-760:rounded-none flex flex-col text-white light:text-ink">
     <div className="relative z-1 px-4 pt-4 gap-3 flex flex-wrap items-center justify-between">
       {chosen.length ? <button className="chip selection" onClick={() => setSelected([])} aria-label="Show all cars">{chosen.map(d => <span key={d.number} style={{ color: tone(d) }}>{d.code}</span>)}<span aria-hidden="true">✕</span></button>
         : <span className="speed-key [&&]:text-white/65 light:[&&]:text-muted">{mode === 'Speed' ? <>80 <i/> 330 km/h</> : 'Team colours'}</span>}
@@ -236,17 +236,17 @@ const more = (d: LiveDriver, race: boolean): TipParts => {
 function Timing({ snap, lost, season, shades }: StageProps) {
   const current = !!snap && isCurrent(snap), live = !!snap && isLive(snap) && lost == null, year = season ?? new Date().getFullYear()
   const top = (snap?.drivers ?? []).filter(d => d.position >= 1 && d.position <= 10).sort((a, b) => a.position - b.position), fastest = snap?.fastest?.lap ?? null
-  return <div className="px-5 pt-5.5 pb-4 border-l border-line bg-black/28 light:bg-black/3 flex flex-col upto-1180:col-span-2 upto-1180:border-l-0 upto-1180:border-t upto-760:col-span-1" role="group" aria-labelledby="timing-title">
+  return <div className="px-4 pt-6 pb-4 border-l border-line bg-black/28 light:bg-black/3 flex flex-col upto-1180:col-span-2 upto-1180:border-l-0 upto-1180:border-t upto-760:col-span-1" role="group" aria-labelledby="timing-title">
     <header className="flex items-baseline justify-between"><h2 id="timing-title" className="text-[17px] font-[680]">Timing</h2>
       <span className="text-muted text-[12.5px]">{!top.length ? 'top 10' : live ? 'top 10' : `${snap!.session.name} · ${current ? 'latest' : 'final'}`}</span></header>
     {!top.length ? <p className="my-auto px-4 py-12 text-center text-muted text-[14px]">The top ten and the fastest lap appear here when a session starts.</p> : <>
-      <div className="mt-3.25 mb-2.5 px-3.5 py-2.75 rounded-[14px] border border-[color-mix(in_srgb,var(--fastest)_50%,transparent)] flex items-center justify-between bg-[linear-gradient(100deg,color-mix(in_srgb,var(--fastest)_28%,transparent),color-mix(in_srgb,var(--fastest)_8%,transparent))]">
+      <div className="mt-3 mb-2 px-3 py-3 rounded-xl border border-[color-mix(in_srgb,var(--fastest)_50%,transparent)] flex items-center justify-between bg-[linear-gradient(100deg,color-mix(in_srgb,var(--fastest)_28%,transparent),color-mix(in_srgb,var(--fastest)_8%,transparent))]">
         <span><small className="block text-muted text-[11.5px]">Fastest so far</small><b className="block text-[15px]">{fastest ? nice(snap!.drivers.find(d => d.code === fastest.driver)?.name) || fastest.driver : '–'}</b></span>
         <strong className="text-[23px] font-[350] tabular-nums text-(color:--fastest)">{fastest?.time ?? '–'}</strong></div>
       <table className="w-full flex-1 border-collapse text-[13.5px] tabular-nums"><thead className="sr-only"><tr><th>Position</th><th>Driver</th><th>Best lap</th><th>Gap</th></tr></thead>
         <tbody>{top.map(d => <tr key={d.number} className="border-t border-line h-10" {...tip(more(d, isRace(snap!)))}>
           <td className="w-6 text-quiet font-light">{d.position}</td>
-          <th scope="row" className="text-left font-normal"><span className="gap-2.5 flex items-center"><i className="tint flex-none w-1 h-4.75 rounded-[2px] bg-(--series)" style={colour(d.team, year, shades(d.code))}/><b>{d.code}</b><small className="truncate text-muted text-[12px]">{nice(d.name).split(' ').slice(1).join(' ') || nice(d.name)}</small></span></th>
+          <th scope="row" className="text-left font-normal"><span className="gap-2 flex items-center"><i className="tint flex-none w-1 h-4.75 rounded-[2px] bg-(--series)" style={colour(d.team, year, shades(d.code))}/><b>{d.code}</b><small className="truncate text-muted text-[12px]">{nice(d.name).split(' ').slice(1).join(' ') || nice(d.name)}</small></span></th>
           <td className={`text-right ${d.best && d.best === fastest?.time ? 'text-(color:--fastest) font-bold' : ''}`}>{d.best ?? '–'}</td>
           <td className="pl-3 text-right text-muted">{d.position === 1 && (d.best || isRace(snap!)) ? 'leads' : d.gap || '–'}</td></tr>)}</tbody></table></>}
   </div>

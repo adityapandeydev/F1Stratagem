@@ -20,7 +20,7 @@ function updateSeasons(now = new Date().getUTCFullYear()): number[] {
 const slide = { back: '[--from:-28px]', forward: '[--from:28px]' }, slideShort = { back: '[--from:-20px]', forward: '[--from:20px]' }
 // the matrix: one column per round, the team on the left and the total on the right
 const roundHead = 'px-0.5 pt-0 pb-0.5 text-center text-[10.5px] font-bold tracking-[.1em] text-quiet uppercase'
-const cellButton = 'h-[30px] w-full min-w-0 rounded-[7px] p-0 text-[12.5px] font-[750] text-white'
+const cellButton = 'h-[30px] w-full min-w-0 rounded-lg p-0 text-[12.5px] font-[750] text-white'
 const hasParts = 'bg-[color-mix(in_srgb,var(--team)_var(--a),#15171c)] light:bg-[color-mix(in_srgb,var(--team)_var(--a),#9aa0ab)]'
 const stepButton = 'grid size-[34px] place-items-center rounded-full border border-line text-[18px] leading-none text-ink enabled:hover:border-muted disabled:cursor-default disabled:opacity-35'
 const note = 'mt-4 text-[12px] text-quiet'
@@ -65,11 +65,11 @@ export function CarUpdates() {
   if (!rounds.length) return <Card eyebrow={`Car updates · ${season}`} title="Parts brought, round by round" actions={seasonSwitch}><Empty>No weekend of {season} has its car updates yet.</Empty></Card>
   const week = teams.map(t => ({ t, r: t.rounds.find(r => r.round === shown.round) })).filter(x => parts(x.r) > 0).sort((a, b) => parts(b.r) - parts(a.r))
 
-  const steps = <span className="inline-flex gap-1.5"><button type="button" className={stepButton} aria-label="Earlier weekend" disabled={index <= 0} {...tip(index <= 0 && { who: 'Earlier weekend', why: 'This is the first one.' })} onClick={() => go(index - 1)}>‹</button>
+  const steps = <span className="inline-flex gap-2"><button type="button" className={stepButton} aria-label="Earlier weekend" disabled={index <= 0} {...tip(index <= 0 && { who: 'Earlier weekend', why: 'This is the first one.' })} onClick={() => go(index - 1)}>‹</button>
     <button type="button" className={stepButton} aria-label="Later weekend" disabled={index >= rounds.length - 1} {...tip(index >= rounds.length - 1 && { who: 'Later weekend', why: 'This is the latest one.' })} onClick={() => go(index + 1)}>›</button></span>
   return <>
     <NewParts season={{ season, teams: data.data.teams }} event={ev} round={shown.round} steps={steps}/>
-    <div className="grid grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)] items-stretch gap-4.5 upto-1180:grid-cols-1">
+    <div className="grid grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)] items-stretch gap-4 upto-1180:grid-cols-1">
       <Card eyebrow={`Car updates · ${season}`} title="Parts brought, round by round"
         actions={<div className="flex flex-wrap items-center gap-3">{seasonSwitch}<small className="text-[12.5px] text-quiet">as declared to the FIA · number = parts</small></div>}>
         <div className="overflow-x-auto"><table className="w-full min-w-[640px] table-fixed border-separate border-spacing-x-0 border-spacing-y-1.5 tabular-nums">
@@ -95,8 +95,8 @@ export function CarUpdates() {
           <span className="flex flex-wrap gap-1">{groups.flatMap(g => Array.from({ length: r![g] }, (_, k) => <i key={g + k} className="size-4.5 rounded-[5px]" style={{ background: GROUP_COLOUR[g] }} {...tip(groupWord[g])}/>))}</span>
           <em className="font-bold tabular-nums not-italic">{parts(r)}</em></li>)}</ul>
           : <p className="muted">No team declared an update for round {shown.round}.</p>}
-        <p className="mt-4.5 flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] text-muted">{groups.map(g => <span key={g} className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-[3px]" style={{ background: GROUP_COLOUR[g] }}/>{groupWord[g]}</span>)}</p>
-        <h4 className="mt-6 mb-2.5 text-[11px] font-bold tracking-[.16em] text-quiet uppercase">Season · what kind of parts</h4>
+        <p className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[12.5px] text-muted">{groups.map(g => <span key={g} className="inline-flex items-center gap-2"><i className="size-2.5 rounded-[3px]" style={{ background: GROUP_COLOUR[g] }}/>{groupWord[g]}</span>)}</p>
+        <h4 className="mt-6 mb-2 text-[11px] font-bold tracking-[.16em] text-quiet uppercase">Season · what kind of parts</h4>
         <ul className="grid gap-2">{teams.map(t => <li key={t.team.id} className="grid grid-cols-[110px_1fr] items-center gap-3 text-[13px]" {...tip({ who: teamDisplayName(t.team.name, season), rows: groups.map((g, k) => [groupWord[g], t.mix[k], GROUP_COLOUR[g]] as const) })}>
           <span>{teamDisplayName(t.team.name, season)}</span>
           <span className="flex h-[9px] gap-0.5" style={{ width: `${100 * t.total / maxTotal}%` }}>{groups.map((g, k) => t.mix[k] ? <i key={g} className="min-w-[3px] rounded-[3px]" style={{ flex: t.mix[k], background: GROUP_COLOUR[g] }}/> : null)}</span>
@@ -108,14 +108,14 @@ export function CarUpdates() {
       {event.status === 'error' ? <ErrorState message="This weekend's updates could not be loaded." retry={() => location.reload()}/>
         : !ev ? <Loading shape="list" rows={4}/>
         : <div key={ev.event.event_key} className={`animate-updates-in motion-reduce:animate-none ${slide[dir]}`}>
-          <p className="mb-3.5 text-[13px] text-muted">{week.length ? `${(n => `${n} part${n === 1 ? '' : 's'}`)(week.reduce((a, x) => a + parts(x.r), 0))} from ${week.length} team${week.length === 1 ? '' : 's'}` : 'No team declared an update'}
+          <p className="mb-3 text-[13px] text-muted">{week.length ? `${(n => `${n} part${n === 1 ? '' : 's'}`)(week.reduce((a, x) => a + parts(x.r), 0))} from ${week.length} team${week.length === 1 ? '' : 's'}` : 'No team declared an update'}
             {' · '}{new Date(ev.event.date + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}
             {ev.teams[0] && <> · <a className="text-inherit" href={ev.teams[0].document_url} target="_blank" rel="noreferrer">FIA document</a></>}</p>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] items-start gap-3">{ev.teams.filter(t => t.updates.length).map(t => <section key={t.team.id} className="rounded-[14px] border border-l-3 border-line border-l-team px-3.5 py-3"
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] items-start gap-3">{ev.teams.filter(t => t.updates.length).map(t => <section key={t.team.id} className="rounded-xl border border-l-3 border-line border-l-team px-3 py-3"
             style={{ ['--team' as string]: teamColourByName(t.team.name, ev.event.season, 'dark') }}>
             <h3 className="mb-2 flex items-baseline gap-2 text-[14.5px]">{teamDisplayName(t.team.name, ev.event.season)}<small className="ml-auto text-[12px] font-medium text-muted">{t.updates.length} part{t.updates.length === 1 ? '' : 's'}</small></h3>
-            <ul className="grid gap-2.5">{t.updates.map(u => { const g = (groups.includes(u.reason_group as Group) ? u.reason_group : 'other') as Group
-              return <li key={u.item} className="grid grid-cols-[1fr_auto] gap-x-2.5 gap-y-[3px]">
+            <ul className="grid gap-2">{t.updates.map(u => { const g = (groups.includes(u.reason_group as Group) ? u.reason_group : 'other') as Group
+              return <li key={u.item} className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-[3px]">
                 <b className="text-[13px]">{u.component}</b><em className="self-start rounded-pill border border-[color-mix(in_srgb,var(--g)_45%,transparent)] px-2 py-0.5 text-[11px] font-[650] whitespace-nowrap text-(--g) not-italic" style={{ '--g': GROUP_COLOUR[g] } as CSSProperties}>{groupWord[g] ?? u.reason}</em>
                 {u.description && <p className="col-span-full text-[12.5px] leading-[1.45] text-muted">{u.description}</p>}
                 {u.geometric_difference && <small className="col-span-full text-[11.5px] leading-[1.45] text-quiet">{u.geometric_difference}</small>}

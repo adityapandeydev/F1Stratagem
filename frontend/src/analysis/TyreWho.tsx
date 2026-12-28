@@ -26,7 +26,7 @@ function Wheel({ rubber }: { rubber: number }) {
   </svg>
 }
 
-const row = 'grid items-center gap-x-3 px-3 -mx-3 rounded-[12px] grid-cols-[148px_minmax(0,1fr)_62px_48px] upto-560:grid-cols-[minmax(0,1fr)_66px_44px] upto-560:gap-x-2'
+const row = 'grid items-center gap-x-3 px-3 -mx-3 rounded-xl grid-cols-[148px_minmax(0,1fr)_62px_48px] upto-560:grid-cols-[minmax(0,1fr)_66px_44px] upto-560:gap-x-2'
 const lane = 'relative h-full upto-560:row-[2] upto-560:col-span-3 upto-560:h-6.5'
 
 /** The season's teams or drivers against the average car: the easiest and the hardest on their tyres on top, then everyone from the line in the
@@ -38,7 +38,7 @@ export function TyreWho({ eyebrow, title, rows, year, span }: { eyebrow: string;
   return <Card className="flex flex-col" eyebrow={eyebrow} title={title} table={wearTable(rows, year)}>
     {!rows.length ? <Empty>No stints to compare yet.</Empty> : <>
       {ends.length > 0 && <div className="mb-4 grid grid-cols-2 gap-3">{ends.map(([label, w, rubber]) => <div key={label} style={colour(w.team.name, year)}
-        className="tint min-w-0 px-4 py-3.5 gap-4 flex items-center rounded-[20px] border border-line bg-[radial-gradient(ellipse_130%_110%_at_0_0,color-mix(in_srgb,var(--series)_20%,transparent),transparent_68%)] bg-surface-2 upto-560:flex-col upto-560:items-start upto-560:gap-2">
+        className="tint min-w-0 px-4 py-3 gap-4 flex items-center rounded-3xl border border-line bg-[radial-gradient(ellipse_130%_110%_at_0_0,color-mix(in_srgb,var(--series)_20%,transparent),transparent_68%)] bg-surface-2 upto-560:flex-col upto-560:items-start upto-560:gap-2">
         <Wheel rubber={rubber}/>
         <p className="min-w-0 text-[13px] text-muted tabular-nums"><small className="block text-[10.5px] font-bold tracking-[.12em] uppercase">{label}</small>
           <b className="block truncate mt-0.5 text-[17px] text-ink font-bold">{name(w)}</b>{signed(w.vs_s)} a lap</p></div>)}</div>}
@@ -51,14 +51,14 @@ export function TyreWho({ eyebrow, title, rows, year, span }: { eyebrow: string;
             <span className={`pace-team min-w-0 [&&]:font-bold ${drivers ? 'text-[13.5px]' : 'text-[14px]'}`}><i className="flex-none"/><span className={drivers ? '' : 'truncate'}>{name(w)}</span>{w.driver && <small className="truncate font-medium">{teamDisplayName(w.team.name, year)}</small>}</span>
             <span className={`${lane} [&&]:self-stretch`}>
               <span className="absolute inset-y-0 left-1/2 w-0.5 -ml-px bg-quiet opacity-55"/>
-              <span className={`absolute top-1/2 -translate-y-1/2 rounded-[7px] bg-[color-mix(in_srgb,var(--series)_17%,transparent)] ${drivers ? 'h-5' : 'h-6.5'}`} style={{ left: `${x(lo)}%`, width: `${(hi - lo) / span * 50}%` }}/>
+              <span className={`absolute top-1/2 -translate-y-1/2 rounded-lg bg-[color-mix(in_srgb,var(--series)_17%,transparent)] ${drivers ? 'h-5' : 'h-6.5'}`} style={{ left: `${x(lo)}%`, width: `${(hi - lo) / span * 50}%` }}/>
               <span className={`${w.vs_s < 0 ? barLeft : barRight} ${drivers ? 'h-2.5' : 'h-4'}`} style={{ [from]: '50%', width: `${Math.abs(w.vs_s) / span * 50}%` }}/>
             </span>
             <b className="text-[13px] text-right tabular-nums whitespace-nowrap">{signed(w.vs_s)}</b>
             <span className="text-[12.5px] text-muted text-right tabular-nums">{w.stints}</span>
           </li> })}
       </ol>
-      <p className="mt-3 gap-x-5 gap-y-1.5 flex flex-wrap items-center text-[12.5px] text-muted *:inline-flex *:items-center *:gap-2">
+      <p className="mt-3 gap-x-6 gap-y-2 flex flex-wrap items-center text-[12.5px] text-muted *:inline-flex *:items-center *:gap-2">
         <span><i className="w-6.5 h-2.25 rounded-[3px] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--quiet)_25%,transparent),var(--quiet))]"/>against the average car</span>
         <span><i className="w-6.5 h-4.25 rounded-md bg-ink-20"/>80 % range</span></p>
     </>}

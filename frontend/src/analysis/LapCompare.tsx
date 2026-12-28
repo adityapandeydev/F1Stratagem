@@ -50,7 +50,7 @@ export function LapCompare({ d, year, session, map }: { d: EventCorners; year: n
       caption={(x && names.get(x.driver.id)?.family) ?? (pick[k] || 'Pick a driver')} value={pick[k]} options={options.filter(o => o.id !== pick[1 - k])} onChange={set(k)}/></div> }
   return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · any two drivers`} title="Two laps compared"
     actions={<div className="gap-3 flex items-center">{picker(0)}<span className="text-muted text-[13px]">against</span>{picker(1)}</div>}>
-    {traces.length === 2 && <Link className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink" to={`/laps?y=${year}&e=${d.event.event_key}&l=${traces.map(t => `${session === 'qualifying' ? 'q' : 'sq'}:B${t.driver.number}`).join(',')}`}>Ride along these two laps <span aria-hidden="true">→</span></Link>}
+    {traces.length === 2 && <Link className="mb-3 inline-flex items-center gap-2 text-[13px] font-semibold text-muted hover:text-ink" to={`/laps?y=${year}&e=${d.event.event_key}&l=${traces.map(t => `${session === 'qualifying' ? 'q' : 'sq'}:B${t.driver.number}`).join(',')}`}>Ride along these two laps <span aria-hidden="true">→</span></Link>}
     {state.status === 'loading' ? <Loading shape="lines"/>
       : traces.length < 2 ? <Empty>Both laps are needed: pick two measured drivers.</Empty>
       : <Compare a={traces[0]} b={traces[1]} sides={[side(traces[0]), side(traces[1])]} d={d} year={year} map={map}/>}
@@ -88,15 +88,15 @@ export function Compare({ a: first, b: second, sides, d, year, map }: { a: LapTr
     ['Top speed', Math.round(a.top_speed), Math.round(b.top_speed), v => `${v} km/h`, FULL.speed],
     ['Full throttle', full(a), full(b), v => `${v.toFixed(1)} %`, FULL.throttle],
     ['Highest revs', a.top_rpm && Math.round(a.top_rpm), b.top_rpm && Math.round(b.top_rpm), v => v.toLocaleString('en-GB'), FULL.revs]]
-  const who = (k: 0 | 1, t: LapTrace) => <div className={`tint min-w-0 px-4 py-0.5 ${k ? 'text-right border-r-4' : 'border-l-4'} border-(color:--series) upto-600:px-2.5`} style={styles[k]}>
+  const who = (k: 0 | 1, t: LapTrace) => <div className={`tint min-w-0 px-4 py-0.5 ${k ? 'text-right border-r-4' : 'border-l-4'} border-(color:--series) upto-600:px-2`} style={styles[k]}>
     <p className="text-[clamp(17px,2vw,27px)] font-[720] tracking-[-.02em] leading-tight">{sides[k].name}</p>
     <p className="mt-1 text-muted text-[13px]">{sides[k].under} · <b className="text-ink tabular-nums whitespace-nowrap">{lapTime(t.lap_time_s)}</b></p></div>
   return <>
-    <div className="mt-2 mb-5 gap-3 grid grid-cols-[1fr_auto_1fr] items-center">{who(0, a)}
+    <div className="mt-2 mb-6 gap-3 grid grid-cols-[1fr_auto_1fr] items-center">{who(0, a)}
       <div className="text-center"><p className="text-[clamp(32px,4vw,52px)] font-extralight tracking-[-.04em] leading-none tabular-nums">{Math.abs(between).toFixed(3)}<small className="ml-0.5 text-[.42em] tracking-normal">s</small></p>
-        <p className="mt-1.5 text-muted text-[12.5px]">between them<span className="upto-600:hidden"> at the line</span></p></div>{who(1, b)}</div>
+        <p className="mt-2 text-muted text-[12.5px]">between them<span className="upto-600:hidden"> at the line</span></p></div>{who(1, b)}</div>
     <Lines a={a} b={b} sides={sides} styles={styles} dashed={same} d={d} dist={dist} between={between} at={at} setAt={setAt}/>
-    <div className="mt-8 gap-8.5 grid grid-cols-2 items-center [&&]:upto-1000:grid-cols-[minmax(0,1fr)]">
+    <div className="mt-8 gap-8 grid grid-cols-2 items-center [&&]:upto-1000:grid-cols-[minmax(0,1fr)]">
       <div className="min-w-0"><p className="mb-2 text-[14px] font-bold">Where each was quicker <span className="ml-2 text-muted text-[12.5px] font-normal">{wins[0] === wins[1] ? `${wins[0]} stretches of the lap each` : `${sides[lead].short} in ${wins[lead]} of ${MINI} stretches`}</span></p>
         {map && map.kind !== 'outline' ? <Track map={map} label="The circuit in the colour of the quicker driver" stretches={stretches} spot={at == null ? null : at / (n - 1)}/> : <Empty>No map of this layout yet.</Empty>}</div>
       <dl>{duels.map(([label, va, vb, say, whole, low]) => va == null || vb == null ? null
@@ -109,7 +109,7 @@ export function Compare({ a: first, b: second, sides, d, year, map }: { a: LapTr
 function Duel({ label, a, b, by, styles }: { label: string; a: string; b: string; by: number; styles: CSSProperties[] }) {
   const bar = (k: 0 | 1): ReactNode => <span className="relative overflow-hidden rounded-[5px] h-2.25 bg-surface">{(k ? by > 0 : by < 0) &&
     <i className={`tint absolute inset-y-0 rounded-[5px] bg-(color:--series) ${k ? 'left-0' : 'right-0'}`} style={{ ...styles[k], width: `${Math.max(3, Math.min(100, Math.abs(by) * 100))}%` }}/>}</span>
-  return <div className="py-2.5 gap-3 grid grid-cols-[84px_1fr_104px_1fr_84px] upto-600:grid-cols-[72px_1fr_82px_1fr_72px] upto-600:gap-2 items-center border-t border-line text-[14px] first:border-t-0">
+  return <div className="py-2 gap-3 grid grid-cols-[84px_1fr_104px_1fr_84px] upto-600:grid-cols-[72px_1fr_82px_1fr_72px] upto-600:gap-2 items-center border-t border-line text-[14px] first:border-t-0">
     <dd className={`font-bold tabular-nums whitespace-nowrap ${by < 0 ? 'text-(color:--fastest)' : ''}`}>{a}</dd>{bar(0)}<dt className="text-center text-muted text-[12.5px]">{label}</dt>{bar(1)}
     <dd className={`text-right font-bold tabular-nums whitespace-nowrap ${by > 0 ? 'text-(color:--fastest)' : ''}`}>{b}</dd></div>
 }

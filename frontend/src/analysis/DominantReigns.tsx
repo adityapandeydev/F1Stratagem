@@ -21,8 +21,8 @@ export function ReignCard({ d, road, toRoad }: { d: DominantCars; road: number[]
   const by = new Map(d.seasons.map(s => [s.season, s])), long = [...d.reigns].sort((a, b) => b.to - b.from - a.to + a.from)[0]
   const rows = d.seasons.flatMap(s => s.cars.map((c, i) => ({ s, c, i })))
   return <Card eyebrow={`${d.seasons.length} seasons, every car`} title="Who had the best car, and how alone it was"
-    actions={<p className="mt-3 flex flex-wrap gap-x-4.5 gap-y-1 text-muted text-[12.5px]"><span className="flex items-center gap-1.5"><i className="h-3.5 w-1.5 rounded-[2px] bg-[linear-gradient(var(--muted),transparent)]"/>clear road behind the best car</span>
-      <span className="flex items-center gap-1.5"><i className="size-2 rounded-full bg-ink"/>second best</span><span className="flex items-center gap-1.5"><i className="size-1.25 rounded-full bg-ink-45"/>the rest</span></p>}
+    actions={<p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-muted text-[12.5px]"><span className="flex items-center gap-2"><i className="h-3.5 w-1.5 rounded-[2px] bg-[linear-gradient(var(--muted),transparent)]"/>clear road behind the best car</span>
+      <span className="flex items-center gap-2"><i className="size-2 rounded-full bg-ink"/>second best</span><span className="flex items-center gap-2"><i className="size-1.25 rounded-full bg-ink-45"/>the rest</span></p>}
     table={sheet(rows, { Season: r => r.s.season, Place: r => r.i + 1, Car: r => teamIn(r.c.team, r.s.season), 'Behind the best (usual teammate gaps)': r => r.c.behind, 'Races won': r => r.c.wins })}>
     <div ref={el}><svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} className="block [&_text]:fill-muted [&_text]:text-[11.5px]" role="img" aria-label="The best car of every season and its lead over the others">
       {[0, 1, 2, 3, 4].map(v => <g key={v}><path d={`M${L} ${Y(v)}H${W - 4}`} className={v ? 'stroke-line' : 'stroke-ink-34'}/><text x={L - 7} y={Y(v) + 4} textAnchor="end">{v ? v + '×' : phone ? '' : 'best'}</text></g>)}

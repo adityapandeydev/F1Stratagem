@@ -61,8 +61,8 @@ function RaceTyres({ year, round, session, switcher }: { year: number; round: nu
         <StintDots stints={d.stints} compounds={d.compounds} year={year}/>
       </> : !by.length ? <Empty>No stint had {6} clean laps over at least 5 laps of tyre age, so none is measured on its own.</Empty>
         : by.map(g => <section key={g.c.compound} className="wear-group">
-          <h3 className="mb-2 gap-2.5 flex items-center text-[14px]"><Tyre compound={g.c.compound}/> <small className="text-muted font-medium text-[12px]">race rate {rate(g.c.rate_s)} per lap</small></h3>
-          <ol className="wear-list gap-1.25 grid">{g.stints.map((s, i) => <StintRow key={s.driver.id + s.stint} s={s} year={year} x={x} zero={x(g.c.rate_s)} i={i}/>)}</ol>
+          <h3 className="mb-2 gap-2 flex items-center text-[14px]"><Tyre compound={g.c.compound}/> <small className="text-muted font-medium text-[12px]">race rate {rate(g.c.rate_s)} per lap</small></h3>
+          <ol className="wear-list gap-1 grid">{g.stints.map((s, i) => <StintRow key={s.driver.id + s.stint} s={s} year={year} x={x} zero={x(g.c.rate_s)} i={i}/>)}</ol>
         </section>)}
       <Method m={tyresStints}/>
     </Card>

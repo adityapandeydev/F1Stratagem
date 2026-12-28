@@ -33,7 +33,7 @@ import { tip } from '../ui/tip'
 
 const cpSectionsTh = 'text-[9.5px] tracking-[.06em]'
 const cpArrow = 'size-8.5 rounded-circle border border-line grid items-center justify-items-center bg-surface text-ink cursor-pointer transition-[background] duration-200 hover:bg-surface-hover enabled:cursor-pointer'
-const cpSlideHead = 'mb-2.5 gap-1 flex items-center text-muted'
+const cpSlideHead = 'mb-2 gap-1 flex items-center text-muted'
 const cpPos = 'text-muted tabular-nums text-right'
 const cpSpeedbarI = 'rounded-[3px] block h-full bg-[color-mix(in_srgb,var(--muted)_55%,transparent)]'
 
@@ -98,7 +98,7 @@ function SectionsCard({ d, year, session }: { d: EventCorners; year: number; ses
   return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · every driver, every section`} title="The lap, section by section"
     actions={<HeatLegend better={false} none={false} worse="time lost"/>}>
     <p className="card-sub">Time lost to the quickest driver in each section, in seconds. Read across for a driver's lap; read down for who owned a section.</p>
-    <div className="mt-1 mb-2.5 gap-0.5 flex h-3.5" aria-hidden="true">{d.sections.map(s =>
+    <div className="mt-1 mb-2 gap-0.5 flex h-3.5" aria-hidden="true">{d.sections.map(s =>
       <i key={s.index} className={'rounded-[3px] block min-w-0.5 cp-k-' + s.kind} style={{ flexGrow: s.end_m - s.start_m }} {...tip({ who: sectionName(s), big: `${Math.round(s.end_m - s.start_m)} m`, say: `from ${Math.round(s.start_m)} to ${Math.round(s.end_m)} m of the lap` })}/>)}</div>
     <p className="pace-legend">{KINDS.filter(k => d.sections.some(s => s.kind === k)).map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}
       <span className="ml-auto text-muted">{(length / 1000).toFixed(3)} km</span></p>
@@ -144,7 +144,7 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
   </Card>
   return <Card className="champ-full" eyebrow="Corners" title="Every corner" table={cornerSpeedTable(d, year)} actions={switcher}>
     <div className="story-bar gap-3 flex flex-wrap items-center justify-between">
-      <div className="gap-2.5 flex items-center" role="group" aria-label="Turn">
+      <div className="gap-2 flex items-center" role="group" aria-label="Turn">
         <button type="button" className={cpArrow} aria-label="Previous turn" onClick={() => go(i - 1)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m10 3.5-4.5 4.5 4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
         <span className="min-w-23 text-center font-[750] text-[17px]">Turn {turns[i].turn}<small className="block text-muted text-[11px] font-medium">{i + 1} of {turns.length}</small></span>
         <button type="button" className={cpArrow} aria-label="Next turn" onClick={() => go(i + 1)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
@@ -153,7 +153,7 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
       <div className="analysis-pickers cp-mark"><ChampionshipPicker docked={false} label="Highlight a driver"
         caption={marked ? `Highlight: ${marked.driver.code}` : 'Highlight a driver'} value={mark} options={options} onChange={setMark}/></div>
     </div>
-    <div className="gap-5 grid grid-cols-[minmax(0,1.25fr)_minmax(300px,1fr)] items-start [&&]:upto-900:grid-cols-[1fr]" onKeyDown={e => { if (e.key === 'ArrowLeft') go(i - 1); if (e.key === 'ArrowRight') go(i + 1) }}>
+    <div className="gap-6 grid grid-cols-[minmax(0,1.25fr)_minmax(300px,1fr)] items-start [&&]:upto-900:grid-cols-[1fr]" onKeyDown={e => { if (e.key === 'ArrowLeft') go(i - 1); if (e.key === 'ArrowRight') go(i + 1) }}>
       <div>{map.status === 'ok' && map.data.kind !== 'outline'
         ? <TurnMap map={map.data} current={turns[i].turn} turns={turns.map(t => t.turn)} pick={t => go(turns.findIndex(x => x.turn === t))}/>
         : <Empty>{map.status === 'loading' ? 'Loading the map…' : 'No map of this layout yet.'}</Empty>}</div>
@@ -183,11 +183,11 @@ function TurnSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCorn
       <span className={'fl-num' + (k === 0 ? ' fl-best' : '')}>{Math.round(v)} km/h</span>
       <span className="fl-num cp-delta">{k === 0 ? '' : '−' + Math.round(t.best - v)}</span>
     </li>)}</ol>
-    {t.record && <div className="pt-3 mt-3.5 border-t border-t-line">
-      <p className="mb-2.5 gap-2 flex items-center flex-wrap text-muted">Fastest on this layout up to this weekend: <b className="fl-best">{Math.round(t.record.speed)} km/h</b>
+    {t.record && <div className="pt-3 mt-3 border-t border-t-line">
+      <p className="mb-2 gap-2 flex items-center flex-wrap text-muted">Fastest on this layout up to this weekend: <b className="fl-best">{Math.round(t.record.speed)} km/h</b>
         <span className="pace-team tint" style={colour(t.record.team.name, t.record.season)}><i/>{t.record.code}</span>
         <small>{t.record.season}{t.record.session === 'sprint_qualifying' ? ' sprint qualifying' : ' qualifying'}</small></p>
-      {t.seasons.length > 1 && <ol className="gap-1.5 flex" aria-label="Fastest each season">{t.seasons.map(b => {
+      {t.seasons.length > 1 && <ol className="gap-2 flex" aria-label="Fastest each season">{t.seasons.map(b => {
         const lo = Math.min(...t.seasons.map(x => x.speed)), hi = Math.max(...t.seasons.map(x => x.speed))
         return <li className="gap-0.5 flex-1 grid justify-items-center text-[11px] min-w-0" key={b.season} {...tip({ who: String(b.season), side: b.code, big: `${Math.round(b.speed)} km/h`, say: 'the fastest here that season' })}>
           <span className="cp-season-bar flex items-end h-11 w-full max-w-7.5"><i style={{ height: `${25 + (b.speed - lo) / Math.max(hi - lo, 1) * 75}%` }}

@@ -73,18 +73,18 @@ export function PaceBoard({ rows, events, unit, year, codes, selected, shows, he
   })
   const ends = spread(lines.map(l => ({ id: l.id, y: l.end })))
   const read = hover ?? (at >= 0 ? at : null)
-  const heading = <div className={phone ? 'pt-6 pb-2 sticky left-0 col-span-full' : 'pr-4 pt-7 col-span-3'} style={phone ? { width: size.box } : undefined}>
+  const heading = <div className={phone ? 'pt-6 pb-2 sticky left-0 col-span-full' : 'pr-4 pt-6 col-span-3'} style={phone ? { width: size.box } : undefined}>
     <h3 className="text-[15.5px] font-bold">Gap to the fastest, race by race</h3>
     {read == null ? <p className="mt-1 mb-3 text-muted text-[12.5px] leading-normal">Under the same races as the table above.<br/>Ringed in purple: the fastest that day.</p>
       : <div className="mt-1 mb-3 text-[12.5px] leading-normal"><p className="text-muted">{shortName(events[read].event.name)}</p>
         <p className="gap-x-3 flex flex-wrap">{drawn.map(r => ({ r, v: cellValue(find(events[read], r.id), unit) })).sort((a, b) => (a.v ?? 99) - (b.v ?? 99)).map(({ r, v }) =>
-          <span key={r.id} className="tint gap-1.5 inline-flex items-center" style={colour(r.name, year)}><i className="size-2 rounded-[2px] bg-(color:--series)"/>{teamDisplayName(r.name, year)}
+          <span key={r.id} className="tint gap-2 inline-flex items-center" style={colour(r.name, year)}><i className="size-2 rounded-[2px] bg-(color:--series)"/>{teamDisplayName(r.name, year)}
             <b className="font-[650] tabular-nums">{v == null ? '–' : v === 0 ? 'fastest' : fmtGap(v, unit)}</b></span>)}</p></div>}
     <Segments label="Teams" options={['Top 4', 'All'] as const} value={which} change={setWhich}/></div>
 
   return <div ref={box} className="overflow-x-auto [scrollbar-width:thin]"><div className="relative grid" style={{ gridTemplateColumns: columns }}>
     {/* the picked race, through the table and the lines */}
-    {at >= 0 && <i className="rounded-[10px] border-[1.6px] border-ink bg-pressed pointer-events-none" style={{ gridColumn: first + at, gridRow: `1 / ${phone ? 5 : 4}` }}/>}
+    {at >= 0 && <i className="rounded-lg border-[1.6px] border-ink bg-pressed pointer-events-none" style={{ gridColumn: first + at, gridRow: `1 / ${phone ? 5 : 4}` }}/>}
     <div className="h-8 col-span-full row-start-1 grid grid-cols-subgrid items-center text-[10.5px] text-muted">
       <div className={stuck}>{phone ? <span className="col-span-2 h-8 content-center">{head}</span> : <span className="col-span-2 col-start-3 whitespace-nowrap text-[11.5px]">{head}</span>}</div>
       {events.map(e => <span key={e.event.event_key} className={`text-center ${e.event.event_key === selected ? 'text-ink font-extrabold' : 'font-semibold'}`} {...tip(e.event.name)}>{codes.get(e.event.event_key) ?? 'R' + e.event.round}</span>)}
@@ -139,7 +139,7 @@ export function PaceBoard({ rows, events, unit, year, codes, selected, shows, he
 
 const swatch = 'gap-2 inline-flex items-center'
 /** What the colours of the board mean. */
-export const BoardKey = ({ shows, uncounted }: { shows: Shows; uncounted: boolean }) => <span className="gap-x-4.5 gap-y-1 flex flex-wrap items-center">
+export const BoardKey = ({ shows, uncounted }: { shows: Shows; uncounted: boolean }) => <span className="gap-x-4 gap-y-1 flex flex-wrap items-center">
   <span className={swatch}><i className="size-3 rounded-sm [box-shadow:inset_0_0_0_1.6px_var(--fastest)]"/>fastest</span>
   {shows === 'Gap to the fastest'
     ? <span className={swatch}><i className="h-2.25 w-24 rounded-[5px] bg-[linear-gradient(90deg,var(--surface-2),color-mix(in_srgb,var(--worse)_58%,var(--surface-2)))]"/>more time lost</span>

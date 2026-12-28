@@ -31,8 +31,8 @@ export function Method<C extends object>({ m, c = {}, lead, notes = [] }: { m?: 
     <NotesTools/>
     {open && <Pop at={open === '?' ? q : x} close={() => setOpen(null)} title={open === '?' ? 'How this is measured' : 'Special cases here'} eyebrow={m?.card}
       link={open === '?' && m ? `/methods#${m.id}` : undefined}>
-      {open === '?' ? m!.parts(c).map(([label, text]) => <p key={label} className="mb-2.25 last:mb-0"><b className="text-ink font-[650]">{label}.</b> {text}</p>)
-        : shown.map(([t, text]) => <div key={t} className="py-2.75 border-t border-line first:border-t-0 first:pt-0 last:pb-0"><b className="block mb-0.5 text-ink font-[650]">{t}</b>{text}</div>)}
+      {open === '?' ? m!.parts(c).map(([label, text]) => <p key={label} className="mb-2 last:mb-0"><b className="text-ink font-[650]">{label}.</b> {text}</p>)
+        : shown.map(([t, text]) => <div key={t} className="py-3 border-t border-line first:border-t-0 first:pt-0 last:pb-0"><b className="block mb-0.5 text-ink font-[650]">{t}</b>{text}</div>)}
     </Pop>}
   </div>
 }
@@ -59,15 +59,15 @@ function Pop({ at, close, title, eyebrow, link, children }: { at: React.RefObjec
   }, [at, close])
   const body = <>
     {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-    <h3 className="mb-2.5 text-[18px] font-bold">{title}</h3>
+    <h3 className="mb-2 text-[18px] font-bold">{title}</h3>
     <div className="text-[13.5px] leading-[1.58] text-muted">{children}</div>
     {link && <Link to={link} onClick={close} className="inline-block mt-3 text-[13px] font-[650] text-ink hover:underline">All methods and the glossary →</Link>}
   </>
   if (phone) return createPortal(<div ref={all} className="fixed inset-0 z-50 bg-[rgb(0_0_0/.45)] animate-[info-fade_.18s_ease-out]">
-    <div ref={box} role="dialog" aria-label={title} className="absolute inset-x-2 bottom-2 max-h-[80vh] overflow-y-auto px-5.5 pt-3 pb-5.5 rounded-[24px] border border-dialog-line bg-dialog shadow-[0_30px_70px_rgb(0_0_0/.38)] animate-[acct-in_.24s_cubic-bezier(.2,.9,.25,1.05)]
-      before:content-[''] before:block before:w-9.5 before:h-1 before:rounded-[9px] before:bg-line before:mx-auto before:mb-4">{body}</div></div>, document.body)
+    <div ref={box} role="dialog" aria-label={title} className="absolute inset-x-2 bottom-2 max-h-[80vh] overflow-y-auto px-5.5 pt-3 pb-5.5 rounded-3xl border border-dialog-line bg-dialog shadow-[0_30px_70px_rgb(0_0_0/.38)] animate-[acct-in_.24s_cubic-bezier(.2,.9,.25,1.05)]
+      before:content-[''] before:block before:w-9.5 before:h-1 before:rounded-lg before:bg-line before:mx-auto before:mb-4">{body}</div></div>, document.body)
   return createPortal(<div ref={box} role="dialog" aria-label={title} style={{ left: place?.left ?? -9999, top: place?.top ?? 0, visibility: place ? 'visible' : 'hidden' }}
-    className="absolute z-50 w-[min(460px,calc(100vw_-_24px))] box-border px-5.5 pt-5 pb-4.5 rounded-[20px] border border-dialog-line bg-dialog shadow-[0_30px_70px_rgb(0_0_0/.38)] text-left animate-[acct-in_.2s_cubic-bezier(.2,.9,.25,1.05)]">
+    className="absolute z-50 w-[min(460px,calc(100vw_-_24px))] box-border px-5.5 pt-5 pb-4.5 rounded-3xl border border-dialog-line bg-dialog shadow-[0_30px_70px_rgb(0_0_0/.38)] text-left animate-[acct-in_.2s_cubic-bezier(.2,.9,.25,1.05)]">
     {body}
     {place && <i aria-hidden="true" style={{ left: place.arrow - 7 }} className={`absolute size-3.25 bg-dialog border-dialog-line border-solid rotate-45 ${place.below ? '-top-1.75 border-t border-l' : '-bottom-1.75 border-r border-b'}`}/>}
   </div>, document.body)

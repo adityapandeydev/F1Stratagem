@@ -104,7 +104,7 @@ function RaceStoryFor({ year, round, session, race, switcher }: { year: number; 
   const hi = new Set((scope === 'Top 10' ? drivers.slice(0, 10) : drivers).map(d => d.id))
   return <Gate state={state} year={year} of="race-story">
     <div className="story-bar">{switcher}<Segments label="Drivers" options={['Top 10', 'All'] as const} value={scope} change={setScope}/>
-      <p className="story-chips gap-1.5 flex flex-wrap">{drivers.map(d => <button key={d.id} type="button" className={'tint px-2.25 py-1 gap-1.5 rounded-pill border border-line inline-flex items-center bg-transparent text-ink text-[12px] font-semibold cursor-pointer [&.on]:border-(color:--series) [&.on]:bg-[color-mix(in_srgb,var(--series)_18%,transparent)] enabled:cursor-pointer' + (focus === d.id ? ' on' : '')}
+      <p className="story-chips gap-2 flex flex-wrap">{drivers.map(d => <button key={d.id} type="button" className={'tint px-2 py-1 gap-2 rounded-pill border border-line inline-flex items-center bg-transparent text-ink text-[12px] font-semibold cursor-pointer [&.on]:border-(color:--series) [&.on]:bg-[color-mix(in_srgb,var(--series)_18%,transparent)] enabled:cursor-pointer' + (focus === d.id ? ' on' : '')}
         style={colour(d.team, year, d.step)} onClick={() => setFocus(focus === d.id ? null : d.id)} {...tip(focus === d.id ? 'Show everyone again' : 'Highlight this driver')}><i className="rounded-[2px] w-0.75 h-3 bg-(color:--series)"/>{d.code}</button>)}</p>
     </div>
     <WhatHappened drivers={drivers} ev={ev.status === 'ok' ? ev.data : null} year={year}/>

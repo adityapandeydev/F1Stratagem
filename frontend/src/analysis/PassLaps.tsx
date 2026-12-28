@@ -28,7 +28,7 @@ export function PassLapsCard({ d, focus, year }: { d: EventRaceEvents; focus: st
   const window = t.window === 10 ? 'ten' : 'five'
   const busy = t.busiest && t.busiest.passes > 1 ? t.busiest : null
   return <Card className={`champ-full ${TONES}`} eyebrow="Overtaking" title="Passes lap by lap" table={passLapsTable(d)}>
-    <div className="mb-5 gap-3 grid grid-cols-4 upto-900:grid-cols-2">
+    <div className="mb-6 gap-3 grid grid-cols-4 upto-900:grid-cols-2">
       <Tile label="Passes" big={d.passes.length} say={t.lead.length === 0 ? 'none of them for the lead' : t.lead.length === 1 ? `one for the lead, on lap ${t.lead[0]}` : `${WORDS[t.lead.length] ?? t.lead.length} for the lead`} tone="var(--blue)"
         about={t.lead.length > 1 ? { who: 'For the lead', text: `On laps ${list(t.lead)}.` } : undefined}/>
       <Tile label={`Busiest ${window} laps`} big={busy?.passes ?? '–'} say={busy ? laps2(busy.from_lap, busy.to_lap) : 'too few passes'} tone="#f2a900"/>
@@ -47,8 +47,8 @@ export function PassLapsCard({ d, focus, year }: { d: EventRaceEvents; focus: st
             {...tip({ who: `Lap ${p.lap}`, side: p.turn ? `turn ${p.turn}` : undefined, big: `P${p.position}`, say: `${p.passer} passed ${p.passed}` })}>
             {high >= 13 && <span className="upto-900:hidden">{p.position}</span>}</i> })}</span>)}
     </div>
-    <LapAxis laps={laps} className="mt-1.75"/>
-    <p className="mt-3 gap-x-5 gap-y-2 flex flex-wrap text-[12.5px] text-muted *:inline-flex *:items-center *:gap-2 [--series:var(--blue)]">
+    <LapAxis laps={laps} className="mt-2"/>
+    <p className="mt-3 gap-x-6 gap-y-2 flex flex-wrap text-[12.5px] text-muted *:inline-flex *:items-center *:gap-2 [--series:var(--blue)]">
       <span><i className={`w-4.5 h-5.5 rounded-[5px] grid place-items-center not-italic text-[10px] font-[750] ${FULL}`}><span className="upto-900:hidden">6</span></i>a pass, in the colour of the car that made it<span className="-ml-2 upto-900:hidden">; the number is the place it took</span></span>
       <span><i className={`w-4.5 h-5.5 rounded-[5px] grid place-items-center not-italic text-[10px] font-[750] text-ink ${PALE}`}><span className="upto-900:hidden">14</span></i>outside the points</span>
       {[...new Set(bands.map(b => b.kind))].map(k => <span key={k}><i className="w-5.5 h-3.5 rounded-[4px]" style={{ background: bandFill(k) }}/>{NEUTRAL[k].toLowerCase()}, passes not counted</span>)}

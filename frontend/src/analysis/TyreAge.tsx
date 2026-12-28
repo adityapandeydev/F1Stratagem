@@ -68,10 +68,10 @@ export function TyreAge({ d, switcher }: { d: EventTyreWear; switcher: ReactNode
     {both && <Segments label="Tyres" options={['Dry tyres', 'Wet tyres'] as const} value={kind} change={setKind}/>}
     {who === 'One team' && chosen && <span className="relative"><ChampionshipPicker docked={false} label="Team" caption={teamDisplayName(chosen[1], year)} value={chosen[0]} options={teams.map(([id, name]) => ({ id, label: teamDisplayName(name, year) })).sort((a, b) => a.label.localeCompare(b.label))} onChange={setTeam}/></span>}
     {teams.length > 1 && <Segments label="Cars" options={['All cars', 'One team'] as const} value={who} change={setWho}/>}</>}>
-    <div data-whole="" className="gap-8.5 grid grid-cols-[300px_minmax(0,1fr)] items-center upto-1000:gap-5 upto-1000:grid-cols-[minmax(0,1fr)]">
+    <div data-whole="" className="gap-8 grid grid-cols-[300px_minmax(0,1fr)] items-center upto-1000:gap-6 upto-1000:grid-cols-[minmax(0,1fr)]">
       <div className="upto-1000:gap-x-6 upto-1000:grid upto-1000:grid-cols-[repeat(auto-fit,minmax(230px,1fr))]">
         {lines.map(c => { const left = c.to ? Math.max(0, 1 - at / c.to) : 0, past = c.to > 0 && at > c.to, r = 33, round = 2 * Math.PI * r
-          return <div key={c.compound} className={`py-4 gap-4.5 grid grid-cols-[86px_minmax(0,1fr)] items-center border-t border-line first:border-t-0 upto-1000:border-t-0 upto-1000:py-2 ${cls(c.compound)}`}
+          return <div key={c.compound} className={`py-4 gap-4 grid grid-cols-[86px_minmax(0,1fr)] items-center border-t border-line first:border-t-0 upto-1000:border-t-0 upto-1000:py-2 ${cls(c.compound)}`}
             {...tip(c.to > 0 && { who: TYRE_NAMES[c.compound] ?? c.compound, big: `${signed(c.rate_s, 3)} s`, say: 'more with every lap of age', rows: [['Longest stint', `${c.to} laps`], ['Stints measured', c.stints]] })}>
             <svg viewBox="-43 -43 86 86" width="86" height="86" aria-hidden="true">
               <circle r={r} fill="none" stroke="var(--pressed)" strokeWidth="9"/>
@@ -79,7 +79,7 @@ export function TyreAge({ d, switcher }: { d: EventTyreWear; switcher: ReactNode
               <circle r="17" fill="none" stroke="var(--line)" strokeWidth="1.5"/><text y="4.5" textAnchor="middle" className="fill-ink font-bold text-[12.5px]">{(TYRE_CODES[c.compound] ?? '?')[0]}</text></svg>
             <div className={past ? 'opacity-55' : ''}><h3 className="mb-1 text-[14px] font-bold">{TYRE_NAMES[c.compound] ?? c.compound}</h3>
               <b className="block text-[42px] font-[250] tracking-[-.045em] leading-none tabular-nums">{c.to ? `${signed(c.rate_s * at, 2)} s` : '–'}</b>
-              <small className="mt-1.25 block text-muted text-[13px]">{!c.to ? 'no stint long enough to measure' : <>{c.rate_s * at < 0 ? 'a lap quicker' : 'a lap slower'}{c.range_s != null && `, ± ${(c.range_s * at).toFixed(2)}`}{past && <> · nobody ran it past {c.to}</>}</>}</small></div>
+              <small className="mt-1 block text-muted text-[13px]">{!c.to ? 'no stint long enough to measure' : <>{c.rate_s * at < 0 ? 'a lap quicker' : 'a lap slower'}{c.range_s != null && `, ± ${(c.range_s * at).toFixed(2)}`}{past && <> · nobody ran it past {c.to}</>}</>}</small></div>
           </div> })}
         <label className="mt-3 pt-4 border-t border-line block col-span-full" data-screen="">
           <span className="flex justify-between text-[14px]"><b className="font-[650]">Age of the tyre</b><span className="text-muted tabular-nums">{count(at, 'lap')}</span></span>

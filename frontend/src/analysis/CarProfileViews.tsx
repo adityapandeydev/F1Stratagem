@@ -65,14 +65,14 @@ export function SectionLeadersRow({ d, year, map, mapLoading }: { d: EventCorner
       <Method m={cpLeaders}/>
     </Card>
     <Card eyebrow="What the lap is made of" title={`${(length / 1000).toFixed(3)} km`}>
-      <div className="mt-1.5 mb-4 gap-0.75 flex h-4" aria-hidden="true">{KINDS.filter(k => share[k] > 0).map(k => <i key={k} className={'rounded-md block cp-k-' + k} style={{ flexGrow: share[k] }}/>)}</div>
+      <div className="mt-2 mb-4 gap-0.75 flex h-4" aria-hidden="true">{KINDS.filter(k => share[k] > 0).map(k => <i key={k} className={'rounded-md block cp-k-' + k} style={{ flexGrow: share[k] }}/>)}</div>
       <dl className="gap-x-4 gap-y-3 grid grid-cols-[1fr_1fr]">{KINDS.filter(k => share[k] > 0).map(k => <div key={k}>
         <dt className="text-muted text-[12.5px]"><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</dt>
         <dd className="mt-0.5 text-[34px] font-light tracking-[-.03em] tabular-nums">{Math.round(share[k] * 100)}<small className="text-[12.5px] tracking-normal text-muted font-medium upto-600:mt-0.5 upto-600:block"> % · {Math.round(share[k] * length).toLocaleString('en-GB')} m · {d.sections.filter(s => s.kind === k).length} sections</small></dd>
       </div>)}</dl>
       <p className="eyebrow cpx-sub">Sections won</p>
       <ol className="cpx-won gap-0.5 grid" onMouseLeave={() => setFocus('')}>{winners.map(({ x, idx }) =>
-        <li key={x.driver.number} className={`px-2 gap-2.5 rounded-[10px] grid grid-cols-[minmax(130px,170px)_1fr_28px] items-center min-h-8 [transition:opacity_.25s,background_.2s] [outline:none] hover:bg-surface-hover [&.dim]:opacity-35 [&&]:upto-600:grid-cols-[minmax(96px,120px)_1fr_24px] focus-visible:bg-surface-hover ${focus && focus !== x.driver.number ? 'dim' : ''}`} onMouseEnter={() => setFocus(x.driver.number)}
+        <li key={x.driver.number} className={`px-2 gap-2 rounded-lg grid grid-cols-[minmax(130px,170px)_1fr_28px] items-center min-h-8 [transition:opacity_.25s,background_.2s] [outline:none] hover:bg-surface-hover [&.dim]:opacity-35 [&&]:upto-600:grid-cols-[minmax(96px,120px)_1fr_24px] focus-visible:bg-surface-hover ${focus && focus !== x.driver.number ? 'dim' : ''}`} onMouseEnter={() => setFocus(x.driver.number)}
           onFocus={() => setFocus(x.driver.number)} onBlur={() => setFocus('')} tabIndex={0}>
           <span className="pace-team tint" style={colour(x.driver.team.name, year, steps.get(x.driver.number))}><i/>{x.driver.code}<small>{teamDisplayName(x.driver.team.name, year)}</small></span>
           <span className="gap-0.75 flex flex-wrap">{idx.map(i => <i key={i} className={'size-3.5 rounded-sm cp-k-' + d.sections[i].kind} {...tip(`${sectionName(d.sections[i])} · ${KIND_SHORT[d.sections[i].kind]}`)}/>)}</span>

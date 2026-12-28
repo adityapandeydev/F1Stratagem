@@ -92,7 +92,7 @@ export function BuilderPlace({ b }: { b: Build }) {
         : <Where b={b} target={target} before={before} after={after} choices={choices} full={full} letters={setFive} open={choose} add={id => put(id, target!)}/>}
     </div>
     <Card eyebrow={answers ? 'Every weekend answers' : 'The season'} title={answers ? picked ? `Where ${name} could go` : `What ${name} would add to the journey` : `${word(slots.length)} of ${WEEKENDS.length} weekends filled`}
-      actions={<div className="flex flex-wrap items-center gap-2.5"><span className="px-3 py-1.25 rounded-pill border border-line text-muted text-[12.5px]">{sharedCount(slots)} of {maxShared(plan.races, rules)} weekends shared</span><ViewSwitch view={view} setView={setView}/></div>}
+      actions={<div className="flex flex-wrap items-center gap-2"><span className="px-3 py-1 rounded-pill border border-line text-muted text-[12.5px]">{sharedCount(slots)} of {maxShared(plan.races, rules)} weekends shared</span><ViewSwitch view={view} setView={setView}/></div>}
       table={slots.length ? sheet(slots, { Weekend: s => weekendLabel(s.weekend), ...Object.fromEntries(years.map(y => [`Year ${y}`, (s: Slot) => venues.get(racing(s, y))?.name ?? ''])) }) : undefined}>
       <SeasonStrip rows={years.map(y => ({ year: y, races: yearRaces(slots, y) }))} venues={venues} rules={rules} view={view} shared={id => slots.some(s => s.circuits.length > 1 && s.circuits.includes(id))}
         target={b.offer ? null : target} picked={picked?.weekend ?? null} answers={answers} open={full ? undefined : new Set(free)} onRace={b.offer ? undefined : race} onDrop={b.offer ? undefined : move}
@@ -107,9 +107,9 @@ export function BuilderPlace({ b }: { b: Build }) {
 /** How far the season is, what it breaks, and the two helpers: the best order and the rest filled in. */
 function Bar({ b, slots }: { b: Build; slots: Slot[] }) {
   const { plan, venues, rules } = b, n = slots.length, broken = planBroken(slots, venues, rules), left = plan.races - n, last = Math.max(0, ...slots.map(s => s.weekend)), max = maxShared(plan.races, rules), too = sharedCount(slots) > max
-  const chip = 'px-3 py-1.25 rounded-pill border text-[12.5px] whitespace-nowrap', good = 'border-[color-mix(in_srgb,var(--better)_40%,transparent)] text-better', bad = 'border-[color-mix(in_srgb,var(--worse)_45%,transparent)] text-worse'
+  const chip = 'px-3 py-1 rounded-pill border text-[12.5px] whitespace-nowrap', good = 'border-[color-mix(in_srgb,var(--better)_40%,transparent)] text-better', bad = 'border-[color-mix(in_srgb,var(--worse)_45%,transparent)] text-worse'
   const o = b.offer, saved = o && o.was_km != null ? o.was_km - o.total_km : null
-  return <section className="card flex flex-wrap items-center gap-x-8 gap-y-4 [&&]:py-5">
+  return <section className="card flex flex-wrap items-center gap-x-8 gap-y-4 [&&]:py-4">
     <p className="flex items-center gap-2 text-muted text-[14.5px]"><b className="text-ink text-[34px] font-[250] leading-none tabular-nums">{n}</b> of <Stepper label="races a season" value={plan.races} min={Math.max(rules.min_races, plan.slots.length)} max={rules.max_races} onChange={v => b.change(p => ({ ...p, races: v }))}/> races</p>
     <p className="text-muted text-[14.5px]"><b className="mr-1.5 text-ink text-[34px] font-[250] leading-none tabular-nums tracking-[-.02em]">{km(seasonKm(slots, venues))}</b> {yearsOf(slots).length > 1 ? 'a season on average' : 'travelled'}</p>
     {o ? <div className="ml-auto flex flex-wrap items-center gap-3 text-[14px] upto-1100:ml-0">
@@ -141,11 +141,11 @@ function Where({ b, target, before, after, choices, full, letters, open, add }: 
   if (sent !== key) { setSent(key); queueMicrotask(() => letters(key ? key.split(' ') : [])) }
   const row = inOrder(b.plan.slots), trips = full ? row.slice(1).map((to, k) => ({ from: row[k], to, km: meanLeg(row[k].circuits, to.circuits, venues) })).sort((x, y) => y.km - x.km).slice(0, 6) : []
   const near = before ? short(venues.get(before.circuits[0])) : ''
-  return <section className="card flex flex-col gap-3.5 min-h-0">
-    <input type="search" className="px-4 py-2.75 rounded-2xl border border-line w-full box-border bg-ink-3 text-ink" placeholder={`Search all ${venues.size} circuits`} value={q} onChange={e => setQ(e.target.value)} aria-label="Search circuits"/>
-    {!find && !full && <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show">{(['Nearest', ...ZONES, 'Historical'] as Filter[]).map(f => <button key={f} type="button" aria-pressed={filter === f} onClick={() => { setFilter(f); setMore(false) }} className="px-3 py-1.5 rounded-pill border border-line text-[12.5px] text-muted cursor-pointer hover:text-ink aria-pressed:bg-ink-15 aria-pressed:text-ink">{f === 'Nearest' && !before && !after ? 'Raced last' : f}</button>)}</div>}
-    {full && !find ? <><div><b className="text-[19px]">Every race has its weekend</b><p className="mt-1.5 text-muted text-[13.5px] leading-[1.55]">Drag them into another order, let the best order be found, or search a circuit to let it take turns with one of yours. These are the longest trips:</p></div>
-      <ol className="grid gap-2">{trips.map((t, k) => <li key={t.to.weekend}><button type="button" onClick={() => open(t.to.circuits[0])} className="w-full rounded-2xl border border-line bg-ink-3 px-4 py-2.5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 text-left cursor-pointer hover:border-muted">
+  return <section className="card flex flex-col gap-3 min-h-0">
+    <input type="search" className="px-4 py-3 rounded-2xl border border-line w-full box-border bg-ink-3 text-ink" placeholder={`Search all ${venues.size} circuits`} value={q} onChange={e => setQ(e.target.value)} aria-label="Search circuits"/>
+    {!find && !full && <div className="flex flex-wrap gap-2" role="group" aria-label="Show">{(['Nearest', ...ZONES, 'Historical'] as Filter[]).map(f => <button key={f} type="button" aria-pressed={filter === f} onClick={() => { setFilter(f); setMore(false) }} className="px-3 py-1.5 rounded-pill border border-line text-[12.5px] text-muted cursor-pointer hover:text-ink aria-pressed:bg-ink-15 aria-pressed:text-ink">{f === 'Nearest' && !before && !after ? 'Raced last' : f}</button>)}</div>}
+    {full && !find ? <><div><b className="text-[19px]">Every race has its weekend</b><p className="mt-2 text-muted text-[13.5px] leading-[1.55]">Drag them into another order, let the best order be found, or search a circuit to let it take turns with one of yours. These are the longest trips:</p></div>
+      <ol className="grid gap-2">{trips.map((t, k) => <li key={t.to.weekend}><button type="button" onClick={() => open(t.to.circuits[0])} className="w-full rounded-2xl border border-line bg-ink-3 px-4 py-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 text-left cursor-pointer hover:border-muted">
         <span className="truncate text-[15px]">{t.from.circuits.map(id => short(venues.get(id))).join(' or ')} <span className="text-quiet">to</span> <b>{t.to.circuits.map(id => short(venues.get(id))).join(' or ')}</b></span><b className="tabular-nums text-[14.5px]">{km(t.km)}</b>
         <span className="col-span-2 h-1.5 rounded-full bg-ink-8" aria-hidden="true"><i className="block h-full rounded-full" style={{ width: `${t.km / trips[0].km * 100}%`, background: vColour(venues.get(t.to.circuits[0])), opacity: k ? .75 : 1 }}/></span></button></li>)}</ol></>
       : <p className="text-muted text-[13.5px]">{target == null ? find ? 'A circuit found here can take turns with one of yours.' : 'No weekend is left that keeps every rule. Move a race to make room.' : <>For <b className="text-ink font-[650]">the {weekendLabel(target)}</b>{before && target === before.weekend + 1 ? `, straight after ${near}` : after && target === after.weekend - 1 ? `, straight before ${short(venues.get(after.circuits[0]))}` : before ? `, after ${near}` : ', the opener'} · <span className="text-quiet">or click another weekend below</span></>}</p>}
@@ -167,12 +167,12 @@ function When({ b, circuits, slot, others, answers, full, close, place, join, of
   place: (w: number) => void; join: (w: number) => void; off: (id: string) => void; turnUp: (w: number, k: number) => void }) {
   const { plan, venues, rules } = b, v = venues.get(circuits[0])!, now = slot && answers?.[slot.weekend - 1], best = answers ? bestFits(answers, others).filter(f => f.weekend !== slot?.weekend).slice(0, slot ? 2 : 3) : []
   const can = slot ? [] : shares(circuits[0], others, plan.races, venues, rules), [share, setShare] = useState<number | null>(null), take = can.find(s => s.slot.weekend === share) ?? can[0]
-  const title = 'mt-1 text-[11.5px] font-bold tracking-[.14em] uppercase text-quiet', box = 'rounded-2xl border border-line bg-ink-3 pl-4 pr-3 py-2.5 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3.5'
+  const title = 'mt-1 text-[11.5px] font-bold tracking-[.14em] uppercase text-quiet', box = 'rounded-2xl border border-line bg-ink-3 pl-4 pr-3 py-2 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3'
   const beside = (f: { weekend: number; before?: Slot; after?: Slot }) => f.after && f.after.weekend === f.weekend + 1 ? `straight before ${short(venues.get(f.after.circuits[0]))}` : f.before && f.before.weekend === f.weekend - 1 ? `straight after ${short(venues.get(f.before.circuits[0]))}` : f.before && f.after ? `between ${short(venues.get(f.before.circuits[0]))} and ${short(venues.get(f.after.circuits[0]))}` : f.before ? `after ${short(venues.get(f.before.circuits[0]))}` : f.after ? `before ${short(venues.get(f.after.circuits[0]))}` : 'the first race'
   const blocked = v.climate.filter(c => c.status === 'blocked').length
-  return <section className="card flex flex-col gap-2.5 relative">
+  return <section className="card flex flex-col gap-2 relative">
     <button type="button" className="absolute right-5 top-5 size-8 rounded-full text-muted text-[20px] cursor-pointer hover:bg-ink-8 hover:text-ink" aria-label="Close" onClick={close}>×</button>
-    <div className="flex items-center gap-5 pr-8 mb-1"><Drawing id={v.drawing} className="[&&]:w-24 [&&]:h-20 upto-700:[&&]:w-16"/><div><h3 className="text-[22px]">{circuits.length > 1 ? 'A shared weekend' : v.name}</h3>
+    <div className="flex items-center gap-6 pr-8 mb-1"><Drawing id={v.drawing} className="[&&]:w-24 [&&]:h-20 upto-700:[&&]:w-16"/><div><h3 className="text-[22px]">{circuits.length > 1 ? 'A shared weekend' : v.name}</h3>
       <p className="mt-1 text-muted text-[13px] leading-[1.5]">{circuits.length > 1 ? `${circuits.length} circuits take turns on the ${weekendLabel(slot!.weekend)}` : `${v.country}${v.length_km ? ` · ${v.length_km.toFixed(3)} km` : ''} · ${v.races} race${v.races === 1 ? '' : 's'}, last in ${v.last_season}`}</p></div></div>
     {slot && circuits.length > 1 && <><p className={title}>Who races when</p>{circuits.map((id, k) => <div key={id} className={box}><p><b>{short(venues.get(id))}</b><small className="block text-muted text-[12.5px]">Year {k + 1}, then every {circuits.length === 2 ? 'second' : 'third'} year</small></p>
       <button type="button" className="b-btn" disabled={!k} aria-label={`${short(venues.get(id))} a year earlier`} {...tip(!k && 'It races first.')} onClick={() => turnUp(slot.weekend, k)}>↑ Earlier</button><button type="button" className="b-btn" onClick={() => off(id)}>Take off</button></div>)}</>}
@@ -192,6 +192,6 @@ function When({ b, circuits, slot, others, answers, full, close, place, join, of
 
 /** Who races in the first years of a shared weekend. */
 function Turns({ names }: { names: { name: string; colour: string; fresh: boolean }[] }): ReactNode {
-  return <div className="grid grid-cols-4 gap-1.5">{[0, 1, 2, 3].map(y => { const n = names[y % names.length]
+  return <div className="grid grid-cols-4 gap-2">{[0, 1, 2, 3].map(y => { const n = names[y % names.length]
     return <p key={y} className="rounded-xl px-2 py-1.5 text-center text-white min-w-0" style={{ background: `color-mix(in srgb, ${n.colour} ${n.fresh ? 62 : 32}%, #10131d)` }}><small className="block text-[11px] opacity-75">Year {y + 1}</small><b className="block truncate text-[13px]">{n.name}</b></p> })}</div>
 }

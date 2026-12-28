@@ -6,7 +6,7 @@ import { RatingsControl } from './RatingsControl'
 import { JobsControl } from './JobsControl'
 import { tip } from '../ui/tip'
 
-const ctlClass = 'px-(--gutter) pt-5.5 pb-16 mx-auto gap-5.5 [--gutter:clamp(16px,3vw,48px)] [--card-pad:clamp(18px,1.6vw,26px)] [--radius:18px] [--row:44px] max-w-[1640px] grid content-start min-h-[100vh] text-[14px] text-ink'
+const ctlClass = 'px-(--gutter) pt-6 pb-16 mx-auto gap-6 [--gutter:clamp(16px,3vw,48px)] [--card-pad:clamp(18px,1.6vw,26px)] [--radius:18px] [--row:44px] max-w-[1640px] grid content-start min-h-[100vh] text-[14px] text-ink'
 const ctlError = 'text-[color:var(--error,#f87171)] text-[13px]'
 
 type Tab = 'ratings' | 'ops'
@@ -34,13 +34,13 @@ export function ControlPage() {
   if (!signed) return <Login note={endedNote ? 'Your control session ended. Enter the password again.' : null}
     onIn={() => { setEndedNote(false); setSigned(true) }}/>
   return <main className={`ctl ${ctlClass}`}>
-    <header className="pb-4.5 gap-4 border-b border-b-line grid grid-cols-[1fr_auto_1fr] items-center [&&]:upto-900:grid-cols-[1fr]">
+    <header className="pb-4 gap-4 border-b border-b-line grid grid-cols-[1fr_auto_1fr] items-center [&&]:upto-900:grid-cols-[1fr]">
       <div className="gap-0.5 grid"><p className="eyebrow">F1 Stratagem</p><h1 className="mt-0 text-[26px] font-bold tracking-[-.02em] leading-[1.1]">Control</h1></div>
       <div className="p-0.75 gap-0.5 rounded-pill border border-line inline-flex bg-surface" role="group" aria-label="Section">
         {([['ratings', 'Ratings'], ['ops', 'Data and analysis']] as const).map(([t, l]) =>
-          <button className="px-4 py-1.75 rounded-pill text-muted text-[13px] font-semibold whitespace-nowrap hover:text-ink aria-pressed:bg-transparent aria-pressed:bg-(image:--tab-ink) aria-pressed:[box-shadow:var(--tab-ink-shadow,none)] [&&]:aria-pressed:text-tab-ink-text" key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{l}</button>)}
+          <button className="px-4 py-2 rounded-pill text-muted text-[13px] font-semibold whitespace-nowrap hover:text-ink aria-pressed:bg-transparent aria-pressed:bg-(image:--tab-ink) aria-pressed:[box-shadow:var(--tab-ink-shadow,none)] [&&]:aria-pressed:text-tab-ink-text" key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{l}</button>)}
       </div>
-      <div className="gap-2.5 flex items-center justify-end [&&]:upto-900:justify-start">
+      <div className="gap-2 flex items-center justify-end [&&]:upto-900:justify-start">
         <RunnerChip/>
         <SignOut onOut={() => { setEndedNote(false); setSigned(false) }}/>
       </div>
@@ -60,7 +60,7 @@ function RunnerChip() {
     return () => { alive = false; clearInterval(t) }
   }, [])
   const live = (runners ?? []).filter(r => Date.now() - new Date(r.last_seen_at).getTime() < 2 * 60_000)
-  return <span className="px-3 gap-1.75 rounded-pill border border-line inline-flex items-center h-7.5 text-muted text-[12.5px] font-semibold whitespace-nowrap" {...tip(live.length ? { who: 'Connected', rows: live.map(r => [r.name] as const) } : { who: 'No runner', why: 'Start it with make dev; jobs wait in the queue meanwhile.' })}>
+  return <span className="px-3 gap-2 rounded-pill border border-line inline-flex items-center h-7.5 text-muted text-[12.5px] font-semibold whitespace-nowrap" {...tip(live.length ? { who: 'Connected', rows: live.map(r => [r.name] as const) } : { who: 'No runner', why: 'Start it with make dev; jobs wait in the queue meanwhile.' })}>
     <i className={'ctl-dot ' + (runners == null ? '' : live.length ? 'on' : 'warn')}/>
     {runners == null ? 'Runner…' : live.length ? 'Runner connected' : 'No runner'}
   </span>
@@ -92,7 +92,7 @@ function Login({ onIn, note }: { onIn: () => void; note: string | null }) {
     try { await control.login(password); onIn() } catch (err) { setError(err instanceof ApiError ? err.message : String(err)) } finally { setBusy(false) }
   }
   return <main className="ctl-login p-6 min-h-[100vh] grid items-center justify-items-center">
-    <form className="px-7.5 pt-8.5 pb-7.5 gap-3.5 rounded-[22px] border border-line w-[min(380px,100%)] grid bg-transparent bg-(image:--glass) shadow-(--card-shadow)" onSubmit={submit}>
+    <form className="px-8 pt-8 pb-8 gap-3 rounded-3xl border border-line w-[min(380px,100%)] grid bg-transparent bg-(image:--glass) shadow-(--card-shadow)" onSubmit={submit}>
       <div><p className="eyebrow">F1 Stratagem</p><h1 className="mt-0.5 text-[26px] font-bold tracking-[-.02em]">Control</h1></div>
       <p className="ctl-hint">{note ?? 'Enter the control password.'}</p>
       <label className="text-muted text-[12.5px] font-semibold" htmlFor="ctl-pw">Password</label>

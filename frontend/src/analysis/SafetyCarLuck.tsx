@@ -101,7 +101,7 @@ export function SafetyCarLuck({ year, round }: { year: number; round: number }) 
     actions={<span className="gap-2 flex flex-wrap justify-end">
       {measured.length > 1 && <Segments label="Neutralisation" options={measured.map(tab)} value={tab(p)} change={v => setPick(measured.find(x => tab(x) === v)?.seq ?? null)}/>}
       <Segments label="View" options={VIEWS} value={view} change={setView}/></span>}>
-    <div className="mt-1.5 mb-6 gap-3 grid grid-cols-3 upto-700:grid-cols-1">
+    <div className="mt-2 mb-6 gap-3 grid grid-cols-3 upto-700:grid-cols-1">
       <Tile label="A stop under it" tone={`var(--${p.kind})`} big={p.neutral_loss_s == null ? '–' : p.neutral_loss_s.toFixed(1)} unit={p.neutral_loss_s == null ? undefined : 's'}
         say={p.green_loss_s != null && p.neutral_loss_s != null ? `under green ${secs(p.green_loss_s)}: ${Math.abs(p.green_loss_s - p.neutral_loss_s).toFixed(1)} s ${p.green_loss_s >= p.neutral_loss_s ? 'cheaper' : 'dearer'}` : `not measured; under green ${secs(p.green_loss_s)}`}/>
       <Tile label="Moved two places or more" tone="var(--blue)" big={two} unit={`of ${n}`} say={d.usual_moved2 != null ? `at the races before, about ${Math.round(d.usual_moved2 * 100)} in 100` : 'cars compared'}/>
@@ -109,8 +109,8 @@ export function SafetyCarLuck({ year, round }: { year: number; round: number }) 
         say={top <= 0 ? 'nobody gained a place' : best.every(c => c.took === 'under') ? `${best.length === 1 ? '' : best.map(name).join(', ') + ': '}stopped under it` : best.length === 1 ? TOOK[best[0].took ?? ''] ?? name(best[0]) : best.map(name).join(', ')}/>
     </div>
     {view === 'Chart' ? <Order p={p} year={year}/> : <Table p={p} year={year}/>}
-    {view === 'Chart' && <p className="mt-3 gap-x-5 gap-y-2 flex flex-wrap text-[12.5px] text-muted">
-      <span className="gap-1.75 inline-flex items-center"><i className="w-4 h-0.75 rounded-full bg-better"/>gained</span><span className="gap-1.75 inline-flex items-center"><i className="w-4 h-0.75 rounded-full bg-worse"/>lost</span>
+    {view === 'Chart' && <p className="mt-3 gap-x-6 gap-y-2 flex flex-wrap text-[12.5px] text-muted">
+      <span className="gap-2 inline-flex items-center"><i className="w-4 h-0.75 rounded-full bg-better"/>gained</span><span className="gap-2 inline-flex items-center"><i className="w-4 h-0.75 rounded-full bg-worse"/>lost</span>
       {has('under') && <span>filled car: stopped under it</span>}{has('owed') && <span>outlined car: stayed out, its stop still to come</span>}{p.cars.some(c => c.took !== 'under' && c.took !== 'owed') && <span>pale car: had already stopped</span>}<span>seconds behind the first car</span>
     </p>}
     <Method m={safetyCarLuck} lead="The order once every car has made the stops it still owed. The race went on after it." notes={notes}/>

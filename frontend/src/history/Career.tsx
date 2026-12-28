@@ -40,7 +40,7 @@ export function CareerCard({ id, session }: { id: string; session: 'qualifying' 
   if (!known.length) return <Card {...head}><Empty>{why.length === 1 ? why[0][0] : 'No season has five counted comparisons with a teammate.'}</Empty><Method m={careerYears} notes={notes.slice(1)}/></Card>
   const tenth = known.find(s => s.year === 10), s = tenth ?? known[known.length - 1], best = d.best
   return <Card {...head} table={sheet(d.seasons, { Season: s => s.season, 'Year in F1': s => s.year, Team: s => teamDisplayName(s.team.name, s.season), 'Against the drivers of that season (%)': s => s.gap?.pct, '80 % range from (%)': s => s.gap?.lo, 'to (%)': s => s.gap?.hi, 'A typical driver that year (%)': s => s.typical?.pct, 'Comparisons with teammates': s => s.comparisons, 'Why it is not measured': s => s.gap ? null : s.reason })} actions={<Segments label="View" options={VIEWS} value={view} change={setView}/>}>
-    <div className="gap-3.5 grid grid-cols-3 mb-4 upto-900:grid-cols-1">
+    <div className="gap-3 grid grid-cols-3 mb-4 upto-900:grid-cols-1">
       <Tile label="At their best" big={best ? `Years ${best.first_year}–${best.last_year}` : '–'}>{best ? <>{best.first} to {best.last} · could be anywhere from year {best.year_lo} to {best.year_hi}</>
         : 'Too little to say: it takes four measured seasons, three of them close together, and 40 comparisons with teammates.'}</Tile>
       <Tile label="A typical driver" big={`Year ${d.typical.at}`}>is at their best in their {ord(d.typical.at)} year in F1 · could be the {ord(d.typical.lo)} to the {ord(d.typical.hi)}</Tile>
@@ -52,7 +52,7 @@ export function CareerCard({ id, session }: { id: string; session: 'qualifying' 
   </Card>
 }
 
-const Tile = ({ label, big, children }: { label: string; big: string; children: ReactNode }) => <div className="px-5 py-4.25 gap-0.75 grid content-start rounded-[18px] border border-line bg-surface-2">
+const Tile = ({ label, big, children }: { label: string; big: string; children: ReactNode }) => <div className="px-4 py-4 gap-0.75 grid content-start rounded-2xl border border-line bg-surface-2">
   <small className="text-muted text-[10.5px] font-bold tracking-[.12em] uppercase">{label}</small>
   <b data-figure="" className="text-[34px] font-light tracking-[-.03em] leading-[1.15]">{big}</b><span className="text-muted text-[12.5px] leading-[1.45]">{children}</span></div>
 
@@ -109,7 +109,7 @@ function Chart({ d, known }: { d: Career; known: Measured[] }) {
             {text.length * 6.2 < b - a + step * .45 && <text x={(a + b) / 2} y={H - 15} textAnchor="middle" className="font-[650]">{text}</text>}</g> })}
       </svg>
     </div>
-    <p className="gap-x-5 gap-y-2 mt-2 flex flex-wrap items-center text-muted text-[12.5px]">
+    <p className="gap-x-6 gap-y-2 mt-2 flex flex-wrap items-center text-muted text-[12.5px]">
       <span style={colour(peak.team.name, peak.season)} className={TEAM_TONE}><i className="mr-2 w-6 h-0.75 rounded-sm inline-block align-middle bg-(--c)"/>this driver, in the colour of their team</span>
       {typical.length > 0 && <span><i className="mr-2 w-6 inline-block align-middle border-t-2 border-dashed border-muted"/>a typical career of four seasons or more</span>}
       <span>shaded: the 80 % range</span><span>higher: quicker than the average driver of that season, car taken out</span></p>
@@ -117,7 +117,7 @@ function Chart({ d, known }: { d: Career; known: Measured[] }) {
 }
 
 function Table({ d }: { d: Career }) {
-  const cols = 'px-2 py-2.25 gap-x-3.5 grid grid-cols-[56px_60px_minmax(0,1.2fr)_110px_minmax(0,1fr)_110px_110px] items-center text-[14px] tabular-nums upto-900:grid-cols-[48px_minmax(0,1fr)_84px_84px] upto-900:text-[13px]'
+  const cols = 'px-2 py-2 gap-x-3 grid grid-cols-[56px_60px_minmax(0,1.2fr)_110px_minmax(0,1fr)_110px_110px] items-center text-[14px] tabular-nums upto-900:grid-cols-[48px_minmax(0,1fr)_84px_84px] upto-900:text-[13px]'
   const wide = 'upto-900:hidden'
   return <div>
     <div className={`${cols} text-muted text-[10.5px]! font-bold tracking-[.12em] uppercase`}><span>Season</span><span className={wide}>Year</span><span>Team</span><span className="text-right">Speed</span>
@@ -125,7 +125,7 @@ function Table({ d }: { d: Career }) {
     {d.seasons.map(s => { const best = d.best && s.season >= d.best.first && s.season <= d.best.last
       return <div key={s.season} style={colour(s.team.name, s.season)} className={`${TEAM_TONE} ${cols} border-t border-line ${best ? 'bg-[rgb(242_169_0/9%)]' : ''}`}>
         <b>{s.season}</b><span className={`text-muted ${wide}`}>{ord(s.year)}</span>
-        <span className="gap-2.25 flex items-center min-w-0"><i className="w-1 h-4 rounded-[3px] flex-none bg-(--c)"/><span className="truncate">{teamDisplayName(s.team.name, s.season)}</span></span>
+        <span className="gap-2 flex items-center min-w-0"><i className="w-1 h-4 rounded-[3px] flex-none bg-(--c)"/><span className="truncate">{teamDisplayName(s.team.name, s.season)}</span></span>
         {s.gap ? <><b className="text-right">{signed(s.gap.pct)}</b><span className={`text-muted ${wide}`}>{signed(s.gap.lo)} to {signed(s.gap.hi)}</span></>
           : <><span className="text-right text-muted">–</span><small className={`text-muted text-[12.5px] ${wide}`}>{s.reason}</small></>}
         <span className="text-right text-muted">{s.typical ? signed(s.typical.pct) : '–'}</span><span className={`text-right text-muted ${wide}`}>{s.comparisons}</span></div> })}

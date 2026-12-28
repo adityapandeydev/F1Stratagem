@@ -70,8 +70,8 @@ function Tiles({ t, by, year, word, name }: { t: FastestTally; by: By; year: num
 function Cell({ r, part, year, by, tall }: { r: FastestRace; part: Part; year: number; by: By; tall?: boolean }) {
   const own = r[part], who = heads(own, by), next = by === 'Teams' ? r.next_team : r.next_driver, label = PARTS.find(p => p[0] === part)![1]
   const text = (o: Teammate) => o.driver.code
-  if (own.value == null || !who.length) return <span className={`rounded-[9px] grid place-items-center text-quiet bg-surface-2 ${tall ? 'h-13' : 'h-8.5'}`} {...tip({ who: label, why: 'Not measured in this session.' })}>–</span>
-  return <span className={`rounded-[9px] overflow-hidden flex ${tall ? 'h-13' : 'h-8.5'}`} {...tip({ who: own.drivers.map(o => o.driver.code).join(' and '), side: label, big: figure(part, own.value), say: part === 'lap' && next ? `${next.gap_s.toFixed(3)} s ahead of ${next.driver.code}` : own.drivers.length > 1 ? 'level' : undefined })}>
+  if (own.value == null || !who.length) return <span className={`rounded-lg grid place-items-center text-quiet bg-surface-2 ${tall ? 'h-13' : 'h-8.5'}`} {...tip({ who: label, why: 'Not measured in this session.' })}>–</span>
+  return <span className={`rounded-lg overflow-hidden flex ${tall ? 'h-13' : 'h-8.5'}`} {...tip({ who: own.drivers.map(o => o.driver.code).join(' and '), side: label, big: figure(part, own.value), say: part === 'lap' && next ? `${next.gap_s.toFixed(3)} s ahead of ${next.driver.code}` : own.drivers.length > 1 ? 'level' : undefined })}>
     {who.slice(0, 2).map((o, i) => <span key={o.driver.id} className={`tint min-w-0 flex-1 grid place-content-center justify-items-center leading-[1.2] bg-(color:--series) [color:var(--ink-dark)] light:[color:var(--ink-light)] ${tall ? '' : 'opacity-90'}`} style={paint(o, year, by)}>
       <b className={`font-[750] ${who.length > 1 ? 'text-[9.5px] upto-560:text-[8.5px]' : tall ? 'text-[14px]' : 'text-[11.5px]'}`}>{i === 1 && who.length > 2 ? `+${who.length - 1}` : text(o)}</b>
       {tall && who.length === 1 && next && <small className="text-[10.5px] opacity-85 tabular-nums">{next.gap_s.toFixed(3)}</small>}</span>)}
@@ -84,9 +84,9 @@ const open = (year: number, r: FastestRace) => `/analysis/${year}/fastest-laps?r
 /** A column per race. */
 function Across({ races, year, by, code }: Board) {
   return <div className="overflow-x-auto pb-1"><div className="gap-1 grid" style={{ gridTemplateColumns: `96px repeat(${races.length}, minmax(44px, 1fr))` }}>
-    <div className="gap-1.5 grid grid-rows-[62px_52px_repeat(4,34px)] items-center text-[13px] font-[650]"><span/>{PARTS.map(([id, l], i) => <span key={id} className={i ? '' : 'text-[15px] font-[750]'}>{l}</span>)}</div>
-    {races.map(r => <Link key={r.event.event_key} to={open(year, r)} aria-label={`${r.event.name}, open the race`} className="gap-1.5 grid grid-rows-[62px_52px_repeat(4,34px)] rounded-[11px] text-ink no-underline transition-colors duration-200 hover:bg-surface-hover">
-      <span className="grid justify-items-center content-end gap-1.5 pb-1" {...tip({ who: shortName(r.event.name), side: `round ${r.event.round}` })}><Drawing id={r.drawing} className="[&&]:w-8 [&&]:aspect-square [&&]:m-0"/><b className="text-[11.5px]">{code(r)}</b></span>
+    <div className="gap-2 grid grid-rows-[62px_52px_repeat(4,34px)] items-center text-[13px] font-[650]"><span/>{PARTS.map(([id, l], i) => <span key={id} className={i ? '' : 'text-[15px] font-[750]'}>{l}</span>)}</div>
+    {races.map(r => <Link key={r.event.event_key} to={open(year, r)} aria-label={`${r.event.name}, open the race`} className="gap-2 grid grid-rows-[62px_52px_repeat(4,34px)] rounded-xl text-ink no-underline transition-colors duration-200 hover:bg-surface-hover">
+      <span className="grid justify-items-center content-end gap-2 pb-1" {...tip({ who: shortName(r.event.name), side: `round ${r.event.round}` })}><Drawing id={r.drawing} className="[&&]:w-8 [&&]:aspect-square [&&]:m-0"/><b className="text-[11.5px]">{code(r)}</b></span>
       {PARTS.map(([id]) => <Cell key={id} r={r} part={id} year={year} by={by} tall={id === 'lap'}/>)}</Link>)}
   </div></div>
 }
@@ -96,18 +96,18 @@ function Down({ races, year, by, code }: Board) {
   const row = 'gap-1 grid grid-cols-[62px_1.25fr_repeat(4,1fr)] items-center'
   return <div className="gap-1 grid"><p className={`${row} text-[11px] text-muted text-center`}><span/>{PARTS.map(([id, , l]) => <span key={id}>{l}</span>)}</p>
     {races.map(r => <Link key={r.event.event_key} to={open(year, r)} aria-label={`${r.event.name}, open the race`} className={`${row} text-ink no-underline`}>
-      <span className="gap-1.5 flex items-center"><Drawing id={r.drawing} className="[&&]:w-5.5 [&&]:aspect-square [&&]:m-0"/><b className="text-[11.5px]">{code(r)}</b></span>
+      <span className="gap-2 flex items-center"><Drawing id={r.drawing} className="[&&]:w-5.5 [&&]:aspect-square [&&]:m-0"/><b className="text-[11.5px]">{code(r)}</b></span>
       {PARTS.map(([id]) => <Cell key={id} r={r} part={id} year={year} by={by}/>)}</Link>)}</div>
 }
 
 /** A square for every time a driver or team had a part. */
 function HowOften({ t, by, year }: { t: FastestTally; by: By; year: number }) {
   const rows = t.rows.filter(r => r.lap || r.sectors), cols = PARTS.slice(0, 4)
-  const grid = 'gap-x-5 grid grid-cols-[210px_repeat(4,minmax(0,1fr))] upto-900:grid-cols-[92px_repeat(4,minmax(0,1fr))] upto-700:gap-x-2 items-center'
-  return <section className="mt-7"><h3 className="mb-2 text-[14px] font-bold">How often</h3>
+  const grid = 'gap-x-6 grid grid-cols-[210px_repeat(4,minmax(0,1fr))] upto-900:grid-cols-[92px_repeat(4,minmax(0,1fr))] upto-700:gap-x-2 items-center'
+  return <section className="mt-6"><h3 className="mb-2 text-[14px] font-bold">How often</h3>
     <p className={`${grid} mb-1 text-[12px] font-[650] text-muted`}><span/>{cols.map(([id, l], i) => <span key={id}>{i ? l : 'Quickest lap'}</span>)}</p>
     <ol>{rows.map(r => <li key={r.driver?.driver.id ?? r.team.name} className={`tint ${grid} min-h-10`} style={colour(r.team.name, year, by === 'Teams' ? 0 : r.driver!.place)}>
-      <span className="min-w-0 gap-2.5 flex items-center"><i className="w-1 h-5.5 flex-none rounded-xs bg-(color:--series)"/><b className="truncate text-[14px] upto-700:text-[12.5px]">{by === 'Teams' ? teamDisplayName(r.team.name, year) : r.name}</b>{by === 'Drivers' && <small className="text-muted text-[12.5px] truncate upto-900:hidden">{teamDisplayName(r.team.name, year)}</small>}</span>
+      <span className="min-w-0 gap-2 flex items-center"><i className="w-1 h-5.5 flex-none rounded-xs bg-(color:--series)"/><b className="truncate text-[14px] upto-700:text-[12.5px]">{by === 'Teams' ? teamDisplayName(r.team.name, year) : r.name}</b>{by === 'Drivers' && <small className="text-muted text-[12.5px] truncate upto-900:hidden">{teamDisplayName(r.team.name, year)}</small>}</span>
       {cols.map(([id]) => <span key={id} className="gap-1 flex flex-wrap items-center">{Array.from({ length: r[id] }, (_, i) => <i key={i} className={`w-4 h-4.5 rounded-[5px] bg-(color:--series) upto-900:hidden ${id === 'lap' ? '' : 'opacity-60'}`}/>)}
         <b className={`ml-1 text-[13px] tabular-nums ${r[id] ? '' : 'text-quiet font-medium'}`}>{r[id] || '–'}</b></span>)}</li>)}</ol></section>
 }

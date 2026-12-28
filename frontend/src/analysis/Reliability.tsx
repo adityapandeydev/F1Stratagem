@@ -42,7 +42,7 @@ function notesOf(d: SeasonReliability): (Note | false)[] {
 
 function Season({ d }: { d: SeasonReliability }) {
   return <Card className="champ-full" eyebrow="Reliability" title="Engine by engine, car by car" table={makersTable(d)}>
-    <div className="gap-2.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] upto-1000:grid-cols-2 upto-1000:[&>:last-child:nth-child(odd)]:col-span-2" style={{ '--n': d.makers.length } as CSSProperties}>
+    <div className="gap-2 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] upto-1000:grid-cols-2 upto-1000:[&>:last-child:nth-child(odd)]:col-span-2" style={{ '--n': d.makers.length } as CSSProperties}>
       {d.makers.map(m => <Maker key={m.engine.id} m={m} year={d.season}/>)}
     </div>
     <Wall d={d}/>
@@ -52,7 +52,7 @@ function Season({ d }: { d: SeasonReliability }) {
 
 function Maker({ m, year }: { m: ReliabilityMaker; year: number }) {
   const teams = m.teams.map(t => teamDisplayName(t.team.name, year)).sort().join(', '), n = m.count.engine
-  return <div className="px-4 pt-3.75 pb-3.5 gap-0.75 grid content-start min-w-0 rounded-2xl border border-line bg-surface">
+  return <div className="px-4 pt-4 pb-3 gap-0.75 grid content-start min-w-0 rounded-2xl border border-line bg-surface">
     <b className="text-[14.5px] font-[650]">{m.engine.name}</b>
     <small className={`${small} truncate`} {...tip({ who: m.engine.name, text: teams })}>{teams}</small>
     <strong className="mt-3 text-[30px] font-light tracking-[-.035em] leading-[1.05] upto-700:text-[24px] [&>small]:text-muted [&>small]:text-[14px] [&>small]:font-[450] [&>small]:tracking-normal">
@@ -68,7 +68,7 @@ type Pick = { car: ReliabilityCar; team: string; round: number }
 function Wall({ d }: { d: SeasonReliability }) {
   const [pick, setPick] = useState<Pick | null>(null)
   const race = pick && d.rounds.find(r => r.round === pick.round)
-  return <section className="mt-6.5" aria-label="Every car in every race">
+  return <section className="mt-6" aria-label="Every car in every race">
     <h3 className={h3}>Every car in every race<small className={h3Small}>one square per car; choose a coloured one for the driver and the part</small></h3>
     <Legend wall/>
     <p className="mt-3 mb-1 min-h-5 text-[13px] text-muted [&>b]:text-ink [&>b]:font-[650]" aria-live="polite">{pick && race && <>
@@ -85,14 +85,14 @@ function Wall({ d }: { d: SeasonReliability }) {
   </section>
 }
 
-const line = 'gap-x-1.25 grid grid-cols-[128px_minmax(0,168px)_repeat(var(--r),minmax(0,1fr))_92px] items-center upto-1000:grid-cols-[92px_minmax(0,110px)_repeat(var(--r),minmax(0,1fr))_80px] upto-1000:gap-x-0.75 upto-760:grid-cols-[repeat(var(--r),minmax(0,1fr))] upto-760:gap-x-0.5 upto-760:gap-y-1.25 upto-760:py-2.25'
+const line = 'gap-x-1 grid grid-cols-[128px_minmax(0,168px)_repeat(var(--r),minmax(0,1fr))_92px] items-center upto-1000:grid-cols-[92px_minmax(0,110px)_repeat(var(--r),minmax(0,1fr))_80px] upto-1000:gap-x-0.75 upto-760:grid-cols-[repeat(var(--r),minmax(0,1fr))] upto-760:gap-x-0.5 upto-760:gap-y-1 upto-760:py-2'
 const square = 'block w-full h-3.5 rounded-sm upto-760:h-3 upto-760:rounded-[3px]'
 
 function TeamLine({ d, t, maker, pick, choose }: { d: SeasonReliability; t: ReliabilityTeam; maker: string; pick: Pick | null; choose: (p: Pick | null) => void }) {
   const name = teamDisplayName(t.team.name, d.season)
   return <div className={`${line} min-h-11.5 border-t ${maker ? 'border-t-line' : 'border-t-transparent upto-760:border-t-line'}`}>
     <span className="text-muted text-[13px] font-[650] upto-760:hidden">{maker}</span>
-    <span className="tint gap-2.25 flex items-center min-w-0 text-[14px] font-[650] upto-760:col-[1/span_12]" style={colour(t.team.name, d.season)}><i className={stripe}/><span className="truncate">{name}</span></span>
+    <span className="tint gap-2 flex items-center min-w-0 text-[14px] font-[650] upto-760:col-[1/span_12]" style={colour(t.team.name, d.season)}><i className={stripe}/><span className="truncate">{name}</span></span>
     {t.rounds.map((cars, i) => <span key={d.rounds[i].round} className="gap-0.75 grid">{cars.map((c, k) => {
       if (!c) return <i key={k} className={square}/>
       const text = `${c.driver.name}, ${d.rounds[i].name}: ${c.outcome === 'ran' ? 'kept running' : `${c.cause} ${when(c)}`}`

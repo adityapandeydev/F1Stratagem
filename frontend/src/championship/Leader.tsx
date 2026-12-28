@@ -41,11 +41,11 @@ export function Leader({ entries, rounds, coming, division, year, loading, odds,
       </div>
       <div className="gap-3 flex items-center justify-between flex-wrap">
         <p className="leader-score text-[clamp(64px,5.3vw,84px)] font-[250] leading-[.92] tracking-[-.055em]"><Counter value={leader.points}/><span>pts</span></p>
-        <div className="leader-margins gap-1.5 grid">{entries.slice(1, 3).map(r => <span key={r.id} className="chip">
+        <div className="leader-margins gap-2 grid">{entries.slice(1, 3).map(r => <span key={r.id} className="chip">
           <b className="text-ink">+<Counter value={leader.points - r.points}/></b> over {r.number ? surname(r.name) : r.name}</span>)}</div>
       </div>
-      <dl className="rounded-[15px] border border-line bg-surface-2 grid grid-cols-4 divide-x divide-line">{Object.entries(boxes).map(([label, value]) =>
-        <div className="px-1 py-2.5 min-w-0 flex flex-col-reverse text-center" key={label}><dt className="text-muted text-[11px]">{label}</dt><dd className="text-[21px] font-[680] leading-tight"><Counter value={value}/></dd></div>)}</dl>
+      <dl className="rounded-2xl border border-line bg-surface-2 grid grid-cols-4 divide-x divide-line">{Object.entries(boxes).map(([label, value]) =>
+        <div className="px-1 py-2 min-w-0 flex flex-col-reverse text-center" key={label}><dt className="text-muted text-[11px]">{label}</dt><dd className="text-[21px] font-[680] leading-tight"><Counter value={value}/></dd></div>)}</dl>
       <div data-screen={odds?.length || decided ? undefined : ''}><Part title={decided ? 'The title' : 'Title chances'}>
         {far ? <p className="tint gap-3 flex items-center" style={colour(far.team, year, far.step)}><i className="w-1 self-stretch rounded-xs bg-(--series)" aria-hidden="true"/><b className="text-[30px] font-light tracking-[-.03em] leading-none tabular-nums whitespace-nowrap">{far.text} %</b>
             <span className="text-muted text-[12.5px] leading-snug"><b className="text-ink">{far.label}</b>, champion in {far.seasons.toLocaleString()}{simulated ? ` of ${simulated.toLocaleString()}` : ''} simulated seasons</span></p>
@@ -54,7 +54,7 @@ export function Leader({ entries, rounds, coming, division, year, loading, odds,
           : odds?.length ? odds.filter(o => o !== far && o.percent >= .5 && !alive.slice(0, ROWS).some(a => a.e.id === o.id)).map(o => `${o.label} ${o.text} %`).join(' · ') : 'No title forecast published.'}</p>
       </Part></div>
       {alive.length > 1 && <Part title="Who can still win it" note={<>dashed: {fmt(leader.points)} · pale: points left</>}>
-        <ul className="grid">{alive.slice(0, ROWS).map(({ e, most }) => <li key={e.id} className={`tint gap-2.5 h-6.5 grid ${far ? 'grid-cols-[84px_1fr_56px]' : 'grid-cols-[84px_1fr_46px]'} items-center text-[13px]`} style={style(e)}
+        <ul className="grid">{alive.slice(0, ROWS).map(({ e, most }) => <li key={e.id} className={`tint gap-2 h-6.5 grid ${far ? 'grid-cols-[84px_1fr_56px]' : 'grid-cols-[84px_1fr_46px]'} items-center text-[13px]`} style={style(e)}
           {...tip({ who: e.name, big: fmt(most), say: 'points with everything still to come won' })}>
           <b className="truncate font-[680]">{e.short}</b>
           <span className="relative h-5.5" aria-hidden="true">

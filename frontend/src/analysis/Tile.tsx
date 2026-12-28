@@ -5,7 +5,7 @@ import { tip, type Tip } from '../ui/tip'
 /** A card's headline figure: what it is, the figure and what it belongs to, with the circuit drawn, or an icon, beside it. `tone`: its colour. */
 export function Tile({ label, big, unit, say, tone, drawing, icon, about, className = '', style }: { label: string; big: ReactNode; unit?: string; say: ReactNode; tone: string; drawing?: string; icon?: ReactNode; about?: Tip; className?: string; style?: CSSProperties }) {
   return <div style={{ ...style, '--tone': tone } as CSSProperties} {...tip(about)}
-    className={`relative min-w-0 px-4 py-3 rounded-[18px] border border-line bg-[radial-gradient(ellipse_120%_120%_at_100%_0,color-mix(in_srgb,var(--tone)_20%,transparent),transparent_65%)] bg-surface-2 ${className}`}>
+    className={`relative min-w-0 px-4 py-3 rounded-2xl border border-line bg-[radial-gradient(ellipse_120%_120%_at_100%_0,color-mix(in_srgb,var(--tone)_20%,transparent),transparent_65%)] bg-surface-2 ${className}`}>
     <small className="block text-[10.5px] font-bold tracking-[.12em] uppercase text-muted">{label}</small>
     <p data-figure="" className="mt-0.5 text-[36px] font-extralight tracking-[-.045em] leading-[1.15] tabular-nums whitespace-nowrap">{big}{unit && <small className="ml-1 text-[14px] font-normal tracking-normal text-muted">{unit}</small>}</p>
     <p className={`text-[12.5px] leading-[1.35] text-muted ${drawing || icon ? 'pr-11' : ''}`}>{say}</p>
@@ -19,5 +19,5 @@ export const FLAG = <><path d="M11 43V7M11 9h26v18H11"/><path d="M11 9h8.7v6H11z
 
 /** A race's line in a list: its circuit drawn small, then its name. */
 export function RaceName({ drawing, children }: { drawing?: string; children: ReactNode }) {
-  return <span className="min-w-0 gap-2.5 flex items-center text-[13.5px] font-[650]"><Drawing id={drawing} className="[&&]:w-5.5 [&&]:aspect-square [&&]:m-0 flex-none"/><span className="truncate">{children}</span></span>
+  return <span className="min-w-0 gap-2 flex items-center text-[13.5px] font-[650]"><Drawing id={drawing} className="[&&]:w-5.5 [&&]:aspect-square [&&]:m-0 flex-none"/><span className="truncate">{children}</span></span>
 }

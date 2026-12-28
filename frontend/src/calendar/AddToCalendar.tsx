@@ -4,7 +4,7 @@ import { Action } from '../ui/Action'
 import { Dialog } from '../ui/InfoDialog'
 import { CalendarIcon, DownloadIcon, LinkIcon } from '../ui/icons'
 
-const LABEL = 'mt-5 mb-2 text-quiet text-[11px] font-bold tracking-[.13em] uppercase'
+const LABEL = 'mt-6 mb-2 text-quiet text-[11px] font-bold tracking-[.13em] uppercase'
 const CHOICES = [
   ['all', 'Every session', 'Practice, qualifying, sprint and race'],
   ['qualifying', 'Qualifying and race', 'With the sprint on sprint weekends'],
@@ -25,7 +25,7 @@ export function AddToCalendar({ year, buttonClass }: { year: number; buttonClass
     <button type="button" className={buttonClass} aria-haspopup="dialog" onClick={() => setOpen(true)}><CalendarIcon/>Add to my calendar</button>
     {open && createPortal(<Dialog eyebrow={`${year} season`} title="Add to my calendar" onClose={() => setOpen(false)}>
       <fieldset><legend className={LABEL + ' [&&]:mt-2'}>What to add</legend>
-        <div className="gap-2 grid">{CHOICES.map(([id, name, text]) => <label key={id} className="px-4.5 py-3 gap-3.5 rounded-[14px] border border-line flex items-center bg-surface cursor-pointer transition-[border-color,background] duration-150 hover:bg-surface-hover has-checked:border-ink has-focus-visible:[outline:2px_solid_var(--text)] has-focus-visible:outline-offset-2">
+        <div className="gap-2 grid">{CHOICES.map(([id, name, text]) => <label key={id} className="px-4 py-3 gap-3 rounded-xl border border-line flex items-center bg-surface cursor-pointer transition-[border-color,background] duration-150 hover:bg-surface-hover has-checked:border-ink has-focus-visible:[outline:2px_solid_var(--text)] has-focus-visible:outline-offset-2">
           <input type="radio" name="what-to-add" className="peer sr-only" checked={what === id} onChange={() => setWhat(id)}/>
           <i aria-hidden="true" className="size-4.5 flex-none rounded-circle border border-muted transition-[border-width,border-color] duration-150 peer-checked:border-[5.5px] peer-checked:border-ink"/>
           <span className="grid"><b className="text-[14.5px] font-[650]">{name}</b><small className="text-muted text-[12.5px]">{text}</small></span></label>)}</div></fieldset>
@@ -36,13 +36,13 @@ export function AddToCalendar({ year, buttonClass }: { year: number; buttonClass
         <Action label="Outlook" done="Opened" run={go(`https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(feed)}&name=${encodeURIComponent('F1')}`)} why={why}/>
         <Action className="col-span-full" icon={<LinkIcon/>} label="Copy the link for another app" done="Copied" run={() => navigator.clipboard.writeText(feed)} why={why}/>
       </div>
-      <p className="mt-2.5 text-muted text-[12.5px] leading-normal">{why ?? 'When a session moves or a race is cancelled, your calendar follows by itself. The next season arrives the same way.'}</p>
+      <p className="mt-2 text-muted text-[12.5px] leading-normal">{why ?? 'When a session moves or a race is cancelled, your calendar follows by itself. The next season arrives the same way.'}</p>
       <p className={LABEL}>Or once</p>
       <Action className="w-full" icon={<DownloadIcon/>} label="Download the file (.ics)" done="Downloaded" run={() => {
         const a = document.createElement('a'); a.href = `/api/v1/seasons/${year}/calendar.ics${what === 'all' ? '' : `?sessions=${what}`}`; a.download = ''
         document.body.append(a); a.click(); a.remove() }}/>
-      <p className="mt-2.5 text-muted text-[12.5px]">A file does not change after you add it.</p>
-      <p className="mt-4.5 pt-4 border-t border-line text-muted text-[12.5px]">Times show in <b className="text-ink">your own time zone</b>, also when you travel.</p>
+      <p className="mt-2 text-muted text-[12.5px]">A file does not change after you add it.</p>
+      <p className="mt-4 pt-4 border-t border-line text-muted text-[12.5px]">Times show in <b className="text-ink">your own time zone</b>, also when you travel.</p>
     </Dialog>, document.body)}
   </>
 }

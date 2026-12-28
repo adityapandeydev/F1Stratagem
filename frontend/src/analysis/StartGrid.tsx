@@ -7,7 +7,7 @@ import { tip } from '../ui/tip'
 import { count } from './Tyre'
 
 const seconds = (v: number) => { const s = Math.abs(v).toFixed(2); return (Number(s) === 0 ? '' : v > 0 ? '+' : '−') + s }
-const slot = 'h-9 mb-1.75 px-2.5 flex items-center justify-between rounded-t-md border-2 border-b-0 border-line text-[12.5px] font-bold even:translate-y-[19px]'
+const slot = 'h-9 mb-2 px-2 flex items-center justify-between rounded-t-md border-2 border-b-0 border-line text-[12.5px] font-bold even:translate-y-[19px]'
 const AGAINST = 'over the first 50 m, against the middle of the grid'
 
 /** The colour of a launch: teal quicker, rose slower, the stronger the further from the middle. A spread-out field (a wet start) takes a wider scale. */
@@ -18,16 +18,16 @@ function shade(launches: number[], least: number) {
 
 /** The start in one look: the lights, the best launch, and below it the cars in their boxes. */
 function Panel({ label, best, heading, children }: { label: string; best?: { launch: number; team: string; name: string; year: number }; heading: string; children: ReactNode }) {
-  return <section className="p-4.5 rounded-[22px] border border-line bg-surface-2 self-start upto-1000:w-full upto-1000:max-w-105 upto-1000:mx-auto">
-    <div className="mb-3.5 p-2.75 gap-2.25 flex justify-center rounded-[14px] bg-[#0b0c10]" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <i key={i} className="size-6.25 rounded-circle bg-[radial-gradient(circle_at_38%_32%,#ff8d7d,#e3142b_55%,#8c0716)] shadow-[0_0_14px_#e3142b88]"/>)}</div>
+  return <section className="p-4 rounded-3xl border border-line bg-surface-2 self-start upto-1000:w-full upto-1000:max-w-105 upto-1000:mx-auto">
+    <div className="mb-3 p-3 gap-2 flex justify-center rounded-xl bg-[#0b0c10]" aria-hidden="true">{Array.from({ length: 5 }, (_, i) => <i key={i} className="size-6.25 rounded-circle bg-[radial-gradient(circle_at_38%_32%,#ff8d7d,#e3142b_55%,#8c0716)] shadow-[0_0_14px_#e3142b88]"/>)}</div>
     {best && <><p className="eyebrow">{label}</p>
       <p className="tint mt-0.5 mb-3 flex items-baseline justify-between" style={colour(best.team, best.year)}>
         <span className="text-[46px] font-extralight tracking-[-.045em] leading-[1.15] tabular-nums">{seconds(best.launch)}<small className="ml-1.5 text-[16px] font-normal tracking-normal text-muted">s</small></span>
         <span className="pace-team [&&]:text-[16px] [&&]:font-bold"><i/>{best.name}</span></p></>}
     <div className="pt-3 border-t border-line"><p className="eyebrow">{heading}</p>
-      <ol className="mt-3.5 pb-4.75 grid grid-cols-2 gap-x-6.5">{children}</ol>
+      <ol className="mt-3 pb-4.75 grid grid-cols-2 gap-x-6">{children}</ol>
       <div className="mt-3 h-2.25 rounded-[5px] opacity-70 bg-[linear-gradient(90deg,var(--better),color-mix(in_srgb,var(--better)_10%,transparent)_50%,color-mix(in_srgb,var(--worse)_10%,transparent)_50%,var(--worse))]"/>
-      <p className="mt-1.5 flex justify-between text-[12px] text-muted font-medium"><span>quicker away</span><span>slower</span></p>
+      <p className="mt-2 flex justify-between text-[12px] text-muted font-medium"><span>quicker away</span><span>slower</span></p>
     </div>
   </section>
 }
@@ -54,7 +54,7 @@ export function StartMates({ drivers, best, year }: { drivers: StartEntry[]; bes
     {teams.flatMap(t => { const own = drivers.filter(d => d.team.name === t)
       return [...own.map(d => <li key={d.driver!.id} className={`tint ${slot}`} style={{ ...colour(t, year), ...fill(d.launch_s) }}
         {...tip({ who: d.driver!.code, side: teamDisplayName(t, year), big: `${seconds(d.launch_s)} s`, say: AGAINST, foot: `the usual one of ${count(d.starts, 'start')}` })}>
-        <span className="gap-1.75 flex items-center"><i className="w-0.75 h-3.5 rounded-[2px] bg-(color:--series)"/>{d.driver!.code}</span><small className="text-[11px] text-muted font-medium tabular-nums">{seconds(d.launch_s)}</small></li>),
+        <span className="gap-2 flex items-center"><i className="w-0.75 h-3.5 rounded-[2px] bg-(color:--series)"/>{d.driver!.code}</span><small className="text-[11px] text-muted font-medium tabular-nums">{seconds(d.launch_s)}</small></li>),
       ...own.length % 2 ? [<li key={t} className={`${slot} invisible`} aria-hidden="true"/>] : []] })}
   </Panel>
 }

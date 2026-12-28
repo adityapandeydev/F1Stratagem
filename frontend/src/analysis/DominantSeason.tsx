@@ -38,7 +38,7 @@ export function SeasonCard({ d, season, setSeason }: { d: DominantCars; season: 
       <span className="analysis-pickers [&_.round-options]:right-0 [&_.round-options]:left-auto upto-700:[&_.round-options]:left-0 upto-700:[&_.round-options]:right-auto"><span className="season-pick"><ChampionshipPicker docked={false} label="Season" caption={`Season ${season}`} value={String(season)} options={[...d.seasons].reverse().map(s => ({ id: String(s.season), label: String(s.season) }))} onChange={k => setSeason(Number(k))}/></span></span></>}
     table={sheet(x ? x.races.flatMap((r, i) => x.cars.map(c => ({ r, c, i }))) : [], { Round: r => r.r.round, Race: r => r.r.name, Car: r => name(r.c.team), 'Behind the best car that weekend (usual teammate gaps)': r => r.c.behind[r.i], 'Behind the best on the line': r => r.c.line[r.i] })}>
     {got.status === 'error' ? <ErrorState message="This season could not be loaded." retry={() => location.reload()}/> : !x ? <Loading shape="lines"/> : <>
-      <div className="mb-4.5 grid grid-cols-4 gap-2.5 upto-1000:grid-cols-2">
+      <div className="mb-4 grid grid-cols-4 gap-2 upto-1000:grid-cols-2">
         <Fact label="Best car" big={`${x.facts.best} of ${x.facts.measured}`} text={`weekends for ${name(x.car)}`} tint={colour(x.car.name, x.season)}/>
         <Fact label="Most alone" big={x.facts.alone ? times(x.facts.alone.x) : '–'} text={x.facts.alone ? `clear at the ${shortName(x.facts.alone.name)}` : 'never the best car on a single weekend'}/>
         <Fact label="Beaten" big={x.facts.beaten ? shortName(x.facts.beaten.name) : 'Never'} text={x.facts.beaten ? `${name(x.facts.beaten.by)} was better by ${times(x.facts.beaten.x)}` : 'nobody had a better car'}/>
@@ -53,8 +53,8 @@ export function SeasonCard({ d, season, setSeason }: { d: DominantCars; season: 
 }
 
 const Fact = ({ label, big, text, tint }: { label: string; big: ReactNode; text: string; tint?: React.CSSProperties }) => <div style={tint}
-  className={`rounded-[16px] border px-4.25 py-3.75 min-w-0 ${tint ? 'tint border-[color-mix(in_srgb,var(--series)_60%,transparent)] bg-[linear-gradient(150deg,color-mix(in_srgb,var(--series)_40%,transparent),var(--surface-2))]' : 'border-line bg-surface-2'}`}>
-  <p className="eyebrow">{label}</p><p className="mt-2.25 mb-1.5 truncate text-[32px] font-[250] leading-tight tracking-[-.04em] tabular-nums upto-700:text-[25px]">{big}</p><p className="text-muted text-[13.5px]">{text}</p></div>
+  className={`rounded-2xl border px-4 py-4 min-w-0 ${tint ? 'tint border-[color-mix(in_srgb,var(--series)_60%,transparent)] bg-[linear-gradient(150deg,color-mix(in_srgb,var(--series)_40%,transparent),var(--surface-2))]' : 'border-line bg-surface-2'}`}>
+  <p className="eyebrow">{label}</p><p className="mt-2 mb-2 truncate text-[32px] font-[250] leading-tight tracking-[-.04em] tabular-nums upto-700:text-[25px]">{big}</p><p className="text-muted text-[13.5px]">{text}</p></div>
 
 /** Steps between two Grands Prix at which the curves are worked out. */
 const FINE = 12
@@ -113,6 +113,6 @@ function Curve({ x, codes, stale }: { x: Season; codes: Map<string, string>; sta
       {!phone && ends.map(e => <g key={e.c.team.id} {...paint(e.c.team.name, x.season)}><g transform={`translate(${W - R + 80} ${e.y - over}) scale(.52)`}><RaceCar season={x.season}/></g>
         <text x={W - R + 88} y={e.y - over + 4} className="[&&]:fill-ink font-[650] [&&]:text-[12.5px]">{name(e.c.team)}</text></g>)}
     </svg>
-    {phone && <p className="mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1.5 text-[12.5px]">{ends.map(e => <span key={e.c.team.id} className="tint flex items-center gap-1.5" style={colour(e.c.team.name, x.season)}><i className="h-1 w-3.5 rounded-full bg-(--series)"/>{name(e.c.team)}</span>)}</p>}
+    {phone && <p className="mt-2 flex flex-wrap gap-x-3 gap-y-2 text-[12.5px]">{ends.map(e => <span key={e.c.team.id} className="tint flex items-center gap-2" style={colour(e.c.team.name, x.season)}><i className="h-1 w-3.5 rounded-full bg-(--series)"/>{name(e.c.team)}</span>)}</p>}
   </div>
 }

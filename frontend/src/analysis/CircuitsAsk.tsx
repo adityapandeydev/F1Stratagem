@@ -96,29 +96,29 @@ export function CircuitsAsk({ year, circuits, races }: { year: number; circuits:
   const c = drawn.find(d => d.layout === layout) ?? drawn.at(-1), missing = circuits.filter(c => !c.measured)
   const rounds = c ? [...new Set(circuits.filter(x => x.layout === c.layout).map(x => x.round))] : []
   return <Card className="champ-full" eyebrow={`${year} season · qualifying`} title="What each circuit asks for" table={circuitsAskTable(circuits, name)}
-    actions={<><Link className="px-3.5 h-10 rounded-[13px] border border-line inline-flex items-center bg-surface text-ink text-[13px] font-[650] transition-colors duration-200 hover:bg-surface-hover" to={`/analysis/${year}/circuit-fit`}>Which cars it suits →</Link>
+    actions={<><Link className="px-3 h-10 rounded-xl border border-line inline-flex items-center bg-surface text-ink text-[13px] font-[650] transition-colors duration-200 hover:bg-surface-hover" to={`/analysis/${year}/circuit-fit`}>Which cars it suits →</Link>
       <Segments label="View" options={['Map', 'List'] as const} value={view} change={setView}/></>}>
     {view === 'List' ? <>
       <p className="pace-legend mb-3">{KINDS.map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}</p>
-      <ul className="gap-1.5 grid">{circuits.map(c => <li className="gap-x-3 gap-y-1 grid grid-cols-[minmax(160px,1fr)_minmax(160px,3fr)_90px] items-center upto-700:grid-cols-[minmax(0,1fr)_auto]" key={c.event_key + c.session}>
+      <ul className="gap-2 grid">{circuits.map(c => <li className="gap-x-3 gap-y-1 grid grid-cols-[minmax(160px,1fr)_minmax(160px,3fr)_90px] items-center upto-700:grid-cols-[minmax(0,1fr)_auto]" key={c.event_key + c.session}>
         <span><small className="text-muted">R{c.round}</small> {name(c.event_key)}{c.session === 'sprint_qualifying' && <small className="pit-n text-muted"> · sprint qualifying</small>}</span>
         {c.measured ? <>
-          <span className="cp-share m-0 gap-0.5 flex h-6 upto-700:order-3 upto-700:col-span-2">{KINDS.filter(k => c.share[k]).map(k => <i key={k} className={'px-1.75 overflow-hidden rounded-[3px] flex min-w-0.5 items-center not-italic text-[11px] font-[650] whitespace-nowrap text-[#0b0c0f] [&.cp-k-straight]:text-ink cp-k-' + k} style={{ flexGrow: c.share[k] }}
+          <span className="cp-share m-0 gap-0.5 flex h-6 upto-700:order-3 upto-700:col-span-2">{KINDS.filter(k => c.share[k]).map(k => <i key={k} className={'px-2 overflow-hidden rounded-[3px] flex min-w-0.5 items-center not-italic text-[11px] font-[650] whitespace-nowrap text-[#0b0c0f] [&.cp-k-straight]:text-ink cp-k-' + k} style={{ flexGrow: c.share[k] }}
             {...tip({ who: KIND_NAMES[k], big: `${pct(c.share[k])} %`, say: `of the lap, in ${count(c.sections[k] ?? 0, 'section')}` })}>
             {c.share[k] >= 0.07 ? `${SHORT[k]} ${pct(c.share[k])} %` : ''}</i>)}</span>
           <span className="fl-num">{pct(c.share.straight)} % flat out</span>
         </> : <span className="pit-note upto-700:col-span-2">Not measured: {c.reason}.</span>}
       </li>)}</ul></>
       : !c ? <Empty>No qualifying measured this season.</Empty>
-      : <div data-whole="" className="gap-6.5 grid grid-cols-[minmax(0,1fr)_minmax(300px,372px)] upto-1000:grid-cols-[minmax(0,1fr)]">
-        <div className="self-start overflow-hidden rounded-[22px] border border-line bg-[#0a0c11] light:bg-[#fbfbfd]"><CircuitMap circuits={drawn} chosen={c.event_key} pick={setPicked} code={code} name={name}/></div>
-        <div className="p-5.5 rounded-[22px] border border-line flex flex-col bg-surface-2">
+      : <div data-whole="" className="gap-6 grid grid-cols-[minmax(0,1fr)_minmax(300px,372px)] upto-1000:grid-cols-[minmax(0,1fr)]">
+        <div className="self-start overflow-hidden rounded-3xl border border-line bg-[#0a0c11] light:bg-[#fbfbfd]"><CircuitMap circuits={drawn} chosen={c.event_key} pick={setPicked} code={code} name={name}/></div>
+        <div className="p-6 rounded-3xl border border-line flex flex-col bg-surface-2">
           <p className="eyebrow">Round {rounds.join(' and ')}{c.session === 'sprint_qualifying' && ' · sprint qualifying'}</p>
-          <h3 className="mt-1.25 text-[23px] font-bold tracking-[-.02em]">{name(c.event_key)}</h3>
+          <h3 className="mt-1 text-[23px] font-bold tracking-[-.02em]">{name(c.event_key)}</h3>
           <svg className="my-4 w-full h-auto max-h-65 flex-auto" viewBox="-112 -78 224 156" aria-hidden="true"><Outline c={c} scale={Math.min(1, 74 / Math.max(...c.outline.flatMap(o => o.points.map(p => Math.abs(p[1])))))} width={4.4} road={4.6}/></svg>
-          <p className="mb-3 gap-2.5 flex items-baseline"><b className="text-[52px] font-[250] tracking-[-.045em] leading-none"><span>{pct(c.share.straight)}</span> %</b><span className="text-muted text-[14px]">of the lap flat out</span></p>
-          <div className="mb-3.5 gap-0.5 flex h-2.25" aria-hidden="true">{KINDS.map(k => <i key={k} className={'rounded-[3px] cp-k-' + k} style={{ flex: c.share[k] ?? 0 }}/>)}</div>
-          <ul>{KINDS.map(k => <li key={k} className="py-2 gap-2.5 border-t border-line grid grid-cols-[12px_minmax(0,1fr)_auto] items-center text-[14px]" {...tip({ who: KIND_NAMES[k], big: `${pct(c.share[k])} %`, say: `of the lap, in ${count(c.sections[k] ?? 0, 'section')}` })}>
+          <p className="mb-3 gap-2 flex items-baseline"><b className="text-[52px] font-[250] tracking-[-.045em] leading-none"><span>{pct(c.share.straight)}</span> %</b><span className="text-muted text-[14px]">of the lap flat out</span></p>
+          <div className="mb-3 gap-0.5 flex h-2.25" aria-hidden="true">{KINDS.map(k => <i key={k} className={'rounded-[3px] cp-k-' + k} style={{ flex: c.share[k] ?? 0 }}/>)}</div>
+          <ul>{KINDS.map(k => <li key={k} className="py-2 gap-2 border-t border-line grid grid-cols-[12px_minmax(0,1fr)_auto] items-center text-[14px]" {...tip({ who: KIND_NAMES[k], big: `${pct(c.share[k])} %`, say: `of the lap, in ${count(c.sections[k] ?? 0, 'section')}` })}>
             <i className={'size-2.75 rounded-[4px] cp-k-' + k}/><span>{KIND_NAMES[k]} <small className="text-quiet text-[12px]">{SPEEDS[k]}</small></span><b className="text-[18px] font-semibold tabular-nums">{pct(c.share[k])} %</b></li>)}
             <li className="py-2 border-y border-line flex justify-between items-center text-[14px]"><span>Average through the corners</span><b className="text-[18px] font-semibold tabular-nums">{Math.round(c.corner_kmh!)} <small className="text-muted text-[12px] font-medium">km/h</small></b></li></ul>
           {c.like.length > 0 && <p className="mt-4 text-[13.5px] font-[650]">Most like it {c.like.map((k, i) => <span key={k} className="text-muted font-medium">{i > 0 && ' · '}<button type="button" className="cursor-pointer hover:text-ink hover:underline underline-offset-3" onClick={() => setPicked(k)}>{name(k)}</button></span>)}</p>}

@@ -29,15 +29,15 @@ export function AnalysisMenu({ view, to, children }: { view: View; to: (id: stri
   const { group, pill } = useSelectionPill<HTMLDivElement>(view.group)
   const row = useInView<HTMLDivElement>(view.id)
   last[view.group] = view.id
-  return <nav className="gap-2.5 flex items-center upto-1080:flex-wrap" aria-label="Analysis views">
-    <div ref={group} className="p-1 gap-0.75 rounded-[15px] border border-line flex flex-none relative bg-surface">
-      <span ref={pill} aria-hidden="true" className="rounded-[11px] absolute pointer-events-none bg-(image:--tab-ink) shadow-(--tab-ink-shadow)"/>
+  return <nav className="gap-2 flex items-center upto-1080:flex-wrap" aria-label="Analysis views">
+    <div ref={group} className="p-1 gap-0.75 rounded-2xl border border-line flex flex-none relative bg-surface">
+      <span ref={pill} aria-hidden="true" className="rounded-xl absolute pointer-events-none bg-(image:--tab-ink) shadow-(--tab-ink-shadow)"/>
       {groups.map(g => <Link key={g} to={to(last[g])} {...ahead(last[g])} aria-current={g === view.group ? 'page' : undefined}
-        className="px-4 py-2 rounded-[11px] relative text-muted text-[14px] font-[650] transition-colors duration-200 hover:text-ink [&&]:aria-[current=page]:text-tab-ink-text">{g}</Link>)}
+        className="px-4 py-2 rounded-xl relative text-muted text-[14px] font-[650] transition-colors duration-200 hover:text-ink [&&]:aria-[current=page]:text-tab-ink-text">{g}</Link>)}
     </div>
     <div ref={row} className={`gap-0.5 flex min-w-0 upto-1080:w-full upto-1080:order-1 ${scrolls}`}>
       {views.filter(v => v.group === view.group).map(v => <Link key={v.id} to={to(v.id)} {...ahead(v.id)} aria-current={v.id === view.id ? 'page' : undefined}
-        className="px-3.5 py-2.5 rounded-xl flex-none text-muted text-[14px] font-semibold whitespace-nowrap transition-colors duration-200 hover:text-ink hover:bg-surface aria-[current=page]:text-ink [&&]:aria-[current=page]:bg-pressed">{v.label}</Link>)}
+        className="px-3 py-2 rounded-xl flex-none text-muted text-[14px] font-semibold whitespace-nowrap transition-colors duration-200 hover:text-ink hover:bg-surface aria-[current=page]:text-ink [&&]:aria-[current=page]:bg-pressed">{v.label}</Link>)}
     </div>
     {children}
   </nav>
@@ -46,7 +46,7 @@ export function AnalysisMenu({ view, to, children }: { view: View; to: (id: stri
 /** The season's races in one row, each with its winner's team colour; the first box is the whole season. */
 export function RaceRibbon({ year, races, round, to }: { year: number; races: SeasonRaces['races']; round?: number; to: (round?: number) => string }) {
   const row = useInView<HTMLElement>(`${year} ${round ?? 0} ${races.length}`)
-  const box = 'h-10.5 rounded-[10px] border border-transparent grid place-items-center content-center gap-0.5 bg-surface-2 text-muted text-[11.5px] font-bold transition-colors duration-150 hover:text-ink hover:bg-surface-hover aria-[current=page]:text-ink [&&]:aria-[current=page]:border-line [&&]:aria-[current=page]:bg-pressed'
+  const box = 'h-10.5 rounded-lg border border-transparent grid place-items-center content-center gap-0.5 bg-surface-2 text-muted text-[11.5px] font-bold transition-colors duration-150 hover:text-ink hover:bg-surface-hover aria-[current=page]:text-ink [&&]:aria-[current=page]:border-line [&&]:aria-[current=page]:bg-pressed'
   return <nav ref={row} className={`gap-1 grid grid-flow-col auto-cols-[minmax(42px,1fr)] grid-cols-[minmax(104px,2.4fr)] ${scrolls}`} aria-label={`Races of ${year}`}>
     <Link to={to()} className={box} aria-current={round ? undefined : 'page'}>Whole season</Link>
     {races.map(({ event: e }) => <Link key={e.round} to={to(e.round)} className={box} aria-label={`${shortName(e.name)}, round ${e.round}`} aria-current={e.round === round ? 'page' : undefined}

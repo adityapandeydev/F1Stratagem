@@ -78,12 +78,12 @@ export function RookiesView() {
   const pick = (next: string[]) => set({ drivers: next.join(',') })
   const choices: SearchChoice[] = d.rookies.filter(r => !ids.includes(r.driver.id) && r.gaps.length > 0)
     .map(r => ({ id: r.driver.id, label: r.driver.name, detail: `${teamDisplayName(r.team.name, r.season)} ${r.season}`, last: r.season, current: r.season >= d.to - 1 }))
-  return <div className={`gap-(--section-gap) grid grid-cols-[minmax(0,1fr)] mt-7 transition-opacity duration-200 ${state.stale ? 'opacity-60' : ''}`}>
+  return <div className={`gap-(--section-gap) grid grid-cols-[minmax(0,1fr)] mt-6 transition-opacity duration-200 ${state.stale ? 'opacity-60' : ''}`}>
     <Card share={false}>
       <div className="gap-4 flex flex-wrap items-end justify-between">
-        <div className="gap-1.75 grid"><span className={label}>Compare up to three rookies</span>
-          <div className="gap-2.5 flex flex-wrap items-center">
-            {tinted(picked).map(({ r, style }) => <span key={r.driver.id} className="tint pl-3.5 pr-2 py-1.75 gap-2.25 rounded-[99px] border border-line inline-flex items-center bg-surface text-[14px] font-[650]" style={style}>
+        <div className="gap-2 grid"><span className={label}>Compare up to three rookies</span>
+          <div className="gap-2 flex flex-wrap items-center">
+            {tinted(picked).map(({ r, style }) => <span key={r.driver.id} className="tint pl-3.5 pr-2 py-2 gap-2 rounded-[99px] border border-line inline-flex items-center bg-surface text-[14px] font-[650]" style={style}>
               <i className="size-2.5 rounded-full bg-(color:--series)"/>{r.driver.name}<small className="text-muted text-[12.5px] font-medium">{teamDisplayName(r.team.name, r.season)} {r.season}</small>
               {picked.length > 1 && <button type="button" aria-label={`Remove ${r.driver.name}`} className="size-5.5 rounded-full grid place-items-center text-muted cursor-pointer hover:bg-surface-hover hover:text-ink" onClick={() => pick(ids.filter(x => x !== r.driver.id))}>×</button>}
             </span>)}
@@ -108,7 +108,7 @@ export function RookiesView() {
 }
 
 function Pick({ name, children }: { name: string; children: ReactNode }) {
-  return <div className="gap-1.75 grid justify-items-start"><span className={label}>{name}</span>{children}</div>
+  return <div className="gap-2 grid justify-items-start"><span className={label}>{name}</span>{children}</div>
 }
 
 /** The rookies on the chart with a colour each, apart from one another in both themes. */
@@ -139,13 +139,13 @@ function Typical({ d, picked, sign }: { d: Rookies; picked: Rookie[]; sign: stri
   return <Card eyebrow={`Rookies ${d.from === 1980 ? '1980–1995' : 'since 1996'} · ${words(d.session)}`} title={headline(d, s, sign)} table={typicalRookieTable(d, sign)}>
     {s && stages && <>
       <h3 className={h3}>The typical rookie<small className={h3Small}>the same {s.rookies} rookies all the way through, against {whom(d.against)}</small></h3>
-      <div className="mb-5 gap-2.5 grid grid-cols-3 upto-700:gap-1.5">{stages.map(([name, k]) => <div key={k} className="px-4 py-3.5 rounded-2xl border border-line bg-surface upto-700:p-2.5">
+      <div className="mb-6 gap-2 grid grid-cols-3 upto-700:gap-2">{stages.map(([name, k]) => <div key={k} className="px-4 py-3 rounded-2xl border border-line bg-surface upto-700:p-2">
         <small className="block text-muted text-[12.5px] leading-[1.4] upto-700:text-[11px]">{name}</small>
         <b className="my-0.5 block text-[28px] font-light tracking-[-.03em] upto-700:text-[20px]">{sg(s[k]) + '\u00a0' + sign}</b>
         {other && <small className="block text-muted text-[12.5px] leading-[1.4] upto-700:text-[11px]">{words(other.session)}: {sg(other[k]) + '\u00a0' + sign}</small>}
       </div>)}</div></>}
     <Chart d={d} picked={picked} sign={sign}/>
-    <p className="mt-2 gap-x-4.5 gap-y-1.5 flex flex-wrap text-muted text-[12.5px] [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.75">
+    <p className="mt-2 gap-x-4 gap-y-2 flex flex-wrap text-muted text-[12.5px] [&>span]:inline-flex [&>span]:items-center [&>span]:gap-2">
       <span><i className="w-4 h-0.75 rounded-[2px] bg-ink"/>the typical rookie</span>
       <span><i className="w-4 h-2.75 rounded-[2px] bg-ink opacity-14"/>the middle half of all rookies</span>
       <span><i className="w-4 border-t-2 border-dashed border-t-muted"/>{whom(d.against)}</span>
@@ -229,7 +229,7 @@ function Grid({ d, era, sign }: { d: Rookies; era: From; sign: string }) {
   const figure = (r: Rookie, k: 'first' | 'rest' | 'pct') => { const v = r.figure?.[k]
     return v == null ? <td className="v-none [&&&]:h-8 [&&]:p-0"/> : <td className={`fl-num v-heat${v > 0 ? ' worse' : ''}${v === top[k] ? ' fl-best' : ''} [&&&]:h-8 [&&&]:text-[13px] [&&&]:font-bold`} style={heat(v, full)}>{sg(v)}</td> }
   return <Card eyebrow={`Race by race · ${words(d.session)}, against ${whom(d.against)}`} title="Every rookie, race by race">
-    <div className="mb-3.5 gap-x-4 gap-y-3 flex flex-wrap items-center justify-between">
+    <div className="mb-3 gap-x-4 gap-y-3 flex flex-wrap items-center justify-between">
       <Segments label="Debut seasons" options={names} value={names[at]} change={v => setAt(names.indexOf(v))}/><HeatLegend worse="slower"/></div>
     <table className="tg-table vt cf-matrix border-separate w-full table-fixed [border-spacing:3px] upto-760:hidden">
       <thead><tr><th className="border-0 p-0 w-40 upto-1100:w-28"><span className="sr-only">Rookie</span></th>{races.map(i => <th key={i} className={head}>{i}</th>)}
@@ -244,9 +244,9 @@ function Grid({ d, era, sign }: { d: Rookies; era: From; sign: string }) {
         </tr> })}</tbody>
     </table>
     <ul className="hidden upto-760:block">{rows.map(r => { const gaps = new Map(r.gaps.map(x => [x.number, x]))
-      return <li key={r.driver.id} className="tint py-2.25 border-t border-t-line" style={colour(r.team.name, r.season)}>
+      return <li key={r.driver.id} className="tint py-2 border-t border-t-line" style={colour(r.team.name, r.season)}>
         <div className="flex items-center justify-between"><Name r={r}/><b className="text-[13px] tabular-nums">{r.figure ? `${sg(r.figure.pct)} ${sign}` : '–'}</b></div>
-        <div className="mt-1.75 gap-0.5 grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>{races.map(i => { const x = gaps.get(i), here = i > r.starts_before && i <= r.last
+        <div className="mt-2 gap-0.5 grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>{races.map(i => { const x = gaps.get(i), here = i > r.starts_before && i <= r.last
           return x && !x.left_out ? <i key={i} {...tip(gapTip(x, r.driver.name, sign))} style={heat(x.pct, full)} className={`h-3.5 rounded-[3px] ${x.pct > 0 ? 'bg-[color-mix(in_srgb,var(--worse)_calc(8%_+_var(--h)*46%),var(--surface-2))]' : 'bg-[color-mix(in_srgb,var(--better)_calc(8%_+_var(--h)*46%),var(--surface-2))]'}`}/>
             : <i key={i} className={`h-3.5 rounded-[3px] ${here ? 'bg-[repeating-linear-gradient(135deg,var(--line)_0_3px,transparent_3px_6px)]' : ''}`}/> })}</div>
       </li> })}</ul>
@@ -255,12 +255,12 @@ function Grid({ d, era, sign }: { d: Rookies; era: From; sign: string }) {
 }
 
 function Name({ r }: { r: Rookie }) {
-  return <span className="gap-2.25 flex items-center min-w-0 text-[13.5px] font-[650] upto-1100:text-[12.5px]" {...tip(`${r.driver.name}, ${teamDisplayName(r.team.name, r.season)} ${r.season}`)}>
+  return <span className="gap-2 flex items-center min-w-0 text-[13.5px] font-[650] upto-1100:text-[12.5px]" {...tip(`${r.driver.name}, ${teamDisplayName(r.team.name, r.season)} ${r.season}`)}>
     <i className={stripe}/><span className="truncate">{r.surname}</span><small className="text-muted text-[12px] font-medium">{r.season}</small></span>
 }
 
-const row = 'gap-3.5 grid grid-cols-[176px_minmax(0,1fr)_56px] items-center tabular-nums upto-700:grid-cols-[128px_minmax(0,1fr)_48px] upto-700:gap-2.5'
-const two = 'gap-12 grid grid-cols-2 items-start upto-1100:grid-cols-[minmax(0,1fr)] upto-1100:gap-8.5'
+const row = 'gap-3 grid grid-cols-[176px_minmax(0,1fr)_56px] items-center tabular-nums upto-700:grid-cols-[128px_minmax(0,1fr)_48px] upto-700:gap-2'
+const two = 'gap-12 grid grid-cols-2 items-start upto-1100:grid-cols-[minmax(0,1fr)] upto-1100:gap-8'
 type Figured = Rookie & { figure: NonNullable<Rookie['figure']> }
 type Split = Figured & { figure: { first: number; rest: number } }
 

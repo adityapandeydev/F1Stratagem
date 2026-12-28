@@ -28,7 +28,7 @@ function Stopwatch({ seconds }: { seconds: number }) {
   </svg>
 }
 
-const row = 'grid items-center gap-x-3.5 px-2.5 -mx-2.5 rounded-[12px] grid-cols-[minmax(0,128px)_minmax(0,1fr)_40px] upto-560:grid-cols-[minmax(0,114px)_minmax(0,1fr)_32px] upto-560:gap-x-2'
+const row = 'grid items-center gap-x-3.5 px-2.5 -mx-2.5 rounded-xl grid-cols-[minmax(0,128px)_minmax(0,1fr)_40px] upto-560:grid-cols-[minmax(0,114px)_minmax(0,1fr)_32px] upto-560:gap-x-2'
 
 /** Each team's typical time lost per stop at this race: the quickest crew on the stopwatch, the others by the seconds more they took. */
 export function CrewLoss({ crews, year }: { crews: EventPitStops['crews']; year: number }) {
@@ -39,11 +39,11 @@ export function CrewLoss({ crews, year }: { crews: EventPitStops['crews']; year:
   const max = Math.max(rest.at(-1)?.more_s ?? 0, .5), step = [.2, .5, 1, 2, 5, 10, 20].find(s => max / s <= 4) ?? 50
   const x = (v: number) => `calc(${v / max} * (100% - 62px))`
   return <Card eyebrow="Pit crews" title="Time lost per stop" table={crewLossTable(crews, year)}>
-    {!first ? <Empty>No green-flag stops with a measured loss.</Empty> : <div className="grid grid-cols-[226px_minmax(0,1fr)] gap-7.5 upto-700:grid-cols-[minmax(0,1fr)]">
-      <section className="tint p-4.5 rounded-[22px] border border-line flex flex-col items-center justify-center text-center [--dial:#1b1714] light:[--dial:#fbf3ec] bg-[radial-gradient(ellipse_100%_190px_at_50%_0,color-mix(in_srgb,var(--series)_24%,transparent),transparent)] bg-surface-2" style={colour(first.team.name, year)}>
+    {!first ? <Empty>No green-flag stops with a measured loss.</Empty> : <div className="grid grid-cols-[226px_minmax(0,1fr)] gap-8 upto-700:grid-cols-[minmax(0,1fr)]">
+      <section className="tint p-4 rounded-3xl border border-line flex flex-col items-center justify-center text-center [--dial:#1b1714] light:[--dial:#fbf3ec] bg-[radial-gradient(ellipse_100%_190px_at_50%_0,color-mix(in_srgb,var(--series)_24%,transparent),transparent)] bg-surface-2" style={colour(first.team.name, year)}>
         <Stopwatch seconds={first.loss_s}/>
         <p className="pace-team mt-2 [&&]:text-[17px] [&&]:font-bold"><i/>{name(first)}</p><small className="mt-0.5 text-[11.5px] text-quiet">quickest crew here</small>
-        <ul className="w-full mt-3.5 pt-2 border-t border-line text-[12.5px] text-muted">{first.stops.map(s => <li key={s.driver + s.lap} className="flex justify-between px-1 py-0.75">{s.driver}, lap {s.lap}<b className="text-ink tabular-nums">{s1(s.loss_s)}</b></li>)}</ul>
+        <ul className="w-full mt-3 pt-2 border-t border-line text-[12.5px] text-muted">{first.stops.map(s => <li key={s.driver + s.lap} className="flex justify-between px-1 py-0.75">{s.driver}, lap {s.lap}<b className="text-ink tabular-nums">{s1(s.loss_s)}</b></li>)}</ul>
       </section>
       <div className="flex flex-col">
         {rest.length > 0 && <ol className="flex flex-1 flex-col">
@@ -57,7 +57,7 @@ export function CrewLoss({ crews, year }: { crews: EventPitStops['crews']; year:
               <b className="absolute top-1/2 -translate-y-1/2 text-[13.5px] whitespace-nowrap tabular-nums" style={{ left: `calc(${x(c.more_s)} + 11px)` }}>+{s1(c.more_s)}</b></span>
             <span className="text-[13px] text-muted text-right tabular-nums">{c.stops.length}</span>
           </li>)}</ol>}
-        {left && <p className="mt-3 px-3.5 py-2.5 rounded-[14px] border border-dashed border-line text-[12.5px] leading-normal text-muted"><b className="font-[650] text-ink">Not counted:</b> {left}.</p>}
+        {left && <p className="mt-3 px-3 py-2 rounded-xl border border-dashed border-line text-[12.5px] leading-normal text-muted"><b className="font-[650] text-ink">Not counted:</b> {left}.</p>}
       </div>
     </div>}
     <Method m={pitRace}/>

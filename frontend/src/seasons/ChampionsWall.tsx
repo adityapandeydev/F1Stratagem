@@ -57,10 +57,10 @@ export function ChampionsWall({ seasons }: { seasons: SeasonSummary[] }) {
     const span = run.length > 1 ? `${a.season} to ${phone ? String(b.season).slice(2) : b.season}` : String(a.season)
     return n === 1 ? span : n === run.length ? `${span} · ${n} in a row` : `${span} · ${ordinal(n)} in a row`
   }
-  const grid = phone ? 'gap-x-1.25 grid grid-cols-5' : 'gap-x-1.25 grid grid-cols-10', at = (run: SeasonSummary[], from: number) => ({ gridColumn: `${run[0].season - from + 1} / span ${run.length}` })
+  const grid = phone ? 'gap-x-1 grid grid-cols-5' : 'gap-x-1 grid grid-cols-10', at = (run: SeasonSummary[], from: number) => ({ gridColumn: `${run[0].season - from + 1} / span ${run.length}` })
   return <Card className="champ-full" eyebrow="1950 to today" title="Every champion, and every run of titles" table={sheet(all, { Season: s => s.season, "Drivers' champion": s => s.drivers_champion?.name, Team: s => decided(s) && teamOf(s) ? teamDisplayName(teamOf(s)!, s.season) : null, Points: s => decided(s) ? s.drivers_points : null,
     "Constructors' champion": s => s.constructors_champion ? teamDisplayName(s.constructors_champion.name, s.season) : null, "Constructors' points": s => s.constructors_champion ? s.constructors_points : null, Races: s => s.rounds, Sprints: s => s.sprints })}>
-    <div className="mt-3 gap-3.5 grid">{rows.map(({ from, list }) => <div key={from} className="gap-x-5 grid grid-cols-[64px_minmax(0,1fr)] items-start [&&]:upto-700:grid-cols-[minmax(0,1fr)]">
+    <div className="mt-3 gap-3 grid">{rows.map(({ from, list }) => <div key={from} className="gap-x-6 grid grid-cols-[64px_minmax(0,1fr)] items-start [&&]:upto-700:grid-cols-[minmax(0,1fr)]">
       {(!phone || from % 10 === 0) && <h3 className="text-[21px] font-[250] tracking-[-.02em] leading-13.5 upto-700:leading-8">{Math.floor(from / 10) * 10}s</h3>}
       <div>
         <div className={grid}>
@@ -73,7 +73,7 @@ export function ChampionsWall({ seasons }: { seasons: SeasonSummary[] }) {
         <div className={`mt-1 ${grid}`}>
           {from === 1950 && <span className="col-span-5 text-quiet text-[11px] leading-5">no title for constructors until 1958</span>}
           {runs(list.filter(makerOf), s => makerOf(s)?.id).map(run => <div key={run[0].season} style={{ ...at(run, from), ...colour(makerOf(run[0])!.name, run[0].season) }}
-            className="tint h-5 px-2.5 upto-700:px-2 relative overflow-hidden rounded-md bg-[color-mix(in_srgb,var(--series)_55%,#0b0c10)] text-white"><small className="block truncate text-[11px] font-semibold leading-5">{phone ? teamDisplayName(makerOf(run[0])!.name, run[0].season).split('-')[0] : teamDisplayName(makerOf(run[0])!.name, run[0].season)}</small>{links(run, true)}</div>)}
+            className="tint h-5 px-2 upto-700:px-2 relative overflow-hidden rounded-md bg-[color-mix(in_srgb,var(--series)_55%,#0b0c10)] text-white"><small className="block truncate text-[11px] font-semibold leading-5">{phone ? teamDisplayName(makerOf(run[0])!.name, run[0].season).split('-')[0] : teamDisplayName(makerOf(run[0])!.name, run[0].season)}</small>{links(run, true)}</div>)}
         </div>
       </div>
     </div>)}</div>

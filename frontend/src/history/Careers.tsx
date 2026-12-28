@@ -79,6 +79,6 @@ export function Careers({ rows, all, kind, last, sort, by }: { rows: DirectoryEn
 }
 
 /** What the marks mean. */
-export const CareersKey = ({ kind }: { kind: Kind }) => <p className="mt-4 gap-x-5 gap-y-1.5 flex flex-wrap items-center text-muted text-[12.5px]">
+export const CareersKey = ({ kind }: { kind: Kind }) => <p className="mt-4 gap-x-6 gap-y-2 flex flex-wrap items-center text-muted text-[12.5px]">
   <span className="gap-2 inline-flex items-center"><i className="h-2.5 w-1.75 rounded-[2px] bg-ink opacity-50"/><i className="-ml-1 h-6.5 w-1.75 rounded-[2px] bg-ink"/>one season, taller with more of its races won</span>
   <span className="gap-2 inline-flex items-center"><i className="h-1 w-3 rounded-[2px] bg-[#e8b93c]"/>{{ drivers: 'champion', constructors: "constructors' champion", engines: "powered the drivers' champion", nations: 'one of its drivers was champion' }[kind]}</span></p>

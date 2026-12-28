@@ -69,6 +69,6 @@ export function WeekendPage() {
   const made = near && !!forecast?.race.some(m => m.state === 'made')
   return page('before', coming ? <><Hero coming={coming} next={next ?? undefined} rains={rains} clock={clock} setClock={setClock}/>
     {made && <div className="mt-[clamp(28px,3.4vw,52px)] gap-[clamp(16px,1.5vw,22px)] grid grid-cols-[minmax(0,1fr)]">{outlook(new Map())}</div>}</>
-    : <header className="min-h-[calc(100svh-120px)]"><p className="eyebrow">Weekend</p><h1 className="mt-3.5 bg-none text-ink w-auto" id="weekend-title">Between weekends</h1>
+    : <header className="min-h-[calc(100svh-120px)]"><p className="eyebrow">Weekend</p><h1 className="mt-3 bg-none text-ink w-auto" id="weekend-title">Between weekends</h1>
         <p className="mt-3 text-muted text-[15px] max-w-[70ch]">{next === undefined ? 'Loading the calendar…' : 'No session is scheduled. The next season’s calendar is not published yet; once it is, this page counts down to its first session.'}</p></header>)
 }

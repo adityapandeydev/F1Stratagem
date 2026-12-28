@@ -15,7 +15,7 @@ import { eventKey } from '../seasons/shared'
 import type { PaceSeasonRow } from '../api/types/analysis-pace-season'
 import { tip } from '../ui/tip'
 
-const paceChip = 'px-3.5 py-1.75 ml-auto rounded-[99px] border border-line text-muted text-[12.5px] whitespace-nowrap'
+const paceChip = 'px-3 py-2 ml-auto rounded-[99px] border border-line text-muted text-[12.5px] whitespace-nowrap'
 
 type Session = 'race' | 'qualifying'
 
@@ -100,7 +100,7 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
       'Mean gap (s)': r => r.mean_s, 'Median gap (s)': r => r.median_s, 'Mean gap, rebased to 0 (%)': r => r.rebased_mean_pct, [`Average of the last 5 races (${unit === 'Percent' ? '%' : 's'})`]: r => last5.get(r.team.id) ?? null })
 
   return <>
-    <CardKit share={picture} table={table}>{tools => <section className="card champ-full pace-board gap-4.5 grid">
+    <CardKit share={picture} table={table}>{tools => <section className="card champ-full pace-board gap-4 grid">
       <header className="card-head pace-board-head"><div><p className="eyebrow">{round ? 'This race' : `${year} season`} · {noun} · each team against the fastest</p>
         <h2>{session === 'race' ? 'Race pace' : 'One-lap pace'}, team by team</h2></div>
         {season.status === 'ok' && season.data.publication && <span className={paceChip} {...tip({ who: 'When a team is published', text: season.data.publication.rule })}>

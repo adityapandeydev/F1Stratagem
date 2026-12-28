@@ -13,7 +13,7 @@ import type { EventFastestLaps, FastLapDriver } from '../api/types/event-fastest
 import { Tyre } from './Tyre'
 import { tip } from '../ui/tip'
 
-const fxTilesDiv = 'px-3.5 py-3 gap-0.75 rounded-[14px] border border-line grid bg-surface'
+const fxTilesDiv = 'px-3 py-3 gap-0.75 rounded-xl border border-line grid bg-surface'
 const fxTilesB = 'text-[24px] font-light tracking-[-.02em] tabular-nums'
 const fxTilesSmall = 'text-muted text-[11.5px] leading-[1.35]'
 
@@ -50,7 +50,7 @@ export function SectorOwners({ data, rows, year, map }: { data: EventFastestLaps
   const owner = (k: 's1' | 's2' | 's3') => b[k] == null ? undefined : rows.find(r => r[k] != null && Math.abs(r[k]! - b[k]!) < 1e-6)
   const owners = (['s1', 's2', 's3'] as const).map(k => ({ k, r: owner(k), t: b[k] }))
   const look = (r?: Row) => r ? { style: colour(r.driver.team.name, year, r.step) } : { tone: 'var(--track-road)' }
-  return <Card eyebrow="Sectors" title="Who owned each sector" actions={<span className="px-2.5 py-1 rounded-pill border border-[color-mix(in_srgb,#ffd60a_50%,transparent)] text-[#d9a91a] text-[11px] font-[650] whitespace-nowrap" {...tip({ who: 'Approximate', text: "The map has no sector lines: they are placed by each sector's share of the lap time." })}>sector bounds approximate</span>}>
+  return <Card eyebrow="Sectors" title="Who owned each sector" actions={<span className="px-2 py-1 rounded-pill border border-[color-mix(in_srgb,#ffd60a_50%,transparent)] text-[#d9a91a] text-[11px] font-[650] whitespace-nowrap" {...tip({ who: 'Approximate', text: "The map has no sector lines: they are placed by each sector's share of the lap time." })}>sector bounds approximate</span>}>
     {map === 'loading' ? <div className="aspect-[878/475]"/> : !map ? <OwnerList owners={owners} year={year}/> :
       <Track map={map.map} label="The circuit coloured by who set each sector's best time" cuts={map.cuts.slice(1, 3)}
         stretches={owners.map(({ r }, i) => ({ id: i, from: map.cuts[i], to: map.cuts[i + 1], ...look(r) }))}
@@ -60,7 +60,7 @@ export function SectorOwners({ data, rows, year, map }: { data: EventFastestLaps
 }
 
 function OwnerList({ owners, year }: { owners: { k: string; r?: Row; t: number | null }[]; year: number }) {
-  return <ol className="gap-2.5 grid">{owners.map((o, i) => <li key={o.k} className="tint grid grid-cols-[80px_1fr_auto] items-center" style={o.r ? colour(o.r.driver.team.name, year, o.r.step) : undefined}>
+  return <ol className="gap-2 grid">{owners.map((o, i) => <li key={o.k} className="tint grid grid-cols-[80px_1fr_auto] items-center" style={o.r ? colour(o.r.driver.team.name, year, o.r.step) : undefined}>
     <small>Sector {i + 1}</small><b className="pace-team"><i className="bg-(color:--series)"/>{o.r?.driver.code ?? '–'}</b><span className="fl-num">{o.t != null ? sec(o.t) : '–'}</span></li>)}</ol>
 }
 
@@ -75,11 +75,11 @@ export function PoleCard({ data, rows, year, qualifying }: { data: EventFastestL
   return <Card className="tint flex flex-col" eyebrow={qualifying ? 'Quickest lap' : 'Fastest lap'}>
     <div style={colour(top.driver.team.name, year, top.step)} className="tint mb-4">
       <b className="block text-[clamp(40px,4vw,60px)] font-bold tracking-[-.03em] text-(color:--fastest) tabular-nums leading-[1.05]">{lapTime(l.time_s)}</b>
-      <p className="mt-1.5 text-[26px] font-[750] text-(color:--series)">{top.driver.code}</p>
-      <p className="mt-1 gap-1.5 flex items-center flex-wrap text-muted text-[13px]">{teamDisplayName(top.driver.team.name, year)}{l.compound && <Tyre compound={l.compound} used={l.fresh_tyre === false}/>}
+      <p className="mt-2 text-[26px] font-[750] text-(color:--series)">{top.driver.code}</p>
+      <p className="mt-1 gap-2 flex items-center flex-wrap text-muted text-[13px]">{teamDisplayName(top.driver.team.name, year)}{l.compound && <Tyre compound={l.compound} used={l.fresh_tyre === false}/>}
         {qualifying && l.part ? ` ${l.part} · ` : ' '}lap {l.lap}{l.st != null ? ` · ${l.st} km/h at the trap` : ''}</p>
     </div>
-    <div className="mt-auto gap-2.5 grid grid-cols-[1fr_1fr]">
+    <div className="mt-auto gap-2 grid grid-cols-[1fr_1fr]">
       <div className={fxTilesDiv}><p className="eyebrow">Best sectors</p><b className={fxTilesB}>{data.best.ideal != null ? lapTime(data.best.ideal) : '–'}</b>
         <small className={fxTilesSmall}>the session’s best three sectors{data.best.ideal != null ? `, ${sec(l.time_s - data.best.ideal)} under the lap` : ''}</small></div>
       <div className={fxTilesDiv}><p className="eyebrow">Spread</p><b className={fxTilesB}>{last && last !== top ? '+' + sec(last.best!.time_s - l.time_s) : '–'}</b>
@@ -95,18 +95,18 @@ export function PoleCard({ data, rows, year, qualifying }: { data: EventFastestL
 export function PartColumns({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year: number }) {
   const parts = data.parts
   const time = (r: Row, p: string) => r.parts.find(x => x.part === p)?.time_s
-  return <div className="gap-2.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] [&&]:upto-700:grid-cols-[1fr]" style={{ '--n': parts.length } as CSSProperties}>{parts.map((p, i) => {
+  return <div className="gap-2 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] [&&]:upto-700:grid-cols-[1fr]" style={{ '--n': parts.length } as CSSProperties}>{parts.map((p, i) => {
     const list = rows.filter(r => time(r, p) != null).sort((a, b) => time(a, p)! - time(b, p)!)
     const next = parts[i + 1]
     const through = next ? new Set(rows.filter(r => time(r, next) != null).map(r => r.driver.id)) : null
     const best = list[0] ? time(list[0], p)! : 0
     // the cut: drivers who set a time here but none in the next part (shown after the line)
     const ins = through ? list.filter(r => through.has(r.driver.id)) : list, outs = through ? list.filter(r => !through.has(r.driver.id)) : []
-    const line = (r: Row, k: number, out = false) => <li key={r.driver.id} className={'tint gap-1.5 grid grid-cols-[20px_1fr_auto] items-center min-h-6 text-[12.5px] [&.out]:opacity-50' + (out ? ' out' : '')} style={colour(r.driver.team.name, year, r.step)}>
+    const line = (r: Row, k: number, out = false) => <li key={r.driver.id} className={'tint gap-2 grid grid-cols-[20px_1fr_auto] items-center min-h-6 text-[12.5px] [&.out]:opacity-50' + (out ? ' out' : '')} style={colour(r.driver.team.name, year, r.step)}>
       <span className="fl-num pit-n">{k + 1}</span><span className="pace-team"><i className="bg-(color:--series)"/>{r.driver.code}</span>
       <span className={'fl-num' + (k === 0 ? ' fl-best' : '')}>{k === 0 ? lapTime(time(r, p)!) : '+' + sec(time(r, p)! - best)}</span></li>
-    return <div key={p} className="px-3 pt-3 pb-2 rounded-[14px] border border-line bg-surface">
-      <p className="mb-1.5 flex justify-between items-baseline"><b>{p}</b><small className="text-muted text-[11.5px]">{list.length} cars</small></p>
+    return <div key={p} className="px-3 pt-3 pb-2 rounded-xl border border-line bg-surface">
+      <p className="mb-2 flex justify-between items-baseline"><b>{p}</b><small className="text-muted text-[11.5px]">{list.length} cars</small></p>
       <ol>{ins.map(r => line(r, list.indexOf(r)))}</ol>
       {outs.length > 0 && <><p className="pt-0.5 mt-1 mb-0.5 border-t-[1.5px] border-t-[#e5484d] border-dashed text-[#e5484d] text-[10px] font-bold tracking-[.08em] uppercase text-right">no time in {next}</p><ol>{outs.map(r => line(r, list.indexOf(r), true))}</ol></>}
     </div>

@@ -56,7 +56,7 @@ export function RaceTraffic({ year, round, session, view = 'Table', setView }: {
 function TrafficChart({ rows, year }: { rows: TrafficDriver[]; year: number }) {
   const sorted = [...rows].sort((a, b) => (b.lost_s ?? -Infinity) - (a.lost_s ?? -Infinity))
   return <><Legend/>
-    <ol className="tr-chart gap-0.5 grid">{sorted.map((d, i) => <li key={d.driver.id} className="tint gap-2.5 grid grid-cols-[22px_minmax(110px,160px)_minmax(60px,1fr)_120px] items-center min-h-8.5" style={{ ...colour(d.driver.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}>
+    <ol className="tr-chart gap-0.5 grid">{sorted.map((d, i) => <li key={d.driver.id} className="tint gap-2 grid grid-cols-[22px_minmax(110px,160px)_minmax(60px,1fr)_120px] items-center min-h-8.5" style={{ ...colour(d.driver.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}>
       <span className="fl-num pit-n">{i + 1}</span>
       <span className="pace-team"><i className="bg-(color:--series)"/>{d.driver.code}<small>{teamDisplayName(d.driver.team.name, year)}</small></span>
       <LapBar clear={d.clear_laps} far={d.traffic_laps - d.close_laps} close={d.close_laps} total={d.racing_laps}/>
@@ -90,7 +90,7 @@ const ORDERS = ['Time lost', 'Clear air'] as const
 const HATCH = 'bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--text)_55%,transparent)_0_2px,color-mix(in_srgb,var(--text)_14%,transparent)_2px_5px)]'
 const FADE = 'bg-[linear-gradient(90deg,color-mix(in_srgb,var(--series)_45%,transparent),var(--series))]'
 const SOLID = 'bg-[color-mix(in_srgb,var(--text)_88%,transparent)]'
-const seasonRow = 'px-2 -mx-2 gap-x-3 grid grid-cols-[138px_minmax(0,1fr)_100px_50px] items-center rounded-[10px] upto-560:grid-cols-[52px_minmax(0,1fr)_64px_46px] upto-560:data-[long=true]:grid-cols-[92px_minmax(0,1fr)_44px_46px] upto-560:gap-x-2'
+const seasonRow = 'px-2 -mx-2 gap-x-3 grid grid-cols-[138px_minmax(0,1fr)_100px_50px] items-center rounded-lg upto-560:grid-cols-[52px_minmax(0,1fr)_64px_46px] upto-560:data-[long=true]:grid-cols-[92px_minmax(0,1fr)_44px_46px] upto-560:gap-x-2'
 const named = (r: SeasonRow, year: number) => r.driver?.code ?? teamDisplayName(r.team.name, year)
 
 /** A car from above, driving to the right. */
@@ -102,7 +102,7 @@ function Car({ x, fill, faint = 1 }: { x: number; fill: string; faint?: number }
 
 /** One end of the list as a stretch of road: a car alone, or one behind a queue. */
 function Road({ label, r, year, figure, say, queue }: { label: string; r: SeasonRow; year: number; figure: string; say: string; queue?: boolean }) {
-  return <div className="tint min-w-0 px-4 py-3 rounded-[18px] border border-line bg-[radial-gradient(ellipse_120%_120%_at_100%_0,color-mix(in_srgb,var(--series)_20%,transparent),transparent_65%)] bg-surface-2" style={colour(r.team.name, year)}>
+  return <div className="tint min-w-0 px-4 py-3 rounded-2xl border border-line bg-[radial-gradient(ellipse_120%_120%_at_100%_0,color-mix(in_srgb,var(--series)_20%,transparent),transparent_65%)] bg-surface-2" style={colour(r.team.name, year)}>
     <small className="block text-[10.5px] font-bold tracking-[.12em] uppercase text-muted">{label}</small>
     <svg viewBox="0 0 250 46" className="block w-full h-11.5 mt-2.5 mb-1.5" aria-hidden="true"><rect width="250" height="46" rx="10" fill="var(--surface)"/><path d="M10 23H240" stroke="var(--quiet)" strokeWidth="1.5" strokeDasharray="10 9" opacity=".45"/>
       <Car x={queue ? 60 : 48} fill="var(--series)"/>{queue && [112, 164, 216].map((x, i) => <Car key={x} x={x} fill="var(--quiet)" faint={.8 - i * .17}/>)}</svg>
@@ -118,7 +118,7 @@ function SeasonList({ title, rows, year }: { title: string; rows: SeasonRow[]; y
   const held = regular.reduce<SeasonRow | undefined>((a, b) => a && a.lost_median_race_s >= b.lost_median_race_s ? a : b, undefined)
   const long = !rows[0]?.driver, bar = long ? 'h-3.75' : 'h-2.25'
   return <Card className="flex flex-col" eyebrow="Clear air and traffic" title={title} table={trafficTable(sorted, year)} actions={<Segments label="Order" options={ORDERS} value={order} change={setOrder}/>}>
-    {clear && held && <div className="mb-3.5 gap-2.5 grid grid-cols-2 upto-560:grid-cols-[minmax(0,1fr)]">
+    {clear && held && <div className="mb-3 gap-2 grid grid-cols-2 upto-560:grid-cols-[minmax(0,1fr)]">
       <Road label="Most clear air" r={clear} year={year} figure={pct(clear.clear_share)} say="of the laps"/>
       <Road label="Most time in traffic" r={held} year={year} figure={s1(held.lost_median_race_s)} say="lost a race" queue/></div>}
     <ol className="flex flex-1 flex-col">
@@ -127,13 +127,13 @@ function SeasonList({ title, rows, year }: { title: string; rows: SeasonRow[]; y
         {...tip({ who: named(r, year), side: r.driver ? teamDisplayName(r.team.name, year) : undefined, big: s1(r.lost_median_race_s), say: 'lost in a typical race',
           rows: [['In clear air', pct(r.clear_share)], ['1 to 2 s behind a car', pct(1 - r.clear_share - r.close_share)], ['Within 1 s', pct(r.close_share)], ['Lost a lap in traffic', r.lost_per_lap_s != null ? s1(r.lost_per_lap_s) : '–'], ['Lost in the season', s1(r.lost_s)]], foot: count(r.races, 'race') })}>
         <span className="pace-team [&&]:gap-2 min-w-0"><i className="flex-none"/><span className="truncate">{named(r, year)}{r.driver && <small className="upto-560:hidden">{teamDisplayName(r.team.name, year)}</small>}</span></span>
-        <span className="gap-2.25 flex items-center"><span className={`flex-1 gap-0.5 flex overflow-hidden rounded-[5px] *:h-full ${long ? 'h-4.5' : 'h-3'}`}><i className={FADE} style={{ flex: r.clear_share }}/><i className={HATCH} style={{ flex: 1 - r.clear_share - r.close_share }}/><i className={SOLID} style={{ flex: r.close_share }}/></span>
+        <span className="gap-2 flex items-center"><span className={`flex-1 gap-0.5 flex overflow-hidden rounded-[5px] *:h-full ${long ? 'h-4.5' : 'h-3'}`}><i className={FADE} style={{ flex: r.clear_share }}/><i className={HATCH} style={{ flex: 1 - r.clear_share - r.close_share }}/><i className={SOLID} style={{ flex: r.close_share }}/></span>
           <b className="w-8.5 text-right text-[12.5px]">{pct(r.clear_share)}</b></span>
         <span className="relative [&&]:self-stretch" style={{ '--series': 'var(--worse)' } as CSSProperties}>{r.lost_median_race_s > 0 && <span className={`${barRight} left-0 ${bar}`} style={{ width: `${r.lost_median_race_s / worst * 100}%` }}/>}</span>
         <b className="text-right">{s1(r.lost_median_race_s)}</b>
       </li>)}
     </ol>
-    <p className="mt-3 gap-x-5 gap-y-1.5 flex flex-wrap text-[12.5px] text-muted *:inline-flex *:items-center *:gap-2">
+    <p className="mt-3 gap-x-6 gap-y-2 flex flex-wrap text-[12.5px] text-muted *:inline-flex *:items-center *:gap-2">
       <span><i className={`w-6 h-2.75 rounded-[3px] [--series:var(--quiet)] ${FADE}`}/>clear air</span><span><i className={`w-6 h-2.75 rounded-[3px] ${HATCH}`}/>1 to 2 s behind a car</span><span><i className={`w-6 h-2.75 rounded-[3px] ${SOLID}`}/>within 1 s</span></p>
     <Method m={trafficSeason}/>
   </Card>

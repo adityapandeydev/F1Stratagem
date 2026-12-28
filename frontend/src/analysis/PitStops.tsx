@@ -81,8 +81,8 @@ function Times({ d, year }: { d: EventPitStops; year: number }) {
           <circle cx={at} cy={base - r - 5 - k * (2 * r + 4)} r={r} className="fill-(color:--series) stroke-(color:--compound)" strokeWidth={r / 3}/></g>)}
         <text x={x(lo) - r} y={base + 21} className="fill-(color:--fastest) text-[12.5px] font-bold">▲ quickest: {line[0].driver.code} {s1(lo)}</text>
       </svg>}
-      {beside.length > 0 && <div className="pl-6 border-l border-dashed border-line upto-900:pl-0 upto-900:border-l-0"><p className="mb-2.5 text-[12.5px] font-[650]">Long, or with a penalty</p>
-        <ul className={`gap-x-6 gap-y-2 grid ${beside.length > 6 ? 'grid-cols-2' : ''} upto-900:grid-cols-[repeat(auto-fill,minmax(210px,1fr))]`}>{beside.map(p => <li key={p.driver.id + p.stop} className={`tint gap-2.5 flex items-center text-[13px] ${tyre(p.compound_to)}`} style={colour(p.driver.team.name, year)} {...tip(about(p))}>
+      {beside.length > 0 && <div className="pl-6 border-l border-dashed border-line upto-900:pl-0 upto-900:border-l-0"><p className="mb-2 text-[12.5px] font-[650]">Long, or with a penalty</p>
+        <ul className={`gap-x-6 gap-y-2 grid ${beside.length > 6 ? 'grid-cols-2' : ''} upto-900:grid-cols-[repeat(auto-fill,minmax(210px,1fr))]`}>{beside.map(p => <li key={p.driver.id + p.stop} className={`tint gap-2 flex items-center text-[13px] ${tyre(p.compound_to)}`} style={colour(p.driver.team.name, year)} {...tip(about(p))}>
           <i className="size-4 flex-none rounded-circle bg-(color:--series) border-[2.6px] border-(color:--compound)"/><b className="whitespace-nowrap tabular-nums">{p.driver.code} {s1(p.pit_lane_s!)}</b><span className="text-muted whitespace-nowrap">{why(p)}</span></li>)}</ul></div>}
     </div></section>
 }
@@ -95,8 +95,8 @@ function Cars({ d, year, quickest }: { d: EventPitStops; year: number; quickest:
   const row = (c: CarStops) => { const stops = by.get(c.driver.id)!
     return <li key={c.driver.id} className="tint min-h-11.75 gap-3 grid grid-cols-[30px_58px_minmax(0,1fr)_52px] upto-560:grid-cols-[52px_minmax(0,1fr)_44px] upto-560:*:first:hidden items-center" style={colour(c.driver.team.name, year)}>
       <small className="text-muted text-[12px]">{c.finish == null ? 'out' : `P${c.finish}`}</small>
-      <b className="gap-2.5 flex items-center text-[14px]"><i className="w-1 h-6 rounded-xs bg-(color:--series)"/>{c.driver.code}</b>
-      <span className="gap-1.5 flex flex-wrap py-1">{stops.length ? stops.map(p => <span key={p.stop} {...tip(about(p))} className={`relative px-2 py-1 gap-2 rounded-[9px] ${most > 5 ? 'min-w-17' : 'min-w-21.5'} flex items-center ${tyre(p.compound_to)} ${apart(p) ? 'bg-[color-mix(in_srgb,#f7bd3a_16%,var(--surface-2))]' : 'bg-surface-2'}`}
+      <b className="gap-2 flex items-center text-[14px]"><i className="w-1 h-6 rounded-xs bg-(color:--series)"/>{c.driver.code}</b>
+      <span className="gap-2 flex flex-wrap py-1">{stops.length ? stops.map(p => <span key={p.stop} {...tip(about(p))} className={`relative px-2 py-1 gap-2 rounded-lg ${most > 5 ? 'min-w-17' : 'min-w-21.5'} flex items-center ${tyre(p.compound_to)} ${apart(p) ? 'bg-[color-mix(in_srgb,#f7bd3a_16%,var(--surface-2))]' : 'bg-surface-2'}`}
           style={apart(p) || p.pit_lane_s == null || d.middle_s == null ? undefined : heat(p.pit_lane_s, d.middle_s)}>
           <i className="size-4 flex-none rounded-circle border-[3px] border-(color:--compound)"/><span className="leading-[1.15]"><b className="block text-[13px] tabular-nums">{p.pit_lane_s == null ? '–' : p.pit_lane_s.toFixed(1)}</b><small className="text-[10.5px] opacity-75 whitespace-nowrap">lap {p.lap}</small></span>
           {(p.condition === 'sc' || p.condition === 'vsc' || p.condition === 'red') && <i className="absolute inset-x-2 -bottom-0.5 h-0.75 rounded-full" style={{ background: `var(--${p.condition})` }}/>}</span>)
@@ -114,7 +114,7 @@ function Table({ d, year }: { d: EventPitStops; year: number }) {
       <td className="fl-num">{p.lap}</td>
       <td><span className="pace-team tint" style={colour(p.driver.team.name, year)}><i/>{p.driver.code}<small>{teamDisplayName(p.driver.team.name, year)}</small></span></td>
       <td className="fl-num">{p.stop}</td>
-      <td><span className="pit-tyres gap-1.5 inline-flex items-center"><Tyre compound={p.compound_from}/><span className="text-muted">→</span><Tyre compound={p.compound_to} used={p.fresh_tyre === false}/></span></td>
+      <td><span className="pit-tyres gap-2 inline-flex items-center"><Tyre compound={p.compound_from}/><span className="text-muted">→</span><Tyre compound={p.compound_to} used={p.fresh_tyre === false}/></span></td>
       <td className="fl-num">{p.pit_lane_s != null ? s1(p.pit_lane_s) : '–'}{apart(p) && <small className="block text-muted text-[11px] whitespace-normal max-w-60">{why(p)}</small>}</td>
       <td className="fl-num">{p.loss_s != null ? s1(p.loss_s) : <small className="pit-note">{p.note}</small>}</td>
       <td><span className={'px-2 py-0.5 rounded-pill border border-line inline-block text-[11.5px] text-muted [&.sc]:border-muted [&.sc]:text-ink [&.vsc]:border-muted [&.vsc]:text-ink [&.red]:border-muted [&.red]:text-ink ' + p.condition}>{CONDITIONS[p.condition] ?? p.condition}</span></td>

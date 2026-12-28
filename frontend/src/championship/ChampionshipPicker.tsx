@@ -18,7 +18,7 @@ function dockHost(): HTMLElement {
 function Sheet({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   useLeave(box, 'pop')
-  return <div ref={box} className="dock-sheet p-1.5 inset-x-3 bottom-[calc(70px_+_env(safe-area-inset-bottom))] gap-0.5 overflow-y-auto rounded-[18px] border border-line fixed max-h-[min(62vh,520px)] [overscroll-behavior:contain] grid grid-cols-2 [background:var(--glass),var(--canvas)] shadow-(--card-shadow) animate-[dock-sheet-in_200ms_cubic-bezier(.2,.8,.2,1)] [&&]:motion-reduce:animate-none" id={id} role="group" aria-label={label}>{children}</div>
+  return <div ref={box} className="dock-sheet p-1.5 inset-x-3 bottom-[calc(70px_+_env(safe-area-inset-bottom))] gap-0.5 overflow-y-auto rounded-2xl border border-line fixed max-h-[min(62vh,520px)] [overscroll-behavior:contain] grid grid-cols-2 [background:var(--glass),var(--canvas)] shadow-(--card-shadow) animate-[dock-sheet-in_200ms_cubic-bezier(.2,.8,.2,1)] [&&]:motion-reduce:animate-none" id={id} role="group" aria-label={label}>{children}</div>
 }
 
 /** A picker docked at the bottom of a phone screen: a pill with the current choice that opens the choices as a sheet. */
@@ -43,12 +43,12 @@ function DockedPicker({ options, value, label, caption, onChange }: {
   }, [open])
   return <div className="pointer-events-auto min-w-0" ref={root}>
     {open && <Sheet id={id} label={label}>
-      {options.map(option => <button className="px-3 py-2.75 gap-2.5 rounded-xl flex items-baseline text-muted text-[14px] text-left aria-current:font-[650] [&&]:aria-current:bg-pressed [&:is(:hover,:focus-visible,[aria-current=true])]:text-ink [&:is(:hover,:focus-visible,[aria-current=true])]:bg-surface-hover" type="button" key={option.id} aria-current={value === option.id}
+      {options.map(option => <button className="px-3 py-3 gap-2 rounded-xl flex items-baseline text-muted text-[14px] text-left aria-current:font-[650] [&&]:aria-current:bg-pressed [&:is(:hover,:focus-visible,[aria-current=true])]:text-ink [&:is(:hover,:focus-visible,[aria-current=true])]:bg-surface-hover" type="button" key={option.id} aria-current={value === option.id}
         onClick={() => { onChange(option.id); setOpen(false) }}>
         {option.detail && <small className="min-w-[3ch] text-quiet tabular-nums">{option.detail}</small>}{option.label}
       </button>)}
     </Sheet>}
-    <button type="button" className="dock-pill px-4 py-2.75 gap-2 rounded-pill border border-line flex items-center max-w-full [background:var(--glass),var(--canvas)] text-ink text-[13px] font-[650] shadow-(--card-shadow) animate-[dock-pill-in_220ms_cubic-bezier(.2,.8,.2,1)] [&&]:motion-reduce:animate-none" aria-controls={id} aria-expanded={open} aria-label={label + ', ' + caption}
+    <button type="button" className="dock-pill px-4 py-3 gap-2 rounded-pill border border-line flex items-center max-w-full [background:var(--glass),var(--canvas)] text-ink text-[13px] font-[650] shadow-(--card-shadow) animate-[dock-pill-in_220ms_cubic-bezier(.2,.8,.2,1)] [&&]:motion-reduce:animate-none" aria-controls={id} aria-expanded={open} aria-label={label + ', ' + caption}
       disabled={options.length < 2} onClick={() => setOpen(!open)}>
       <span className="truncate">{caption}</span>
       <svg className="flex-none transition-[transform] duration-180 [.dock-pill[aria-expanded=true]_&]:transform-[rotate(180deg)]" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="m4 10 4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>

@@ -47,7 +47,7 @@ export function Following({ year, races }: { year: number; races: RaceSummary[] 
   return <Card className={`champ-full ${accent}`} eyebrow={`Following · 2018 to ${d.season}`} title="How closely can they follow?" table={view === 'Chart' ? followingTable(measured) : undefined}
     actions={<>{view === 'Chart' && <Segments label="Unit" options={UNITS} value={unit} change={setUnit}/>}<Segments label="View" options={VIEWS} value={view} change={setView}/></>}>
     {view === 'Chart' ? <>
-      <div data-least="860" className="mb-5.5 gap-3.5 grid grid-cols-3 upto-700:grid-cols-[minmax(0,1fr)]">
+      <div data-least="860" className="mb-6 gap-3 grid grid-cols-3 upto-700:grid-cols-[minmax(0,1fr)]">
         <Tile label={`${d.season}, within 1 s`} tone="var(--follow)" big={now.pct == null ? '–' : `${two(now.pct)} ${sign}`}
           say={now.pct == null ? now.reason : `${unit === 'Percent' ? 'of a lap' : 'a lap'} ${now.pct < 0 ? 'gained' : 'lost'}, about ${unit === 'Percent' ? `${Math.abs(now.s!).toFixed(2)} s` : `${Math.abs(other!.pct!).toFixed(2)} %`}`}/>
         <Tile label={`Against ${d.season - 1}`} tone="var(--follow)" big={d.change == null ? '–' : `${signed(d.change)} ${sign}`}
@@ -56,15 +56,15 @@ export function Following({ year, races }: { year: number; races: RaceSummary[] 
         <Tile label="No loss from" tone="var(--follow)" big={d.no_loss_from == null ? '3 s +' : d.no_loss_from === 0 ? 'Any gap' : `${d.no_loss_from} s`}
           say={d.no_loss_from == null ? `still a loss at 3 s behind in ${d.season}` : d.no_loss_from === 0 ? `no loss measured in ${d.season}` : `behind the car ahead in ${d.season}`}/>
       </div>
-      <div className="gap-x-8.5 gap-y-7 grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] items-start upto-1100:grid-cols-[minmax(0,1fr)]">
+      <div className="gap-x-8 gap-y-6 grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] items-start upto-1100:grid-cols-[minmax(0,1fr)]">
         <div className="min-w-0"><p className={sub}>Season by season<small>Lap time lost within 1 s of a car, against the driver's own pace in clear air. Line: the 80 % range.</small></p>
           <Scroll><Seasons d={d} sign={sign}/></Scroll></div>
         <div className="min-w-0"><p className={sub}>By how far behind<small>The loss by the gap to the car ahead; {d.season} against the seasons before it.</small></p><ByGap d={d} sign={sign}/>
-          <p className="mt-2 gap-x-4.5 gap-y-1.5 flex flex-wrap text-[12px] text-muted">{d.curves.map((c, k) => <span key={c.label} className="gap-2 inline-flex items-center">
+          <p className="mt-2 gap-x-4 gap-y-2 flex flex-wrap text-[12px] text-muted">{d.curves.map((c, k) => <span key={c.label} className="gap-2 inline-flex items-center">
             <svg viewBox="0 0 22 6" className="w-5.5 h-1.5" aria-hidden="true"><line x1="1" x2="21" y1="3" y2="3" strokeWidth={c.picked ? 3 : 2} strokeLinecap="round" strokeDasharray={c.picked ? undefined : DASHES[(d.curves.length - 1 - k) % DASHES.length]} className={c.picked ? 'stroke-(--follow)' : 'stroke-muted'}/></svg>{c.label}</span>)}</p></div>
       </div>
       <Parts d={d}/>
-      <p className="mt-4 gap-x-5.5 gap-y-2 flex flex-wrap items-center text-[12.5px] text-muted">
+      <p className="mt-4 gap-x-6 gap-y-2 flex flex-wrap items-center text-[12.5px] text-muted">
         <span className="gap-2 inline-flex items-center"><i className="size-2.5 rounded-circle bg-(--follow)"/>{d.season}</span>
         <span className="gap-2 inline-flex items-center"><i className="size-2.5 rounded-circle bg-ink"/>other seasons</span>
         {sofar && <span>{d.season} so far: {now.held} races</span>}</p>
@@ -154,11 +154,11 @@ const PART: Record<string, [string, string]> = {
 function Parts({ d }: { d: SeasonFollowing }) {
   const most = (unit: string) => Math.max(0.1, ...d.parts.filter(p => p.unit === unit).flatMap(p => [p.this, p.before]).filter((v): v is FollowingPartValue => v?.value != null).map(v => Math.abs(v.value!)))
   const cols = d.parts[0]?.before ? 'grid-cols-[170px_minmax(0,1fr)_minmax(0,1fr)]' : 'grid-cols-[170px_minmax(0,1fr)]'
-  return <div className="mt-6.5 pt-5 border-t border-line">
+  return <div className="mt-6 pt-4 border-t border-line">
     <p className={sub}>Where it goes, within 1 s<small>Against the same driver's laps in clear air in the same race. Left: slower than in clear air; right: quicker (the tow).</small></p>
-    <div className={`mt-3 mb-1 gap-4.5 grid ${cols} text-[11px] font-bold tracking-[.1em] uppercase text-muted upto-700:hidden`}><span/>
-      <span className="gap-1.75 inline-flex items-center"><i className="size-2.5 rounded-circle bg-(--follow)"/>{d.season}</span>
-      {d.parts[0]?.before && <span className="gap-1.75 inline-flex items-center"><i className="size-2.5 rounded-circle bg-muted"/>{d.season - 1}</span>}</div>
+    <div className={`mt-3 mb-1 gap-4 grid ${cols} text-[11px] font-bold tracking-[.1em] uppercase text-muted upto-700:hidden`}><span/>
+      <span className="gap-2 inline-flex items-center"><i className="size-2.5 rounded-circle bg-(--follow)"/>{d.season}</span>
+      {d.parts[0]?.before && <span className="gap-2 inline-flex items-center"><i className="size-2.5 rounded-circle bg-muted"/>{d.season - 1}</span>}</div>
     {d.parts.map(p => <PartRow key={p.part} p={p} cols={cols} max={most(p.unit) * 1.15}/>)}
   </div>
 }
@@ -166,9 +166,9 @@ function Parts({ d }: { d: SeasonFollowing }) {
 function PartRow({ p, cols, max }: { p: FollowingPart; cols: string; max: number }) {
   const [label, about] = PART[p.part] ?? [p.part, '']
   const both = [p.this, p.before].filter((v): v is FollowingPartValue => v != null)
-  if (both.every(v => v.value == null)) return <div className={`min-h-12 gap-4.5 grid ${cols} items-center border-t border-line first-of-type:border-t-0 text-[13.5px] upto-700:grid-cols-[minmax(0,1fr)]`}>
+  if (both.every(v => v.value == null)) return <div className={`min-h-12 gap-4 grid ${cols} items-center border-t border-line first-of-type:border-t-0 text-[13.5px] upto-700:grid-cols-[minmax(0,1fr)]`}>
     <span>{label}<small className="block text-muted text-[11.5px]">{about}</small></span><span className="col-span-2 text-quiet text-[12.5px] upto-700:col-span-1">{p.this.reason}</span></div>
-  return <div className={`min-h-12 py-1.5 gap-4.5 grid ${cols} items-center border-t border-line first-of-type:border-t-0 text-[13.5px] upto-700:grid-cols-[minmax(0,1fr)] upto-700:gap-1.5`}>
+  return <div className={`min-h-12 py-1.5 gap-4 grid ${cols} items-center border-t border-line first-of-type:border-t-0 text-[13.5px] upto-700:grid-cols-[minmax(0,1fr)] upto-700:gap-2`}>
     <span>{label}<small className="block text-muted text-[11.5px]">{about}</small></span>
     {both.map((v, k) => <Bar key={v.season} v={v} unit={p.unit} max={max} tone={k === 0 ? 'var(--follow)' : 'var(--muted)'}/>)}
   </div>

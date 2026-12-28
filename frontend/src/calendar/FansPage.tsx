@@ -29,7 +29,7 @@ export function ChampionLine({ c }: { c: CalendarListItem }) {
 /** A list of saved calendars: author, shape, season simulation, and (status) whether each is a draft or published. */
 export function CalendarList({ items, empty, href, status = false }: { items: CalendarListItem[]; empty: string; href: (c: CalendarListItem) => string; status?: boolean }) {
   if (!items.length) return <Empty>{empty}</Empty>
-  return <ul className="fan-list gap-2 grid">{items.map(c => <li key={c.id}><Link className="px-3.5 py-3 gap-0.5 rounded-xl border border-line grid text-ink no-underline hover:border-muted" to={href(c)}>
+  return <ul className="fan-list gap-2 grid">{items.map(c => <li key={c.id}><Link className="px-3 py-3 gap-0.5 rounded-xl border border-line grid text-ink no-underline hover:border-muted" to={href(c)}>
     <b className="gap-2 flex items-baseline">{c.title}{status && <em className={'fan-status px-2 py-0.5 ml-auto rounded-pill border border-line not-italic text-[11px] font-[650] text-muted ' + c.status}>{c.status === 'published' ? 'published' : 'draft'}</em>}</b>
     <span className="text-muted text-[13px]">by {c.author}{c.featured ? ' · featured' : ''}</span>
     <small className="text-muted text-[13px]">{c.races} races a season · {c.venues} circuits{c.rotations ? ` · ${c.rotations} shared weekend${c.rotations > 1 ? 's' : ''}` : ''} · updated {day(c.updated)}</small>
@@ -69,7 +69,7 @@ export function FanCalendarPage() {
           <div>
             <p className="eyebrow"><Link to="/community">Community</Link> · fan calendar · {c.status === 'published' ? 'published' : 'draft'}</p>
             <h1>{doc.title}</h1>
-            <p className="mt-3 gap-x-1.5 gap-y-1 flex flex-wrap items-center text-muted text-[14px]"><span className="mr-1.5 size-7 rounded-circle grid items-center justify-items-center text-[11px] font-extrabold text-white bg-transparent bg-[linear-gradient(135deg,#8b7cf6,#ff5c8a)]" aria-hidden="true">{initials}</span>{c.author} · updated {day(c.updated)} · {c.check.publishable
+            <p className="mt-3 gap-x-2 gap-y-1 flex flex-wrap items-center text-muted text-[14px]"><span className="mr-1.5 size-7 rounded-circle grid items-center justify-items-center text-[11px] font-extrabold text-white bg-transparent bg-[linear-gradient(135deg,#8b7cf6,#ff5c8a)]" aria-hidden="true">{initials}</span>{c.author} · updated {day(c.updated)} · {c.check.publishable
               ? <span className="text-[#4ade80] light:text-[#15803d]">passes every builder rule</span> : <span className="bad">breaks a builder rule</span>}</p>
           </div>
           <div className="gap-2 flex items-center flex-wrap justify-end">
@@ -77,11 +77,11 @@ export function FanCalendarPage() {
             <button type="button" className="b-btn border-(color:--tab-ink) bg-transparent bg-(image:--tab-ink) text-tab-ink-text [box-shadow:var(--tab-ink-shadow,none)] [&:not(:disabled)]:hover:border-muted" onClick={() => copy(doc)}>Copy to my builder</button>
           </div>
         </header>
-        {doc.philosophy.trim() && <blockquote className="px-6 py-4.5 rounded-l-none rounded-r-2xl border-l-3 border-l-[#ff5c8a] bg-ink-3"><p className="max-w-[900px] text-[16px] leading-[1.6] whitespace-pre-line">{doc.philosophy}</p><footer className="mt-2 text-quiet text-[12.5px]">{c.author}, on this calendar</footer></blockquote>}
+        {doc.philosophy.trim() && <blockquote className="px-6 py-4 rounded-l-none rounded-r-2xl border-l-3 border-l-[#ff5c8a] bg-ink-3"><p className="max-w-[900px] text-[16px] leading-[1.6] whitespace-pre-line">{doc.philosophy}</p><footer className="mt-2 text-quiet text-[12.5px]">{c.author}, on this calendar</footer></blockquote>}
 
         <Card eyebrow={`Year ${year}`} title={`${races.length} races, ${km(raceKm(races, map))}`}
           actions={rows.length > 1 ? <Segments label="Year" options={rows.map(r => `Year ${r.year}`)} value={`Year ${year}`} change={y => setLine(Number(y.slice(5)))}/> : null}>
-          <div className="gap-x-12 gap-y-7 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-center upto-1100:grid-cols-1">
+          <div className="gap-x-12 gap-y-6 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-center upto-1100:grid-cols-1">
             <RouteGlobe races={races} venues={map} label={`The Year ${year} route of ${doc.title} on a globe, every round numbered`}/>
             <div className="grid grid-cols-2 gap-x-8 gap-y-8 upto-480:grid-cols-1"><RouteFigures races={races} venues={map} year={year}/></div>
           </div>

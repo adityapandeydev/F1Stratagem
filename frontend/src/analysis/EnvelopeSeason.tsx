@@ -88,6 +88,6 @@ function RoundParts({ year, round, team }: { year: number; round: number; team: 
   return <div className="gap-2 grid">
     <p><span className="eyebrow">Round {round} · {parts.length ? `${parts.length} performance part${parts.length > 1 ? 's' : ''}` : 'no performance parts declared'}</span>
       {parts.length > 0 && <small className="ml-2 text-muted"> from the FIA's car presentation document</small>}</p>
-    {parts.length > 0 && <div className="gap-1.5 flex flex-wrap">{parts.map(u => <span className="px-2.5 py-1.25 rounded-[99px] border border-line text-[12px] bg-surface text-muted" key={u.item} {...tip(u.description ? { who: u.component, text: u.description } : null)}>{u.component}</span>)}</div>}
+    {parts.length > 0 && <div className="gap-2 flex flex-wrap">{parts.map(u => <span className="px-2 py-1 rounded-[99px] border border-line text-[12px] bg-surface text-muted" key={u.item} {...tip(u.description ? { who: u.component, text: u.description } : null)}>{u.component}</span>)}</div>}
   </div>
 }

@@ -47,7 +47,7 @@ export function FastestCard({ state, kind, setKind, picked, canCompare, onPick }
   if (state.status !== 'ok') return <Card title="The fastest drivers">{waiting(state)}</Card>
   const list = span === SPANS[0] ? state.data.best3 : state.data.career, rows = all ? list : list.slice(0, ROWS)
   const lo = Math.min(...rows.map(r => r.steps_lo)) - .15, hi = Math.max(...rows.map(r => r.steps_hi)), X = (v: number) => (v - lo) / (hi - lo) * 100
-  const cols = 'p-2 gap-3.5 grid grid-cols-[28px_220px_minmax(0,1fr)_60px_110px_210px] items-center upto-900:gap-2.5 upto-900:grid-cols-[22px_minmax(0,1.25fr)_minmax(0,1fr)_42px]'
+  const cols = 'p-2 gap-3 grid grid-cols-[28px_220px_minmax(0,1fr)_60px_110px_210px] items-center upto-900:gap-2 upto-900:grid-cols-[22px_minmax(0,1.25fr)_minmax(0,1fr)_42px]'
   const head = 'text-muted text-[10.5px] font-bold tracking-[.14em] uppercase'
   return <Card eyebrow={`${kind === 'race' ? 'Race pace' : 'Qualifying'} · every driver since ${state.data.first_season} with four seasons or more`} title="The fastest drivers" table={sheet(list, { Place: r => r.rank, 'Place could be from': r => r.rank_lo, to: r => r.rank_hi, Driver: r => r.driver.name, 'From season': r => r.first, 'To season': r => r.last, 'Steps ahead of the average driver': r => r.steps, '80 % range from (steps)': r => r.steps_lo, 'to (steps)': r => r.steps_hi, 'Comparisons with teammates': r => r.comparisons })}
     actions={<><Segments label="Seasons" options={SPANS} value={span} change={setSpan}/><KindSwitch kind={kind} set={setKind}/></>}>
@@ -63,7 +63,7 @@ export function FastestCard({ state, kind, setKind, picked, canCompare, onPick }
         <b className="text-right tabular-nums">{steps(r.steps)}</b>
         <span className="text-right text-muted tabular-nums upto-900:hidden">{r.rank_lo === r.rank_hi ? r.rank_lo : `${r.rank_lo} to ${r.rank_hi}`}</span>
         <small className="text-muted text-[12.5px] upto-900:hidden">{r.mates.map(m => short(m.name)).join(', ')}</small></>
-      const row = `${TEAM_TONE} ${cols} w-full rounded-[10px] text-left text-[14px] hover:bg-surface-hover upto-640:text-[13px] ${r.driver.id === picked[0] ? MARK.a : r.driver.id === picked[1] ? MARK.b : ''}`
+      const row = `${TEAM_TONE} ${cols} w-full rounded-lg text-left text-[14px] hover:bg-surface-hover upto-640:text-[13px] ${r.driver.id === picked[0] ? MARK.a : r.driver.id === picked[1] ? MARK.b : ''}`
       const say: TipParts = { who: r.driver.name, side: years(r.first, r.last), big: `${steps(r.steps)} steps`, say: 'ahead of the average driver of their time', range: { at: r.steps, lo: r.steps_lo, hi: r.steps_hi },
         foot: `80 % range: ${steps(r.steps_lo)} to ${steps(r.steps_hi)} steps · place ${r.rank_lo === r.rank_hi ? r.rank_lo : `${r.rank_lo} to ${r.rank_hi}`} · ${r.comparisons} comparisons` }
       return <li key={r.driver.id} className={`border-t border-line first:border-t-0 ${all ? '' : 'upto-640:nth-[n+13]:hidden'}`}>
@@ -71,8 +71,8 @@ export function FastestCard({ state, kind, setKind, picked, canCompare, onPick }
           : <div className={row} style={colour(r.last_team.name, r.last_season)} {...tip({ ...say, foot: `${say.foot} · raced before the teammate graph begins in 1996` })}>{cells}</div>}</li>
     })}</ol>
     {list.length > ROWS && <button type="button" onClick={() => setAll(!all)}
-      className="px-4.5 py-2.25 mx-auto mt-3.5 rounded-[99px] border border-line block bg-surface text-ink text-[13px] font-[650] cursor-pointer hover:bg-pressed">{all ? 'Show fewer' : `Show all ${list.length}`}</button>}
-    <p className="gap-x-5 gap-y-2 mt-3.5 flex flex-wrap text-muted text-[12.5px]"><span>dot: the driver, in the colour of their last team · line: the 80 % range</span><span>click a driver who raced since 1996 to compare them above</span></p>
+      className="px-4 py-2 mx-auto mt-3 rounded-[99px] border border-line block bg-surface text-ink text-[13px] font-[650] cursor-pointer hover:bg-pressed">{all ? 'Show fewer' : `Show all ${list.length}`}</button>}
+    <p className="gap-x-6 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px]"><span>dot: the driver, in the colour of their last team · line: the 80 % range</span><span>click a driver who raced since 1996 to compare them above</span></p>
     <Method m={fastestDrivers} notes={[
       kind === 'race' && ['Before 1996', 'There are no lap times, so race pace starts in 1996. Qualifying goes back to 1950.'],
       kind === 'qualifying' && ['Before 1996', 'There is no weather record, so every Grand Prix counts, and each driver\'s gap comes from their best time of the weekend.'],

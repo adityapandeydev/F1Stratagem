@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DoneIcon } from './icons'
 import { tip } from './tip'
 
-const LOOK = 'px-4.5 py-3 gap-2.5 rounded-[14px] border inline-flex items-center justify-center text-[14.5px] font-[650] whitespace-nowrap cursor-pointer transition-[background,border-color,opacity] duration-150'
+const LOOK = 'px-4 py-3 gap-2 rounded-xl border inline-flex items-center justify-center text-[14.5px] font-[650] whitespace-nowrap cursor-pointer transition-[background,border-color,opacity] duration-150'
 
 /** A button of a window that does one thing and says when it is done. `why`: it cannot be used here, and the reason. */
 export function Action({ icon, label, done = 'Done', run, main, why, className = '' }: {

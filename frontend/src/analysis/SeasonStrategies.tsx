@@ -42,7 +42,7 @@ export function SeasonStrategies({ year, races }: { year: number; races: RaceSum
 
 const FROM = -2, TO = 10
 const x = (v: number) => (Math.min(TO, Math.max(FROM, v)) - FROM) / (TO - FROM) * 100
-const crewRow = 'gap-x-4.5 grid grid-cols-[150px_minmax(0,1fr)_84px_104px_84px] items-center tabular-nums upto-1000:grid-cols-[118px_minmax(0,1fr)_72px_76px_60px] upto-1000:gap-x-3 upto-760:grid-cols-[minmax(0,1fr)_auto_auto] upto-760:gap-y-1'
+const crewRow = 'gap-x-4 grid grid-cols-[150px_minmax(0,1fr)_84px_104px_84px] items-center tabular-nums upto-1000:grid-cols-[118px_minmax(0,1fr)_72px_76px_60px] upto-1000:gap-x-3 upto-760:grid-cols-[minmax(0,1fr)_auto_auto] upto-760:gap-y-1'
 
 /** Every crew's stops as dots against the typical stop of their race, its record since 2018 and its share of slow stops. */
 function Crews({ d }: { d: SeasonPitStops }) {
@@ -54,7 +54,7 @@ function Crews({ d }: { d: SeasonPitStops }) {
     c.crews.some(t => t.slow_share.n < c.min_stops) && ['Too few stops', `A crew's share of slow stops is placed once it has made ${c.min_stops} stops.`],
   ]
   return <Card className="champ-full" eyebrow="Pit crews" title={`The quickest crew: ${teamDisplayName(c.crews[0].team.name, d.season)}`}>
-    <div className="mb-3.5 gap-x-4.5 gap-y-1.5 flex flex-wrap text-muted text-[12.5px] [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.75">
+    <div className="mb-3 gap-x-4 gap-y-2 flex flex-wrap text-muted text-[12.5px] [&>span]:inline-flex [&>span]:items-center [&>span]:gap-2">
       <span><i className="size-2.25 rounded-circle bg-[color-mix(in_srgb,var(--muted)_70%,transparent)]"/>One stop</span>
       <span><i className={`size-2.25 rounded-circle ${AMBER}`}/>Slow stop: over {c.slow_over_s} s more than typical</span>
       <span><i className="w-0.75 h-3.5 rounded-[2px] bg-ink"/>The crew's typical stop</span></div>
@@ -62,8 +62,8 @@ function Crews({ d }: { d: SeasonPitStops }) {
       <span className="upto-760:hidden"/><span className="relative h-4 upto-760:col-span-3">{[-2, 0, 2, 4, 6, 8, 10].map(v =>
         <span key={v} className="absolute transform-[translateX(-50%)] whitespace-nowrap" style={{ left: `${x(v)}%` }}>{v ? `${v > 0 ? '+' : '−'}${Math.abs(v)} s` : 'typical'}</span>)}</span>
       <span className="text-right upto-760:hidden">Typical stop</span><span className="text-right upto-760:hidden">Slow stops</span><span className="text-right upto-760:hidden" {...tip({ who: 'Time lost', text: 'What the slow stops took over the typical stop, added up.' })}>Time lost</span></div>
-    {c.crews.map(t => <div key={t.team.id} className={`tint ${crewRow} min-h-10 border-t border-t-line text-[14px] upto-760:py-2.25`} style={colour(t.team.name, d.season)}>
-      <span className="gap-2.25 flex items-center min-w-0 font-[650]"><i className="flex-none w-1 h-5 rounded-[3px] bg-(color:--series)"/><span className="truncate">{teamDisplayName(t.team.name, d.season)}</span></span>
+    {c.crews.map(t => <div key={t.team.id} className={`tint ${crewRow} min-h-10 border-t border-t-line text-[14px] upto-760:py-2`} style={colour(t.team.name, d.season)}>
+      <span className="gap-2 flex items-center min-w-0 font-[650]"><i className="flex-none w-1 h-5 rounded-[3px] bg-(color:--series)"/><span className="truncate">{teamDisplayName(t.team.name, d.season)}</span></span>
       <span className="relative h-6.5 upto-760:row-[2] upto-760:col-span-3">
         <span className="inset-y-0 absolute border-l border-l-[color-mix(in_srgb,var(--muted)_45%,transparent)]" style={{ left: `${x(0)}%` }}/>
         {[...t.stops].sort((a, b) => a.vs_s - b.vs_s).map(s => <i key={s.round + s.driver + s.lap} {...tip({ who: `Lap ${s.lap}`, side: `${s.driver} · ${s.race}`, big: `${vs(s.vs_s)} s`, say: 'against a typical stop', flag: s.slow ? 'Slow stop' : undefined })}
@@ -73,7 +73,7 @@ function Crews({ d }: { d: SeasonPitStops }) {
       <span className="text-right"><b className="font-bold">{t.slow || 'none'}</b> <small className="text-muted text-[12px]">{t.slow ? 'of' : 'in'} {t.stops.length}</small></span>
       <span className="text-right upto-760:hidden">{t.slow ? `${Math.round(t.lost_s)} s` : '–'}</span>
     </div>)}
-    <div className="mt-8.5 gap-12 grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] upto-1000:grid-cols-[minmax(0,1fr)] upto-1000:gap-8">
+    <div className="mt-8 gap-12 grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] upto-1000:grid-cols-[minmax(0,1fr)] upto-1000:gap-8">
       <CrewYears crews={c.crews} year={d.season}/>
       <SlowShare d={d}/>
     </div>
@@ -87,7 +87,7 @@ function CrewYears({ crews, year }: { crews: PitCrew[]; year: number }) {
   const years = Array.from({ length: year - 2017 }, (_, i) => 2018 + i)
   const best = new Map(years.map(y => [y, Math.min(...crews.flatMap(c => c.seasons.filter(s => s.season === y).map(s => s.typical_s)))]))
   return <section>
-    <div className="gap-x-4 gap-y-1.5 mb-1 flex flex-wrap items-baseline justify-between"><h3 className={h3}>Typical stop since 2018<small className={h3Small}>seconds against the typical stop of each race</small></h3>
+    <div className="gap-x-4 gap-y-2 mb-1 flex flex-wrap items-baseline justify-between"><h3 className={h3}>Typical stop since 2018<small className={h3Small}>seconds against the typical stop of each race</small></h3>
       <HeatLegend none={false} worse="slower"/></div>
     <table className="tg-table vt cf-matrix border-separate w-full table-fixed [border-spacing:4px] upto-760:[border-spacing:2px]">
       <thead><tr><th className="border-0 w-31 p-0 upto-760:w-19"><span className="sr-only">Crew</span></th>{years.map(y => <th key={y} className="border-0 [&&]:p-0 [&&]:text-center tracking-normal text-[11.5px] upto-760:text-[10px]">
@@ -146,10 +146,10 @@ function Undercuts({ d }: { d: SeasonUndercuts }) {
   return <Card className="champ-full" eyebrow="Undercut and overcut · since 2018" title="Stop first, or stay out?" table={table}
     actions={o.undercuts.n > 0 && <Works first={`${rate(o.undercuts).toFixed(0)} %`} stay={`${rate(o.overcuts).toFixed(0)} %`}/>}>
     {!o.undercuts.n ? <Empty>No undercuts yet.</Empty> : <Road bands={o.gaps}/>}
-    <div className="mt-5 grid grid-cols-[minmax(0,.58fr)_minmax(0,1fr)] gap-11 upto-1000:grid-cols-[minmax(0,1fr)] upto-1000:gap-8">
+    <div className="mt-6 grid grid-cols-[minmax(0,.58fr)_minmax(0,1fr)] gap-12 upto-1000:grid-cols-[minmax(0,1fr)] upto-1000:gap-8">
       <section><h3 className="mb-4 text-[15px] font-bold">{grows ? 'The longer the car ahead stays out, the better' : 'How long the car ahead stays out'}</h3>
-        <ol className="grid gap-3.5">{o.waits.map(b => <ShareBar key={b.from} label={count(b.from, 'lap')} s={b.worked}/>)}</ol>
-        <p className="mt-3.5 text-[12.5px] text-muted">Laps until the car ahead stops too. The line marks half.</p></section>
+        <ol className="grid gap-3">{o.waits.map(b => <ShareBar key={b.from} label={count(b.from, 'lap')} s={b.worked}/>)}</ol>
+        <p className="mt-3 text-[12.5px] text-muted">Laps until the car ahead stops too. The line marks half.</p></section>
       <section>
         <div className={`${team} pb-2 text-[12px] text-muted items-end`}><h3 className="text-[15px] font-bold text-ink">In {d.season}</h3><span {...tip({ who: 'Stopped first', text: 'The undercut: the car behind stopped first, and was ahead once both had stopped.' })}>stopped first</span><span {...tip({ who: 'Stayed out', text: 'The overcut: the car behind stopped later, and was ahead once both had stopped.' })}>stayed out</span><span className="text-right upto-560:row-start-1 upto-560:col-start-2" {...tip({ who: 'Made up by stopping first', text: "The median seconds made up in the pairs where this team's car stopped first." })}>made up</span></div>
         <ol>{d.teams.map((t, i) => <li key={t.team.id} className={`tint ${team} min-h-9 border-t border-line text-[13px] upto-560:py-1.5`} style={{ ...colour(t.team.name, d.season), '--i': Math.min(i, 24) } as CSSProperties}

@@ -47,7 +47,7 @@ function Drawn({ d, year, event, eyebrow, title, unit, setUnit }: { d: Data; yea
   const reach = Math.max(...d.teams.flatMap(own).map(x => Math.abs(skill(x) ?? 0)), .1)
   const scale = phone ? .55 : 1, long = LONG * scale, X = (v: number) => W - 8 - v / most * (W - long - 16), marks = Array.from({ length: Math.floor(most / step) + 1 }, (_, i) => i * step)
   const H = phone ? 50 : 62, y1 = phone ? 13 : 17, y2 = phone ? 38 : 46, u = pct ? '%' : 's'
-  const cols = 'gap-x-4 grid items-center grid-cols-[22px_132px_minmax(0,1fr)_36px_minmax(270px,.42fr)] upto-1000:grid-cols-[22px_104px_minmax(0,1fr)_32px_210px] upto-1000:gap-x-2.5 [&&]:upto-700:grid-cols-[18px_minmax(0,1fr)_auto]'
+  const cols = 'gap-x-4 grid items-center grid-cols-[22px_132px_minmax(0,1fr)_36px_minmax(270px,.42fr)] upto-1000:grid-cols-[22px_104px_minmax(0,1fr)_32px_210px] upto-1000:gap-x-2 [&&]:upto-700:grid-cols-[18px_minmax(0,1fr)_auto]'
   const part = d.teams.filter(t => t.shared < t.races), others = d.teams.flatMap(t => t.drivers.slice(2).map(x => `${x.driver.name} (${teamDisplayName(t.team.name, year)}, ${count(x.races, 'race')})`))
   const notes: Note[] = [...(part.length && !event ? [['Fewer races', part.map(t => `${teamDisplayName(t.team.name, year)}: the car alone was measured at ${t.shared} of ${t.races} races${t.car_pct == null ? ', too few to show' : ', and the two are compared at those'}`).join(' · ') + '.'] as const] : []),
     ...(event && part.length ? [['Not measured', `${part.map(t => teamDisplayName(t.team.name, year)).join(', ')}: no figure for the car alone at this race.`] as const] : []),
@@ -56,17 +56,17 @@ function Drawn({ d, year, event, eyebrow, title, unit, setUnit }: { d: Data; yea
     table={sheet(d.teams, { Team: t => teamDisplayName(t.team.name, year), 'With its own drivers (%)': t => t.team_pct, 'With an average driver (%)': t => t.car_pct, 'With its own drivers (s)': t => t.team_s, 'With an average driver (s)': t => t.car_s, 'Places gained': t => t.gained,
       'First driver': t => t.drivers[0]?.driver.name, 'Against an average driver (%)': t => t.drivers[0]?.skill_pct, 'Second driver': t => t.drivers[1]?.driver.name, 'Second, against an average driver (%)': t => t.drivers[1]?.skill_pct })}>
     <div className="mt-1 mb-4 gap-x-6 gap-y-2 flex flex-wrap items-center text-muted text-[13px]">
-      <span className="gap-2.5 flex items-center"><svg width="62" height="22" viewBox="-1 -16 93 32" className="text-ink" aria-hidden><CarMark hollow/></svg>the car with an average driver</span>
-      <span className="gap-2.5 flex items-center"><svg width="62" height="22" viewBox="-1 -16 93 32" className="text-ink" aria-hidden><CarMark/></svg>the car with its own drivers</span>
+      <span className="gap-2 flex items-center"><svg width="62" height="22" viewBox="-1 -16 93 32" className="text-ink" aria-hidden><CarMark hollow/></svg>the car with an average driver</span>
+      <span className="gap-2 flex items-center"><svg width="62" height="22" viewBox="-1 -16 93 32" className="text-ink" aria-hidden><CarMark/></svg>the car with its own drivers</span>
       <b className="ml-auto text-ink upto-700:hidden">Each driver against an average one</b></div>
     <div className={`${cols} text-muted text-[11.5px] upto-700:hidden`}><span/><span/><div ref={phone ? undefined : el} className="h-5 relative">{marks.map(v => <span key={v} className="absolute whitespace-nowrap -translate-x-1/2 last:first:translate-x-0" style={{ left: `${Math.min(X(v) / W * 100, 97)}%` }}>{v ? `+${v} ${u}` : 'quickest'}</span>)}</div><span/>
       <div className="relative h-5"><span className="absolute left-[calc(50%+11px)] -translate-x-1/2 whitespace-nowrap">an average driver</span></div></div>
     {phone && <div ref={el}/>}
     <ol>{d.teams.map((t, i) => { const a = car(t), b = team(t), name = teamDisplayName(t.team.name, year), gap = a != null && b != null ? b - a : null, arrow = gap != null && Math.abs(X(a!) - X(b!)) > 9
       const say = { who: name, side: eyebrow, steps: [[a == null ? 'none' : signed(a, unit), 'with an average driver'], [b == null ? 'none' : signed(b, unit), 'with its own']] as [string, string][], foot: gap == null ? 'No figure for the car alone.' : `Its drivers ${gap < 0 ? 'made it quicker' : 'left it slower'} by ${Math.abs(gap).toFixed(2)} ${u}${t.gained ? ` and ${t.gained > 0 ? 'gained' : 'lost'} ${count(Math.abs(t.gained), 'place')}` : ''}.${!event && t.shared < t.races ? ` Compared at ${t.shared} of ${t.races} races.` : ''}` }
-      return <li key={t.team.id} className={`tint ${cols} border-t border-line upto-700:py-2.5`} style={colour(t.team.name, year)}>
+      return <li key={t.team.id} className={`tint ${cols} border-t border-line upto-700:py-2`} style={colour(t.team.name, year)}>
         <span className="text-muted tabular-nums text-[13.5px]">{i + 1}</span>
-        <b className="gap-2.5 min-w-0 flex items-center text-[14.5px] font-[650]"><i className="w-0.75 h-5.5 rounded-full flex-none bg-(--series)"/><span className="truncate">{name}</span></b>
+        <b className="gap-2 min-w-0 flex items-center text-[14.5px] font-[650]"><i className="w-0.75 h-5.5 rounded-full flex-none bg-(--series)"/><span className="truncate">{name}</span></b>
         <div className="min-w-0 upto-700:order-last upto-700:col-span-3" {...tip(say)}><svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block max-w-full text-(--series)" role="img" aria-label={`${name}: ${say.foot}`}>
           {marks.map(v => <line key={v} x1={X(v)} x2={X(v)} y1="0" y2={H} className="stroke-line"/>)}
           {a != null && <g className="transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translateX(${X(a) - long}px)` }}><CarMark y={y1} scale={scale} hollow/></g>}

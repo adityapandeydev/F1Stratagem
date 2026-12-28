@@ -22,14 +22,14 @@ export function WinsCard({ d, toRoad, toSeason }: { d: DominantCars; toRoad: (y:
   const s = d.seasons.find(x => x.season === year)!, title = view === VIEWS[1]
   return <Card eyebrow="Car and result" title="Did the best car win?" actions={<Segments label="Result" options={VIEWS} value={view} change={setView}/>}
     table={sheet(d.seasons, { Season: x => x.season, Car: carName, 'Clear road (usual teammate gaps)': x => x.lead.x, 'Races won': x => x.wins, Races: x => x.races, 'Races won (%)': x => x.win_share * 100, 'Cars like it usually win (%)': x => x.alike_share * 100, Breakdowns: x => x.breakdowns, 'Drivers’ champion': x => x.champion.name, 'Champion’s team': x => teamIn(x.champion_team, x.season), 'Constructors’ champion': x => x.constructors ? teamIn(x.constructors, x.season) : null })}>
-    <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-6.5 upto-1000:grid-cols-1">
+    <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-6 upto-1000:grid-cols-1">
       <Field d={d} year={year} setYear={setYear} title={title}/>
-      <aside className="tint rounded-[18px] border border-line bg-surface-2 px-5.5 py-5.25" style={colour(s.car.name, s.season)}>
-        <p className="eyebrow">Picked</p><h3 className="mt-1 mb-2.5 text-[21px] font-bold tracking-[-.02em]">{carName(s)} {s.season}</h3>
+      <aside className="tint rounded-2xl border border-line bg-surface-2 px-6 py-6" style={colour(s.car.name, s.season)}>
+        <p className="eyebrow">Picked</p><h3 className="mt-1 mb-2 text-[21px] font-bold tracking-[-.02em]">{carName(s)} {s.season}</h3>
         <CarPicture season={s.season} className="mx-auto block w-full max-w-62"/>
-        {title ? <p className="mt-3 mb-3.5"><span className="text-[42px] font-[250] leading-none tracking-[-.04em]">{s.title ? 'Won' : 'Lost'}</span> <span className="ml-1 text-muted">the drivers’ title</span></p>
-          : <p className="mt-3 mb-3.5"><span className="text-[52px] font-[250] leading-none tracking-[-.04em] tabular-nums">{pc(s.win_share)}</span> <span className="ml-1 text-muted">of races won</span></p>}
-        <dl className="[&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&>div]:border-t [&>div]:border-line [&>div]:py-2.75 [&_dd]:text-right [&_dd]:font-bold">
+        {title ? <p className="mt-3 mb-3"><span className="text-[42px] font-[250] leading-none tracking-[-.04em]">{s.title ? 'Won' : 'Lost'}</span> <span className="ml-1 text-muted">the drivers’ title</span></p>
+          : <p className="mt-3 mb-3"><span className="text-[52px] font-[250] leading-none tracking-[-.04em] tabular-nums">{pc(s.win_share)}</span> <span className="ml-1 text-muted">of races won</span></p>}
+        <dl className="[&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&>div]:border-t [&>div]:border-line [&>div]:py-3 [&_dd]:text-right [&_dd]:font-bold">
           <div><dt>Clear road</dt><dd>{times(s.lead.x)}</dd></div>
           {title ? <div><dt>Races won</dt><dd>{s.wins} of {s.races}</dd></div> : <div><dt>Cars like it usually win</dt><dd>{pc(s.alike_share)}</dd></div>}
           <div {...tip({ who: 'Breakdowns', text: `${s.breakdowns} of the car’s ${s.starts} starts ended with something broken on it.` })}><dt>Breakdowns</dt><dd>{s.breakdowns} in {s.starts}</dd></div>
@@ -37,7 +37,7 @@ export function WinsCard({ d, toRoad, toSeason }: { d: DominantCars; toRoad: (y:
           <div><dt>Constructors’ title</dt><dd className={s.constructors ? '' : '[&&]:font-normal text-muted'}>{s.constructors ? teamIn(s.constructors, s.season) : 'began in 1958'}</dd></div>
         </dl>
         <div className="mt-3 flex flex-wrap gap-2">{[['Race by race', () => toSeason(s.season)], ['Onto the road', () => toRoad(s.season)]].map(([label, go]) =>
-          <button key={label as string} type="button" onClick={go as () => void} className="cursor-pointer rounded-[11px] border border-line bg-surface px-3.5 py-2 text-[13px] font-[650] hover:bg-surface-hover">{label as string}</button>)}</div>
+          <button key={label as string} type="button" onClick={go as () => void} className="cursor-pointer rounded-xl border border-line bg-surface px-3 py-2 text-[13px] font-[650] hover:bg-surface-hover">{label as string}</button>)}</div>
       </aside>
     </div>
     <Method m={dominantWins} lead={title ? `The champion drove the best car in ${d.titles} of ${d.seasons.length} seasons; it won ${d.constructors} of ${d.constructors_of} constructors’ titles.` : 'Right: a car far ahead. Top: a season full of wins. Click a car for its season.'} notes={[drivenNote(d.seasons),

@@ -19,7 +19,7 @@ import { StartGrid, StartMates } from './StartGrid'
 import { raceStartTable, startsTable } from './tables'
 
 const grid = 'gap-4 grid grid-cols-[24px_170px_minmax(0,1fr)_78px_104px] items-center [&&]:upto-760:grid-cols-[18px_44px_minmax(0,1fr)_52px_44px] upto-760:gap-2'
-const sides = 'grid grid-cols-[290px_minmax(0,1fr)] gap-x-8.5 gap-y-6 upto-1000:grid-cols-[minmax(0,1fr)]'
+const sides = 'grid grid-cols-[290px_minmax(0,1fr)] gap-x-8 gap-y-6 upto-1000:grid-cols-[minmax(0,1fr)]'
 const sign = (v: number, text: string) => (Number(text) === 0 ? '' : v > 0 ? '+' : '−') + text
 const seconds = (v: number) => sign(v, Math.abs(v).toFixed(2))
 
@@ -81,9 +81,9 @@ export function SeasonStartsCard({ year, races }: { year: number; races: RaceSum
             say={{ who: r.driver?.code ?? teamDisplayName(r.team.name, year), side: `${r.starts} starts`, big: `${seconds(v)} s`, say: 'over the first 50 m, against the middle of the grid', range: known ? { at: v, lo, hi } : undefined,
               foot: known ? `80 % range: ${seconds(lo)} to ${seconds(hi)} s` : undefined }}
             last={<Places n={r.gained} digits={1} className="min-w-12.5 upto-760:min-w-11"/>}>
-            {known && <i className={`absolute top-1/2 -translate-y-1/2 rounded-[7px] bg-[color-mix(in_srgb,var(--series)_17%,transparent)] ${r.driver ? 'h-5.75' : 'h-7.5'}`} style={{ left: `${s.x(lo)}%`, width: `${s.x(hi) - s.x(lo)}%` }}/>}
+            {known && <i className={`absolute top-1/2 -translate-y-1/2 rounded-lg bg-[color-mix(in_srgb,var(--series)_17%,transparent)] ${r.driver ? 'h-5.75' : 'h-7.5'}`} style={{ left: `${s.x(lo)}%`, width: `${s.x(hi) - s.x(lo)}%` }}/>}
           </Row> })}</ol>
-        <p className="mt-3 gap-x-5 gap-y-1.5 flex flex-wrap items-center justify-end text-[12.5px] text-muted *:inline-flex *:items-center *:gap-2">
+        <p className="mt-3 gap-x-6 gap-y-2 flex flex-wrap items-center justify-end text-[12.5px] text-muted *:inline-flex *:items-center *:gap-2">
           <span><i className="w-6.5 h-2.75 rounded-[3px] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--quiet)_25%,transparent),var(--quiet))]"/>usual start</span>
           <span><i className="w-6.5 h-4.25 rounded-md bg-ink-20"/>80 % range</span></p></div>
     </div>}
@@ -111,7 +111,7 @@ export function RaceStartCard({ year, round, session }: { year: number; round: n
         <ol className="flex flex-1 flex-col">{read.map((c, i) => { const v = c.launch_s!, g = c.grid != null && c.lap1 != null ? c.grid - c.lap1 : null
           return <Row key={c.driver.number} n={i + 1} code={c.driver.code} team={c.driver.team.name} year={year} launch={v} s={s}
             say={{ who: c.driver.code, side: teamDisplayName(c.driver.team.name, year), big: `${seconds(v)} s`, say: 'over the first 50 m, against the middle of the grid', steps: [[c.grid == null ? '–' : `P${c.grid}`, 'grid'], [c.lap1 == null ? 'Out' : `P${c.lap1}`, 'after lap 1']] }}
-            last={<span className="gap-2.5 flex items-center justify-end"><span className="text-muted upto-760:hidden">{c.grid ?? '–'} → {c.lap1 ?? 'out'}</span><Places n={g} className="min-w-10.5"/></span>}/> })}</ol></div>
+            last={<span className="gap-2 flex items-center justify-end"><span className="text-muted upto-760:hidden">{c.grid ?? '–'} → {c.lap1 ?? 'out'}</span><Places n={g} className="min-w-10.5"/></span>}/> })}</ol></div>
     </div>
     <Method m={startsRace} notes={notes}/>
   </Card>

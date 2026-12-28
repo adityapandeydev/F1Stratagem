@@ -4,7 +4,7 @@ import { tip, type Tip } from '../ui/tip'
 import { barLeft, barRight } from './bar'
 
 /** On a phone the bar goes under the name; in a pair of cards side by side the names take less room. */
-const row = 'grid items-center gap-x-4.5 px-3.5 -mx-3.5 rounded-[14px] grid-cols-[minmax(0,210px)_minmax(0,1fr)_66px_66px] data-[pair=true]:grid-cols-[112px_minmax(0,1fr)_58px_58px] data-[pair=true]:gap-x-2.5 upto-700:data-[pair=true]:grid-cols-[minmax(0,1fr)_62px_62px] upto-700:grid-cols-[minmax(0,1fr)_62px_62px] upto-700:gap-x-2'
+const row = 'grid items-center gap-x-4.5 px-3.5 -mx-3.5 rounded-xl grid-cols-[minmax(0,210px)_minmax(0,1fr)_66px_66px] data-[pair=true]:grid-cols-[112px_minmax(0,1fr)_58px_58px] data-[pair=true]:gap-x-2.5 upto-700:data-[pair=true]:grid-cols-[minmax(0,1fr)_62px_62px] upto-700:grid-cols-[minmax(0,1fr)_62px_62px] upto-700:gap-x-2'
 const lane = 'relative h-full upto-700:row-[2] upto-700:col-span-3 upto-700:h-7'
 const side = 'absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[12px] font-[650] text-ink'
 

@@ -53,7 +53,7 @@ const nowFacts = (d: AllTimeDriver): Fact[] => [[nowName(d), two(d.now.rating), 
   ['After', reached(d.now), d.racing ? undefined : 'the last race'], ['Likely range', range(d.now)]]
 const raceFacts = (d: AllTimeDriver, place?: Fact): Fact[] => [...place ? [place] : [], ['Races', d.races, `${d.finished} finished`], ['Own mistakes', d.own_mistakes], ['Collisions', d.collisions], ["Not the driver's doing", d.not_own]]
 
-const Chevron = ({ up }: { up: boolean }) => <svg className={`flex-none transition-transform duration-180 motion-reduce:transition-none ${up ? 'rotate-180' : ''}`} aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg>
+const Chevron = ({ up }: { up: boolean }) => <svg className={`flex-none transition-transform duration-180 motion-reduce:transition-none ${up ? 'rotate-180' : ''}`} aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
 
 /** The switches of the page, in its heading: what the list and the picture are ranked by, and who is on it. */
 export function useCareerList() {
@@ -78,7 +78,7 @@ export function AllTimeSwitches({ data, list }: { data: RatingsAllTime; list: Li
   return <CardKit label={`Share ${allTimePlaces(all.length)}`} share={share} table={table}>{tools =>
     <div data-share="All-time rating" data-method={ratingsAllTime.id} className="gap-2 flex flex-wrap items-center">
       <Segments label="Rank by" options={BY} value={by} change={setBy}/>
-      <button type="button" aria-pressed={racing} onClick={() => setRacing(!racing)} className="px-3.5 min-h-10 rounded-[13px] border border-line text-muted text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors duration-150 hover:bg-surface-hover aria-pressed:bg-pressed aria-pressed:text-ink">Racing in {data.season} only</button>
+      <button type="button" aria-pressed={racing} onClick={() => setRacing(!racing)} className="px-3 min-h-10 rounded-xl border border-line text-muted text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors duration-150 hover:bg-surface-hover aria-pressed:bg-pressed aria-pressed:text-ink">Racing in {data.season} only</button>
       {tools}
     </div>}</CardKit>
 }
@@ -96,16 +96,16 @@ const lined = (d: AllTimeDriver) => tip({ who: d.driver.name, side: years(d), ro
 function TopCard({ d, rank, by, height, open, toggle, place }: { d: AllTimeDriver; rank: number; by: By; height: Height; open: boolean; toggle: () => void; place?: Fact }) {
   const first = rank === 1, peak = by === 'Peak', mark = peak ? d.peak : d.now
   const from = d.at[0], to = d.at[d.at.length - 1], end = d.line[d.line.length - 1], y = (v: number) => `${(height.hi - v) / (height.hi - height.lo) * 100}%`
-  return <article style={colour(d.peak.team.name, d.peak.season)} className={`tint rounded-[24px] border relative overflow-hidden bg-(image:--glass) ${first
+  return <article style={colour(d.peak.team.name, d.peak.season)} className={`tint rounded-3xl border relative overflow-hidden bg-(image:--glass) ${first
     ? 'border-[color-mix(in_srgb,var(--series)_75%,transparent)] [box-shadow:0_0_70px_-18px_var(--series),var(--card-shadow)] upto-1000:order-first' : 'border-[color-mix(in_srgb,var(--series)_32%,transparent)] shadow-(--card-shadow)'}`}>
     <span aria-hidden="true" className="absolute right-4 -top-4 text-[190px] font-extralight leading-none tracking-[-.08em] text-(--series) opacity-20">{rank}</span>
-    <div className="px-6.5 pt-6 relative">
+    <div className="px-6 pt-6 relative">
       <h3 className={`font-[750] leading-[1.1] tracking-[-.02em] ${first ? 'text-[28px]' : 'text-[23px]'}`}>{d.driver.name}</h3>
-      <p className="mt-1.5 text-muted text-[12.5px]">{years(d)} · {d.races} races</p>
-      <p className="mt-4 gap-3.5 flex items-end"><b className={`${THIN} ${first ? 'text-[92px] upto-1200:text-[72px]' : 'text-[70px] upto-1200:text-[58px]'}`}>{whole(mark.rating)}</b>
+      <p className="mt-2 text-muted text-[12.5px]">{years(d)} · {d.races} races</p>
+      <p className="mt-4 gap-3 flex items-end"><b className={`${THIN} ${first ? 'text-[92px] upto-1200:text-[72px]' : 'text-[70px] upto-1200:text-[58px]'}`}>{whole(mark.rating)}</b>
         <span className="pb-1 text-muted text-[12.5px] leading-[1.5]"><b className="text-ink font-bold">{peak ? 'peak' : nowName(d).toLowerCase()}</b>, {reached(mark)}<br/>{peak ? `with ${peakTeam(d)}` : gapSaid(d)}</span></p>
-      <button type="button" aria-expanded={open} onClick={toggle} className="mt-2 -ml-2 px-2 py-1.5 gap-1.5 inline-flex items-center rounded-[8px] text-muted text-[12.5px] cursor-pointer hover:text-ink hover:bg-surface-hover">{open ? 'Less' : 'More'}<Chevron up={open}/></button>
-      {open && <div className="mt-1.5 pt-1 border-t border-line"><Facts of={[...peakFacts(d), ...nowFacts(d), ...raceFacts(d, place)]}/></div>}
+      <button type="button" aria-expanded={open} onClick={toggle} className="mt-2 -ml-2 px-2 py-1.5 gap-1.5 inline-flex items-center rounded-lg text-muted text-[12.5px] cursor-pointer hover:text-ink hover:bg-surface-hover">{open ? 'Less' : 'More'}<Chevron up={open}/></button>
+      {open && <div className="mt-2 pt-1 border-t border-line"><Facts of={[...peakFacts(d), ...nowFacts(d), ...raceFacts(d, place)]}/></div>}
     </div>
     <div className={`relative ${first ? 'h-62.5' : 'h-54'}`} role="img" aria-label={`Peak ${whole(d.peak.rating)}, ${nowName(d).toLowerCase()} ${whole(d.now.rating)}, ${gapSaid(d)}`} {...lined(d)}>
       <i className="absolute inset-x-0 border-t border-dashed border-ink opacity-25" style={{ top: y(AVERAGE) }}/><small className={`absolute right-4 text-muted text-[10.5px] ${end < AVERAGE ? '-mt-4.5' : 'mt-1'}`} style={{ top: y(AVERAGE) }}>{AVERAGE}</small>
@@ -159,9 +159,9 @@ function Careers({ data, racing, height: { lo, hi }, find }: { data: RatingsAllT
       <p className="mt-4 mb-2 text-[13px] font-[650]">Rated highest at the time <span className="text-muted font-normal">when each season ended, among those who raced in it</span></p>
       <div className="relative h-8.5">{reigns(data.leaders.filter(l => l.season >= from)).map(run => { const l = run[run.length - 1], w = x(l.season + 1) - x(run[0].season), name = surname(l.driver.name), own = data.drivers.find(d => d.driver.id === l.driver.id)!
         return <button key={run[0].season} type="button" onClick={() => find(l.driver.name)} style={{ ...team(own), left: x(run[0].season), width: w - 2 } as CSSProperties} aria-label={`${l.driver.name}, ${span(run)}`}
-          className={`tint absolute inset-y-0 rounded-[7px] bg-(--series) text-white text-[12px] font-bold truncate cursor-pointer transition-[filter] duration-150 hover:brightness-125 ${racing && !own.racing ? 'opacity-35' : ''}`}
+          className={`tint absolute inset-y-0 rounded-lg bg-(--series) text-white text-[12px] font-bold truncate cursor-pointer transition-[filter] duration-150 hover:brightness-125 ${racing && !own.racing ? 'opacity-35' : ''}`}
           {...tip({ who: l.driver.name, side: span(run), rows: run.slice(-8).map(r => [`End of ${r.season}`, whole(r.rating)]), foot: run.length > 8 ? 'the last eight seasons of the run' : undefined })}>{name.length * 7.2 + 8 < w ? name : w > 27 ? code(l.driver.name) : ''}</button> })}</div>
-      <div className="mt-1.5 relative h-5 text-muted text-[11.5px]">{decades.map(t => <span key={t} className="absolute" style={{ left: x(t) }}>{t}</span>)}</div>
+      <div className="mt-2 relative h-5 text-muted text-[11.5px]">{decades.map(t => <span key={t} className="absolute" style={{ left: x(t) }}>{t}</span>)}</div>
     </div></div>
     <Method m={ratingsAllTime} lead={racing ? `In colour: everyone racing in ${data.season}. A thin line is every other career.` : 'In colour: everyone who was rated highest when a season ended. A thin line is every other career.'}/>
   </Card>
@@ -169,7 +169,7 @@ function Careers({ data, racing, height: { lo, hi }, find }: { data: RatingsAllT
 
 // ---- everyone, ranked
 
-const COLS = 'gap-x-4 grid grid-cols-[34px_minmax(190px,250px)_minmax(200px,1fr)_84px_112px_104px_16px] items-center px-2 upto-1000:grid-cols-[30px_minmax(150px,220px)_minmax(120px,1fr)_70px_96px_16px] upto-760:gap-x-2.5 upto-760:grid-cols-[22px_minmax(0,1fr)_46px_58px_14px]'
+const COLS = 'gap-x-4 grid grid-cols-[34px_minmax(190px,250px)_minmax(200px,1fr)_84px_112px_104px_16px] items-center px-2 upto-1000:grid-cols-[30px_minmax(150px,220px)_minmax(120px,1fr)_70px_96px_16px] upto-760:gap-x-2 upto-760:grid-cols-[22px_minmax(0,1fr)_46px_58px_14px]'
 const WIDE = 'upto-1000:hidden', MID = 'upto-760:hidden'
 
 function Row({ d, rank, by, height, to, open, toggle, place }: { d: AllTimeDriver; rank: number; by: By; height: Height; to: number; open: boolean; toggle: () => void; place?: Fact }) {
@@ -186,7 +186,7 @@ function Row({ d, rank, by, height, to, open, toggle, place }: { d: AllTimeDrive
       <small className={`${WIDE} text-right text-muted text-[12.5px]`}>{d.below_peak === 0 ? 'at the peak' : below(d) || 'under 1'}</small>
       <span className="text-muted"><Chevron up={open}/></span>
     </button>
-    {open && <div className="pt-1 pb-3 pl-14 pr-6 gap-8.5 grid grid-cols-[1fr_1fr_1.1fr] upto-1000:grid-cols-[1fr] upto-1000:gap-0 upto-760:px-3.5"><Facts of={peakFacts(d)}/><Facts of={nowFacts(d)}/><Facts of={raceFacts(d, place)}/></div>}
+    {open && <div className="pt-1 pb-3 pl-14 pr-6 gap-8 grid grid-cols-[1fr_1fr_1.1fr] upto-1000:grid-cols-[1fr] upto-1000:gap-0 upto-760:px-3"><Facts of={peakFacts(d)}/><Facts of={nowFacts(d)}/><Facts of={raceFacts(d, place)}/></div>}
   </li>
 }
 
@@ -210,18 +210,18 @@ function Ranking({ data, list }: { data: RatingsAllTime; list: List }) {
   const find = (name: string) => { if (racing && !data.drivers.find(d => d.driver.name === name)?.racing) list.setRacing(false); setSought(name); here.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }) }
   const head = (on: boolean) => `text-right ${on ? 'text-ink font-bold' : ''}`
   return <>
-    <div className="mt-1.5 gap-4.5 grid grid-cols-[1fr_1.14fr_1fr] items-end upto-1000:grid-cols-[1fr]">{[all[1], all[0], all[2]].filter(Boolean).map(d =>
+    <div className="mt-2 gap-4 grid grid-cols-[1fr_1.14fr_1fr] items-end upto-1000:grid-cols-[1fr]">{[all[1], all[0], all[2]].filter(Boolean).map(d =>
       <TopCard key={d.driver.id} d={d} rank={all.indexOf(d) + 1} by={by} height={high} open={cards} toggle={() => setCards(!cards)} place={place(d)}/>)}</div>
     <Careers data={data} racing={racing} height={height} find={find}/>
     <div ref={here} className="scroll-mt-24"><Card eyebrow={racing ? `Racing in ${data.season}, with 25 races or more` : 'Every driver with 25 races or more'} title={by === 'Peak' ? 'Ranked by peak rating' : 'Ranked by current rating'} share={false}
       actions={<input type="search" value={sought} onChange={e => setSought(e.target.value)} placeholder="Find a driver" aria-label="Find a driver"
-        className="px-3.5 rounded-[99px] border border-line w-[min(230px,60vw)] h-9.5 bg-surface text-ink text-[13.5px] [outline:none] transition-[border-color] duration-200 focus:border-[color-mix(in_srgb,var(--text)_35%,var(--line))] focus-visible:[outline:2px_solid_#aab3ff]"/>}>
+        className="px-3 rounded-[99px] border border-line w-[min(230px,60vw)] h-9.5 bg-surface text-ink text-[13.5px] [outline:none] transition-[border-color] duration-200 focus:border-[color-mix(in_srgb,var(--text)_35%,var(--line))] focus-visible:[outline:2px_solid_#aab3ff]"/>}>
       {rows.length > 0 && <div className={`${COLS} pb-2 text-quiet text-[11.5px] whitespace-nowrap upto-760:hidden`}><span>#</span><span>Driver, team at the peak</span><span className="block h-4 relative"><Decades to={data.season + 1}/></span>
         <span className={head(by === 'Peak')}>Peak</span><span className={head(by === 'Current')}>Now or final</span><span className={`${WIDE} text-right`}>Below the peak</span><span/></div>}
       {rows.length ? <ol data-least="700">{rows.map(d => <Row key={d.driver.id} d={d} rank={all.indexOf(d) + 1} by={by} height={height} to={data.season + 1} open={open.has(d.driver.id)} toggle={() => flip(d.driver.id)} place={place(d)}/>)}</ol>
         : <Empty>{q ? `No driver with 25 races or more matches “${sought.trim()}”.` : 'Nobody further.'}</Empty>}
       {!q && all.length > FIRST && <button type="button" onClick={() => setMost(left > 0 ? most + MORE : FIRST)}
-        className="px-5 py-2.5 mx-auto mt-4 rounded-pill border border-line block bg-surface text-ink text-[13px] font-[650] cursor-pointer hover:bg-pressed">{left > 0 ? 'Show more' : 'Show fewer'}</button>}
+        className="px-4 py-2 mx-auto mt-4 rounded-pill border border-line block bg-surface text-ink text-[13px] font-[650] cursor-pointer hover:bg-pressed">{left > 0 ? 'Show more' : 'Show fewer'}</button>}
       <Method m={ratingsAllTime} lead="Filled dot: the peak. Open dot: now, or the last race. Click a driver for the exact figures and the likely range." notes={[
         ['Drivers without a place', `${data.unranked} drivers with fewer than 25 races are not listed: too few to say how good they were. They count as opponents all the same.`],
         ['Indianapolis 500', 'It counted for the championship from 1950 to 1960, with other drivers and other cars than the rest of the season, so it is left out.']]}/>

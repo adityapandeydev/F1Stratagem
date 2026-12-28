@@ -46,16 +46,16 @@ function Menu({ right, wide, label, children }: { right: boolean; wide?: boolean
   const box = useRef<HTMLDivElement>(null)
   useLeave(box, 'menu')
   useEffect(() => { const el = box.current, on = el?.querySelector<HTMLElement>('[aria-selected=true]'); if (el && on) el.scrollTop = on.offsetTop - el.clientHeight / 2 }, [])
-  return <div ref={box} className={`lx-pop absolute top-[calc(100%_+_8px)] z-30 max-h-[460px] overflow-y-auto rounded-[18px] border border-dialog-line bg-dialog p-3 [box-shadow:0_30px_60px_-20px_#000c] animate-[lx-pop_.18s_ease-out] ${right ? 'right-0' : 'left-0'} ${wide ? 'w-[min(620px,92vw)]' : 'w-[min(560px,92vw)]'} upto-900:inset-x-0 upto-900:w-auto`} role="listbox" aria-label={label}>{children}</div>
+  return <div ref={box} className={`lx-pop absolute top-[calc(100%_+_8px)] z-30 max-h-[460px] overflow-y-auto rounded-2xl border border-dialog-line bg-dialog p-3 [box-shadow:0_30px_60px_-20px_#000c] animate-[lx-pop_.18s_ease-out] ${right ? 'right-0' : 'left-0'} ${wide ? 'w-[min(620px,92vw)]' : 'w-[min(560px,92vw)]'} upto-900:inset-x-0 upto-900:w-auto`} role="listbox" aria-label={label}>{children}</div>
 }
 
-const CELL = 'relative flex min-w-0 items-center gap-3.5 px-5.5 py-3.5 border-r border-line last:border-r-0 upto-900:border-r-0 upto-900:border-b upto-900:last:border-b-0 upto-700:px-4.5'
+const CELL = 'relative flex min-w-0 items-center gap-3 px-6 py-3 border-r border-line last:border-r-0 upto-900:border-r-0 upto-900:border-b upto-900:last:border-b-0 upto-700:px-4'
 const PRESS = 'min-w-0 cursor-pointer rounded-lg hover:text-ink [&:hover_u]:text-ink'
 
 export function Choose({ laps, d, turns, pick }: { laps: Lap[]; d: EventLapExplorer; turns: Turn[]; pick: (k: number, id: string | null) => void }) {
   const chosen = laps.map(l => l.id), ends = laps.map(l => l.t[l.t.length - 1]), order = ends.map((v, k) => [v, k]).sort((a, b) => a[0] - b[0]), [best, next] = order
   const won = laps.map((_, k) => turns.filter(t => t.who === k).length)
-  return <section className={`mb-3.5 grid rounded-[24px] border border-line bg-(image:--glass) upto-900:grid-cols-1 ${laps.length > 2 ? 'min-[901px]:grid-cols-[minmax(0,1fr)_minmax(150px,210px)_minmax(0,1fr)_minmax(0,1fr)]' : 'min-[901px]:grid-cols-[minmax(0,1fr)_minmax(180px,250px)_minmax(0,1fr)_150px]'}`} aria-label="The laps compared">
+  return <section className={`mb-3 grid rounded-3xl border border-line bg-(image:--glass) upto-900:grid-cols-1 ${laps.length > 2 ? 'min-[901px]:grid-cols-[minmax(0,1fr)_minmax(150px,210px)_minmax(0,1fr)_minmax(0,1fr)]' : 'min-[901px]:grid-cols-[minmax(0,1fr)_minmax(180px,250px)_minmax(0,1fr)_150px]'}`} aria-label="The laps compared">
     {laps[0] ? <Cell lap={laps[0]} k={0} d={d} chosen={chosen} pick={pick}/> : <Add k={0} d={d} chosen={chosen} pick={pick}/>}
     <div className={`${CELL} flex-col justify-center gap-0! text-center`}>{next ? <>
       <b className="text-[31px] font-[250] leading-[1.15] tracking-[-.045em] tabular-nums" style={{ color: laps[best[1]].colour }}>{(next[0] - best[0]).toFixed(3)} s</b>
@@ -75,7 +75,7 @@ function Cell({ lap, k, d, chosen, pick }: Side & { lap: Lap }) {
       {people.open && <Drivers k={k} d={d} on={lap.who.driver.number} choose={n => { const id = matchingLap(d.laps, i, n, chosen.filter(c => c !== lap.id)); if (id) pick(k, id); people.setOpen(false) }}/>}</div>
     <div ref={list.root} className="ml-auto flex-none"><button type="button" className={`${PRESS} text-right`} aria-expanded={list.open} aria-label={`${code}, ${lapLabel(i)}, ${lapClock(i.lap_time_s)}: another lap`} onClick={() => list.setOpen(o => !o)}>
       <b className="block text-[27px] font-[270] leading-[1.15] tracking-[-.04em] tabular-nums upto-1100:text-[22px]">{lapClock(i.lap_time_s)}</b>
-      <small className="flex items-center justify-end gap-1.5 text-[11.5px] font-medium text-muted">{i.compound && <span className="-my-1 origin-right scale-75"><Tyre compound={i.compound}/></span>}{flags.map(f => <span key={f} className={'lx-flag f-' + f.toLowerCase()} {...tip(FLAG_NAMES[f])}>{f}</span>)}{lapLabel(i)} <u className="no-underline text-[10px] text-quiet" aria-hidden="true">▾</u></small></button>
+      <small className="flex items-center justify-end gap-2 text-[11.5px] font-medium text-muted">{i.compound && <span className="-my-1 origin-right scale-75"><Tyre compound={i.compound}/></span>}{flags.map(f => <span key={f} className={'lx-flag f-' + f.toLowerCase()} {...tip(FLAG_NAMES[f])}>{f}</span>)}{lapLabel(i)} <u className="no-underline text-[10px] text-quiet" aria-hidden="true">▾</u></small></button>
       {list.open && <Laps lap={lap} k={k} d={d} chosen={chosen} choose={id => { pick(k, id); list.setOpen(false) }}/>}</div>
     {k === 2 && <button type="button" className="absolute -right-2 -top-2 grid size-6 cursor-pointer place-items-center rounded-circle border border-line bg-dialog leading-none text-muted hover:text-ink" aria-label={`Take ${code}'s lap out`} onClick={() => pick(k, null)}>×</button>}
   </div>

@@ -10,15 +10,15 @@ import { control } from './controlApi'
 import { tip } from '../ui/tip'
 
 const ctlError = 'text-[color:var(--error,#f87171)] text-[13px]'
-const ctlEmpty = 'py-7 text-center text-muted'
-const ctlLegendSpan = 'gap-1.5 inline-flex items-center'
+const ctlEmpty = 'py-6 text-center text-muted'
+const ctlLegendSpan = 'gap-2 inline-flex items-center'
 const ctlTableWrap = 'px-(--card-pad) mx-[calc(var(--card-pad)_*_-1)] overflow-x-auto'
 const ctlTable = 'w-full border-collapse text-[13.5px] tabular-nums'
-const ctlDriver = 'gap-2.5 inline-flex items-center font-semibold'
+const ctlDriver = 'gap-2 inline-flex items-center font-semibold'
 const ctlDriverI = 'rounded-[2px] flex-none w-0.75 h-4'
 const ctlInput = 'focus:border-ink focus:[outline:none] placeholder:text-[color:var(--quiet,var(--muted))]'
 const primaryClass = 'border-(color:--tab-ink) bg-transparent bg-(image:--tab-ink) text-tab-ink-text hover:enabled:border-muted'
-const ctlTile = 'px-3.5 py-3 gap-0.5 rounded-xl border border-line bg-surface grid'
+const ctlTile = 'px-3 py-3 gap-0.5 rounded-xl border border-line bg-surface grid'
 const ctlTileB = 'text-[20px] font-bold tabular-nums'
 const ctlFix = 'ml-1.25 size-1.5 rounded-circle inline-block bg-[#f5a524] align-[1px]'
 
@@ -54,13 +54,13 @@ export function RatingsControl() {
   if (seasons.status === 'loading') return <Loading/>
   if (seasons.status === 'error') return <ErrorState message="The ratings could not be loaded." retry={() => location.reload()}/>
   const auto = seasons.data.auto_published_through
-  return <div className="gap-5.5 grid grid-cols-[300px_minmax(0,1fr)] items-start [&&]:upto-1400:grid-cols-[1fr]">
+  return <div className="gap-6 grid grid-cols-[300px_minmax(0,1fr)] items-start [&&]:upto-1400:grid-cols-[1fr]">
     <aside className="ctl-rail top-4 gap-3.5 sticky grid">
       <Card>
-        <div className="px-1.5 gap-2.5 flex items-center justify-between">
+        <div className="px-1.5 gap-2 flex items-center justify-between">
           <p className="eyebrow">Season</p>
           <div className="small p-0.75 gap-0.5 rounded-pill border border-line inline-flex bg-surface" role="group" aria-label="Season">
-            {seasons.data.seasons.map(s => <button className="px-3 py-1.25 rounded-pill text-muted text-[12.5px] font-semibold whitespace-nowrap hover:text-ink aria-pressed:bg-transparent aria-pressed:bg-(image:--tab-ink) aria-pressed:[box-shadow:var(--tab-ink-shadow,none)] [&&]:aria-pressed:text-tab-ink-text" key={s} type="button" aria-pressed={s === y} onClick={() => { setSeason(s); setRound(null) }}>{s}</button>)}
+            {seasons.data.seasons.map(s => <button className="px-3 py-1 rounded-pill text-muted text-[12.5px] font-semibold whitespace-nowrap hover:text-ink aria-pressed:bg-transparent aria-pressed:bg-(image:--tab-ink) aria-pressed:[box-shadow:var(--tab-ink-shadow,none)] [&&]:aria-pressed:text-tab-ink-text" key={s} type="button" aria-pressed={s === y} onClick={() => { setSeason(s); setRound(null) }}>{s}</button>)}
           </div>
         </div>
         {y != null && <p className="ctl-hint" style={{ marginTop: 10 }}>{y <= auto
@@ -68,14 +68,14 @@ export function RatingsControl() {
           : 'A race reaches the site once you approve it, or by itself five days after the race.'}</p>}
         {data.status === 'loading' ? <Loading/> : data.status === 'error' ? <p className={`ctl-error ${ctlError}`}>Could not load the races.</p>
           : !races.length ? <p className={ctlEmpty}>No race of {y} is rated yet.</p>
-          : <ul className="mt-1 overflow-y-auto max-h-[calc(100vh_-_230px)] [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] upto-1400:gap-x-1.5 upto-1400:gap-y-0.5 upto-1400:grid upto-1400:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]">{races.map(x => { const st = raceState(x)
-            return <li key={x.round}><button className="px-2.5 gap-2 rounded-[10px] w-full h-(--row) grid grid-cols-[34px_minmax(0,1fr)_auto] items-center text-ink text-left relative hover:bg-[color:var(--surface-hover,var(--surface))] [&&]:aria-current:bg-[color:var(--surface-2,var(--surface))] aria-current:before:left-0 aria-current:before:inset-y-2.5 aria-current:before:rounded-[2px] aria-current:before:w-0.75 aria-current:before:absolute aria-current:before:bg-ink aria-current:before:content-['']" type="button" aria-current={view === 'race' && x.round === r} onClick={() => { setRound(x.round); setView('race') }}
+          : <ul className="mt-1 overflow-y-auto max-h-[calc(100vh_-_230px)] [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] upto-1400:gap-x-2 upto-1400:gap-y-0.5 upto-1400:grid upto-1400:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]">{races.map(x => { const st = raceState(x)
+            return <li key={x.round}><button className="px-2.5 gap-2 rounded-lg w-full h-(--row) grid grid-cols-[34px_minmax(0,1fr)_auto] items-center text-ink text-left relative hover:bg-[color:var(--surface-hover,var(--surface))] [&&]:aria-current:bg-[color:var(--surface-2,var(--surface))] aria-current:before:left-0 aria-current:before:inset-y-2.5 aria-current:before:rounded-[2px] aria-current:before:w-0.75 aria-current:before:absolute aria-current:before:bg-ink aria-current:before:content-['']" type="button" aria-current={view === 'race' && x.round === r} onClick={() => { setRound(x.round); setView('race') }}
               {...tip({ who: x.name, side: st.text, rows: [x.reviews > 0 && ['Reviews', x.reviews] as const, x.to_review > 0 && ['To explain', x.to_review] as const].filter(r => !!r) })}>
               <span className="text-muted text-[12px] font-bold tabular-nums">R{x.round}</span><span className="truncate text-[13.5px]">{x.name.replace(' Grand Prix', '')}</span>
               <span className="gap-2 inline-flex items-center text-muted text-[12px] tabular-nums">{x.to_review > 0 && <span className="px-1.5 py-px rounded-pill border border-[#f5a524] text-[11px] font-bold text-[#f5a524]">{x.to_review}?</span>}{x.reviews > 0 && <span className="px-1.5 py-px rounded-pill border border-line text-[11px] font-bold text-ink">{x.reviews}</span>}{day(x.date)}<i className={'ctl-dot ' + st.dot}/></span>
             </button></li> })}</ul>}
         <div className="px-1.5 pt-2 gap-3 flex flex-wrap text-muted text-[11.5px]"><span className={ctlLegendSpan}><i className="ctl-dot on"/>On the site</span><span className={ctlLegendSpan}><i className="ctl-dot warn"/>To review</span>
-          <span className={ctlLegendSpan}><b className="px-1.25 rounded-pill border border-line inline-grid items-center justify-items-center min-w-4.5 h-4 text-ink text-[10.5px] font-bold">1</b>reviewed</span></div>
+          <span className={ctlLegendSpan}><b className="px-1 rounded-pill border border-line inline-grid items-center justify-items-center min-w-4.5 h-4 text-ink text-[10.5px] font-bold">1</b>reviewed</span></div>
       </Card>
     </aside>
     <section>
@@ -132,7 +132,7 @@ function RaceReview({ season, round, onSeason, onChange }: { season: number; rou
   const r = data.race
   const st = raceState(r)
   return <Card>
-    <div className="mb-4.5 gap-4 flex items-start justify-between flex-wrap">
+    <div className="mb-4 gap-4 flex items-start justify-between flex-wrap">
       <div>
         <p className="eyebrow">Round {r.round} · {day(r.date)} {season}</p>
         <h2 className="mt-1 text-[22px] font-bold tracking-[-.015em]">{r.name}</h2>
@@ -149,7 +149,7 @@ function RaceReview({ season, round, onSeason, onChange }: { season: number; rou
         <button type="button" className="ctl-btn ghost bg-transparent" onClick={onSeason}>Season</button>
       </div>
     </div>
-    <div className="mb-4.5 gap-2.5 grid grid-cols-4 [&&]:upto-700:grid-cols-2">
+    <div className="mb-4 gap-2 grid grid-cols-4 [&&]:upto-700:grid-cols-2">
       <div className={ctlTile}><b className={ctlTileB}>{r.rated}</b><span className="text-muted text-[12px]">rated</span></div>
       <div className={ctlTile}><b className={ctlTileB}>{r.not_rated}</b><span className="text-muted text-[12px]">did not finish (not rated)</span></div>
       <div className={ctlTile}><b className={ctlTileB}>{r.reviews}{r.to_review > 0 && <span className="text-[#f5a524]"> · {r.to_review} open</span>}</b><span className="text-muted text-[12px]">your reviews{r.to_review > 0 && ' · no qualifying time: why?'}</span></div>
@@ -202,7 +202,7 @@ function DriveRow({ x, season, rules, open, busy, toggle, save }: {
         {x.reviews.length > 0 && <small className="block text-muted text-[11px] leading-[1.2]">computed {fmt(x.computed.overall, 2)}</small>}</td>
       {cats.map(([k]) => { const c = shown(k)
         return <td key={k} className="num" {...tip(c?.review ? { who: reasonName(c.review.reason), text: c.review.note } : c?.detail)}>{fmt(c?.score)}{c?.review && <i className={ctlFix}/>}</td> })}
-      <td className="w-[1%] text-right"><button type="button" className={'ctl-btn small px-2.75 py-0 rounded-lg text-[12.5px] h-7.5 [&.ghost]:bg-transparent' + (open ? '' : ' ghost')} onClick={toggle}>{open ? 'Close' : 'Review'}</button></td>
+      <td className="w-[1%] text-right"><button type="button" className={'ctl-btn small px-3 py-0 rounded-lg text-[12.5px] h-7.5 [&.ghost]:bg-transparent' + (open ? '' : ' ghost')} onClick={toggle}>{open ? 'Close' : 'Review'}</button></td>
     </tr>
     {open && <tr className="ctl-editor"><td colSpan={3 + cats.length}>
       <div className="gap-3 grid">
@@ -211,11 +211,11 @@ function DriveRow({ x, season, rules, open, busy, toggle, save }: {
             {longName[k]}{of(k) && <i className={ctlFix}/>}</button>)}</div>
         <div className="gap-2 flex flex-wrap" role="group" aria-label="Reason">{REASONS.filter(([r]) => overall ? r === 'custom' : r !== 'own_mistake' || draft.category === 'qualifying').map(([r, name, does]) =>
           <button key={r} type="button" aria-pressed={draft.reason === r} onClick={() => set({ reason: r, ...(r === 'custom' ? {} : { score: '' }) })}
-            className={`px-3.5 py-2 rounded-xl border text-left text-[13px] font-semibold ${r === 'custom' ? 'border-[rgb(242_169_0/55%)]' : 'border-line'} bg-surface hover:bg-surface-hover aria-pressed:bg-surface-2 aria-pressed:border-ink`}>
+            className={`px-3 py-2 rounded-xl border text-left text-[13px] font-semibold ${r === 'custom' ? 'border-[rgb(242_169_0/55%)]' : 'border-line'} bg-surface hover:bg-surface-hover aria-pressed:bg-surface-2 aria-pressed:border-ink`}>
             {name}<small className="block text-muted text-[11.5px] font-medium">{does === 'neutral' ? `counts as the average drive (${fmt(neutral)})` : does === 'own' ? `counts as a clear mistake (${fmt(rule?.own_mistake)})` : 'only with a strong reason'}</small></button>)}</div>
-        <div className="gap-2.5 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-end [&&]:upto-700:grid-cols-[minmax(0,1fr)]">
-          {custom && <label className="gap-1.25 grid text-ink text-[11.5px] font-semibold w-32">{overall ? 'Race rating (0-9.9)' : 'Score (0-150)'}<input className={`ctl-input ${ctlInput}`} inputMode="decimal" value={draft.score} placeholder={overall ? fmt(x.computed.overall, 2) : fmt(x.computed.categories?.[draft.category])} onChange={e => set({ score: e.target.value })}/></label>}
-          <label className={`gap-1.25 grid text-[11.5px] font-semibold ${custom ? 'text-[#f5a524]' : 'text-muted col-span-2 upto-700:col-span-1'}`}>{custom ? 'Why (required, highlighted under the ! of this race)' : 'Note (shown under the ! of this race)'}<input className={`ctl-input ${ctlInput}`} value={draft.note} maxLength={500} onChange={e => set({ note: e.target.value })}/></label>
+        <div className="gap-2 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-end [&&]:upto-700:grid-cols-[minmax(0,1fr)]">
+          {custom && <label className="gap-1 grid text-ink text-[11.5px] font-semibold w-32">{overall ? 'Race rating (0-9.9)' : 'Score (0-150)'}<input className={`ctl-input ${ctlInput}`} inputMode="decimal" value={draft.score} placeholder={overall ? fmt(x.computed.overall, 2) : fmt(x.computed.categories?.[draft.category])} onChange={e => set({ score: e.target.value })}/></label>}
+          <label className={`gap-1 grid text-[11.5px] font-semibold ${custom ? 'text-[#f5a524]' : 'text-muted col-span-2 upto-700:col-span-1'}`}>{custom ? 'Why (required, highlighted under the ! of this race)' : 'Note (shown under the ! of this race)'}<input className={`ctl-input ${ctlInput}`} value={draft.note} maxLength={500} onChange={e => set({ note: e.target.value })}/></label>
           {of(draft.category) && <button type="button" className="ctl-btn" disabled={busy} onClick={async () => { if (await save(draft.category, '', null, '')) setDraft({ category: draft.category, reason: '', score: '', note: '' }) }}>Take back</button>}
           <button type="button" className={`ctl-btn ${primaryClass}`} disabled={busy || !!problem} {...tip(!!problem && { who: 'Cannot save yet', why: problem })} onClick={() => save(draft.category, draft.reason, custom ? value : null, draft.note)}>Save</button>
         </div>

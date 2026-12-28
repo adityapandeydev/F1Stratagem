@@ -29,16 +29,16 @@ import { sheet } from '../share/sheet'
 import { traitTable } from './tables'
 import { surname } from './picked'
 
-const swapWho = 'gap-2.5 flex items-center flex-wrap'
-const swapPick = 'px-6 py-5 gap-4.5 rounded-[22px] border border-[color-mix(in_srgb,var(--series,var(--line))_50%,var(--line))] relative flex items-center min-w-0 bg-transparent bg-[linear-gradient(135deg,color-mix(in_srgb,var(--series,transparent)_14%,transparent),var(--surface))]'
+const swapWho = 'gap-2 flex items-center flex-wrap'
+const swapPick = 'px-6 py-4 gap-4 rounded-3xl border border-[color-mix(in_srgb,var(--series,var(--line))_50%,var(--line))] relative flex items-center min-w-0 bg-transparent bg-[linear-gradient(135deg,color-mix(in_srgb,var(--series,transparent)_14%,transparent),var(--surface))]'
 const swapNumber = 'text-(color:--series) text-[60px] font-extralight leading-none tabular-nums'
 const swapArrow = 'size-15 rounded-circle border border-line self-center grid items-center justify-items-center bg-surface text-[22px] font-semibold [box-shadow:0_0_44px_-8px_#8a5cff90]'
-const swapMain = 'gap-5 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-stretch [&.stale]:opacity-55 [&.stale]:transition-[opacity] [&.stale]:duration-200 [&&]:upto-1180:grid-cols-[minmax(0,1fr)]'
-const swapKinds = 'gap-2.5 flex items-center flex-wrap justify-end'
-const swapTile = 'px-4.5 py-4 gap-1.5 rounded-2xl border border-line border-dashed grid content-start bg-transparent'
+const swapMain = 'gap-6 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-stretch [&.stale]:opacity-55 [&.stale]:transition-[opacity] [&.stale]:duration-200 [&&]:upto-1180:grid-cols-[minmax(0,1fr)]'
+const swapKinds = 'gap-2 flex items-center flex-wrap justify-end'
+const swapTile = 'px-4 py-4 gap-2 rounded-2xl border border-line border-dashed grid content-start bg-transparent'
 const swapTileB = 'text-[30px] font-bold tabular-nums tracking-[-.01em] text-quiet'
 const swapTileSmall = 'text-muted text-[12px] leading-[1.45]'
-const paceChip = 'px-3.5 py-1.75 ml-auto rounded-[99px] border border-line text-muted text-[12.5px] whitespace-nowrap'
+const paceChip = 'px-3 py-2 ml-auto rounded-[99px] border border-line text-muted text-[12.5px] whitespace-nowrap'
 const swapVsB = 'text-[30px] font-[650] tabular-nums tracking-[-.01em] [&.good]:text-(color:--personal) [&&]:[&.bad]:text-error'
 
 /* Driver swap: any driver-season in any car-season (the car's measured pace with its driver taken out, the driver's skill put
@@ -197,7 +197,7 @@ function Swap({ year, round, opts, people, search, set }: {
   if (!car) return <Card className="champ-full"><Empty>No cars with measured pace in {year} yet.</Empty></Card>
   const s = swap.status === 'ok' ? swap.data : null
   return <>
-    <section className="swap-bar gap-4.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,.82fr)] items-stretch [&&]:upto-1180:grid-cols-[minmax(0,1fr)]" aria-label="The swap">
+    <section className="swap-bar gap-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,.82fr)] items-stretch [&&]:upto-1180:grid-cols-[minmax(0,1fr)]" aria-label="The swap">
       <div className={`swap-pick swap-driver tint ${swapPick}`} style={colour(driver?.team.name, from)}>
         <span className={swapNumber} aria-hidden="true">{driver?.number ?? '—'}</span>
         <div className="gap-1 grid min-w-0">
@@ -218,7 +218,7 @@ function Swap({ year, round, opts, people, search, set }: {
             ? ` (${basisWord(opts.order_basis)})` : ''}</small>
         </div>
       </div>
-      <div className="swap-pick px-6 py-5 gap-3 rounded-[22px] border border-[color-mix(in_srgb,var(--series,var(--line))_50%,var(--line))] relative flex items-stretch min-w-0 bg-transparent bg-[linear-gradient(135deg,color-mix(in_srgb,var(--series,transparent)_14%,transparent),var(--surface))] flex-col justify-between">
+      <div className="swap-pick px-6 py-4 gap-3 rounded-3xl border border-[color-mix(in_srgb,var(--series,var(--line))_50%,var(--line))] relative flex items-stretch min-w-0 bg-transparent bg-[linear-gradient(135deg,color-mix(in_srgb,var(--series,transparent)_14%,transparent),var(--surface))] flex-col justify-between">
         <p className="eyebrow">Replacing</p>
         <div className="gap-1 grid min-w-0 items-center flex-wrap">
           {car.seats.length > 1
@@ -320,7 +320,7 @@ function SimulatedTiles({ sim, round, visitor }: { sim: Simulated<DriverSwapSimu
   const gain = own?.average_finish != null && seat.average_finish != null ? own.average_finish - seat.average_finish : null
   // a driver of another season is set against the driver replaced, by name
   const really = real && visitor ? `${surname(real.driver.name)} really` : 'really'
-  const tile = (label: string, big: string, small: ReactNode) => <div className="swap-tile px-4.5 py-4 gap-1.5 rounded-2xl border border-line grid content-start bg-surface">
+  const tile = (label: string, big: string, small: ReactNode) => <div className="swap-tile px-4 py-4 gap-2 rounded-2xl border border-line grid content-start bg-surface">
     <p className="eyebrow">{label}</p><b className="text-[30px] font-bold tabular-nums tracking-[-.01em]">{big}</b><small className={swapTileSmall}>{small}</small></div>
   return <div className={row}>
     {tile('Average finish', seat.average_finish == null ? '—' : `P${seat.average_finish.toFixed(1)}`, gain == null || own?.average_finish == null ? 'when classified'
@@ -337,7 +337,7 @@ function PlaceTile({ label, p }: { label: string; p: SwapPace }) {
   const avg = meanPlace(placeChances(p.pace_pct, p.sd_pct, p.grid_pct))
   // like with like: his central place in the car against his measured place in his own car
   const diff = p.own ? p.own.rank - p.rank : 0
-  return <div className="swap-tile px-4.5 py-4 gap-1.5 rounded-2xl border border-line grid content-start bg-surface">
+  return <div className="swap-tile px-4 py-4 gap-2 rounded-2xl border border-line grid content-start bg-surface">
     <p className="eyebrow">{label}</p>
     <b className="text-[30px] font-bold tabular-nums tracking-[-.01em]">P{p.rank}</b>
     <small className={swapTileSmall}>P{p.rank_best}–P{p.rank_worst} of {p.field} · average P{avg.toFixed(1)}{p.own && <> · {diff !== 0
@@ -373,11 +373,11 @@ function PlaceChart({ mine, own, out, car, from, said, aria, rise }: { mine: num
   const band = (W - L - R) / n, bw = Math.min(band * .58, 26)
   const y = (v: number) => T + (H - T - B) * (1 - v / top)
   const at = (v?: number) => v == null ? '—' : chance(v)
-  return <div className="tint px-4 pt-4 pb-2 gap-2 rounded-[18px] border border-line grid bg-surface-2" style={colour(car.team, car.season)}>
-    <div className="swap-legend gap-4.5 flex items-center flex-wrap text-muted text-[12.5px]">
+  return <div className="tint px-4 pt-4 pb-2 gap-2 rounded-2xl border border-line grid bg-surface-2" style={colour(car.team, car.season)}>
+    <div className="swap-legend gap-4 flex items-center flex-wrap text-muted text-[12.5px]">
       <span className="tint"><i className="size-2.75 rounded-[3px] bg-(color:--series)"/>in the {car.name}</span>
       {from && own && <span className="tint" style={colour(from.team, from.season)}><i className="ring size-2.75 rounded-[3px]"/>in {from.name}</span>}
-      <span className="px-3 py-1.5 ml-auto rounded-[10px] border border-line text-muted" aria-live="polite">{hover == null ? said
+      <span className="px-3 py-1.5 ml-auto rounded-lg border border-line text-muted" aria-live="polite">{hover == null ? said
         : <>{name(hover)}: <b className="text-ink tabular-nums">{at(a(hover))}</b> in the {car.name}{from && own && <> · <b className="text-ink tabular-nums">{at(b(hover))}</b> in {from.name}</>}</>}</span>
     </div>
     <svg viewBox={`0 0 ${W} ${H}`} className={`swap-svg overflow-visible w-full h-auto ${rise ? 'swap-rise' : ''}`} role="img"
@@ -415,7 +415,7 @@ const traitWord: Record<string, (v: number) => string> = {
 
 /** One trait's bar: its place among the season's drivers, the middle of the grid marked. */
 function TraitBar({ t }: { t: Trait }) {
-  if (t.rank == null || t.value == null) return <span className="off px-2.5 rounded-sm border border-line border-dashed relative h-5.5 bg-transparent flex items-center first:text-quiet" {...tip(t.reason ? { who: 'No figure', why: t.reason } : null)}><small className="truncate text-quiet text-[11.5px]">{t.reason}</small></span>
+  if (t.rank == null || t.value == null) return <span className="off px-2 rounded-sm border border-line border-dashed relative h-5.5 bg-transparent flex items-center first:text-quiet" {...tip(t.reason ? { who: 'No figure', why: t.reason } : null)}><small className="truncate text-quiet text-[11.5px]">{t.reason}</small></span>
   const share = t.of > 1 ? (t.of - t.rank) / (t.of - 1) : .5
   return <span className="rounded-sm relative h-2 bg-surface-hover" {...tip({ big: `${ord(t.rank)} of ${t.of}`, say: traitWord[t.key]?.(t.value) ?? String(t.value), foot: `${t.sessions} ${t.key === 'wet' ? 'comparisons' : 'races'}` })}>
     <i className="brings-fill" style={{ width: `${Math.max(share, .03) * 100}%` }}/><i className="left-[50%] -inset-y-1 rounded-[1px] absolute w-0.5 bg-ink opacity-55"/>
@@ -430,15 +430,15 @@ function BringsCard({ s }: { s: DriverSwap }) {
   const same = s.driver.driver.id === s.replacing.id && s.driver.season === s.season
   return <Card className="swap-card" eyebrow="Why" title="What he brings" table={traitTable([...s.brings.map(t => ({ label: t.label, driver: s.driver.driver.name, season: s.driver.season, t })), ...s.replaced.map(t => ({ label: t.label, driver: s.replacing.name, season: s.season, t }))])} actions={<span className={paceChip}>vs the {s.driver.season} grid</span>}>
     <ul className="gap-0.5 grid">
-      {s.brings.map(t => <li key={t.key} className={`py-2.25 gap-3.5 grid grid-cols-[132px_minmax(0,1fr)_72px] items-center text-[14px] [&&]:upto-640:grid-cols-[110px_minmax(0,1fr)_60px] ${t.value == null ? 'off' : undefined}`}>
+      {s.brings.map(t => <li key={t.key} className={`py-2 gap-3 grid grid-cols-[132px_minmax(0,1fr)_72px] items-center text-[14px] [&&]:upto-640:grid-cols-[110px_minmax(0,1fr)_60px] ${t.value == null ? 'off' : undefined}`}>
         <span className="[.off>&]:first:text-quiet">{t.label}</span>
         <TraitBar t={t}/>
         <span className="text-right text-muted text-[12.5px] tabular-nums whitespace-nowrap [.off>&]:first:text-quiet">{t.rank != null ? <>{ord(t.rank)}<small className="text-quiet text-[11px]"> of {t.of}</small></> : '—'}</span>
       </li>)}
     </ul>
-    <div className="swap-vs-wrap pt-4.5 gap-3.5 border-t border-t-line grid">
+    <div className="swap-vs-wrap pt-4 gap-3 border-t border-t-line grid">
       <p className="eyebrow">Compared with the driver he replaces</p>
-      {same ? <p className="swap-note">The same driver: the car's own pace, as measured.</p> : <div className="gap-x-7.5 gap-y-4.5 flex flex-wrap">
+      {same ? <p className="swap-note">The same driver: the car's own pace, as measured.</p> : <div className="gap-x-8 gap-y-4 flex flex-wrap">
         <DeltaFigure p={d} label={`race pace vs ${rep}`}/>
         <DeltaFigure p={q} label={`qualifying vs ${rep}`}/>
         {sx != null && sd != null && <div className="gap-0.5 grid">
@@ -480,11 +480,11 @@ function Chain({ chain }: { chain: ChainStep[] }) {
     title={`${first.driver.name} ${first.season} to ${last.driver.name} ${last.season}`}>
     <p className="swap-note">Two drivers who never shared a car are compared through drivers who did. This is the shortest way from one to the other;
       the skill uses every teammate there was. Every step adds uncertainty, so a longer chain gives a wider range.</p>
-    <ol className="mt-3.5 grid">
+    <ol className="mt-3 grid">
       {chain.map((c, i) => <li key={i} className="tint grid" style={colour(c.team?.name, c.season)}>
-        {i > 0 && <span className="pl-4.5 py-1.75 ml-3.75 border-l-2 border-l-line border-dashed relative text-quiet text-[12px]">{c.link === 'teammates'
+        {i > 0 && <span className="pl-4.5 py-2 ml-3.75 border-l-2 border-l-line border-dashed relative text-quiet text-[12px]">{c.link === 'teammates'
           ? <>teammates in {c.season} · <b className="text-ink font-semibold">{c.comparisons}</b> races compared</> : <>same driver, {c.season > chain[i - 1].season ? 'next' : 'previous'} season</>}</span>}
-        <span className="px-3.5 py-2.25 gap-2.5 rounded-xl border border-line grid grid-cols-[4px_auto_auto_1fr] items-baseline bg-surface text-[14px]"><i className="rounded-[2px] self-stretch bg-(color:--series)"/><b>{c.driver.name}</b><span className="text-muted tabular-nums">{c.season}</span><small className="justify-self-end text-quiet text-[12px]">{c.team ? teamName(c.team.name, c.season) : ''}</small></span>
+        <span className="px-3 py-2 gap-2 rounded-xl border border-line grid grid-cols-[4px_auto_auto_1fr] items-baseline bg-surface text-[14px]"><i className="rounded-[2px] self-stretch bg-(color:--series)"/><b>{c.driver.name}</b><span className="text-muted tabular-nums">{c.season}</span><small className="justify-self-end text-quiet text-[12px]">{c.team ? teamName(c.team.name, c.season) : ''}</small></span>
       </li>)}
     </ol>
   </InfoDialog>
@@ -580,7 +580,7 @@ function MatrixCard({ state, sim, year, round, selected, open }: {
           </tr>)}</tbody>
         </table>
       </div></>}
-    <div className="gap-x-4.5 gap-y-2.5 flex flex-wrap items-center text-muted text-[12px] leading-[1.5]">
+    <div className="gap-x-4 gap-y-2 flex flex-wrap items-center text-muted text-[12px] leading-[1.5]">
       <span><i className="own mr-1.75 size-3.25 rounded-sm inline-block align-[-2px] [outline:1.5px_dashed_var(--muted)] -outline-offset-2"/>their own car</span><span><i className="sel mr-1.75 size-3.25 rounded-sm inline-block align-[-2px] [outline:2.5px_solid_var(--text)] -outline-offset-2"/>selected</span>
       {isSim ? <span>{sim.data && <>{round ? `Round ${round}` : `Over ${sim.data.races} races`}{!round && year === new Date().getFullYear() ? ` up to round ${Number(sim.data.as_of_event.slice(5))}` : ''}, {sim.data.draws.toLocaleString('en')} simulated seasons for every square. </>}
         A theoretical what-if: the driver takes the place of the car's lead driver (the most measured races in it, then qualifyings, then the fewer points), who takes the driver's own car in exchange; the skill is carried over in full. Rose: the worse end of all squares; purple outline: the best driver in that car.

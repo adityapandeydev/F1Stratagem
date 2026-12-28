@@ -30,7 +30,7 @@ export function DriverHistory() {
     <header className="-mt-1.5">
       <p className="eyebrow"><Link to="/history/drivers" className="hover:text-ink">History · Drivers</Link></p>
       <h1 className="text-[clamp(40px,5vw,78px)] font-[760] tracking-[-.045em] leading-[.95] text-ink" id="driver-title">{d?.driver.name ?? (one.status === 'loading' ? '…' : 'Driver')}</h1>
-      {d && <p className="mt-2.5 text-muted text-[15px]">{first === last ? first : `${first}–${last}`} · {d.seasons.length} season{d.seasons.length > 1 ? 's' : ''} · last with {d.last_team.name}</p>}
+      {d && <p className="mt-2 text-muted text-[15px]">{first === last ? first : `${first}–${last}`} · {d.seasons.length} season{d.seasons.length > 1 ? 's' : ''} · last with {d.last_team.name}</p>}
     </header>
     {one.status === 'loading' || all.status === 'loading' ? <Frames of="driver"/>
       : one.status === 'error' ? <ErrorState message="This driver could not be found." retry={() => location.reload()}/>

@@ -33,16 +33,16 @@ export function EveryRace({ d, year, races }: { d: SeasonRaceEvents; year: numbe
   return <Card className={`champ-full ${TONES}`} eyebrow={`${year} season · ${count(d.races.length - sprints, 'Grand Prix', 'Grands Prix')}${sprints ? ` and ${count(sprints, 'sprint')}` : ''}`} title="Every race"
     actions={<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}
     table={view === 'Chart' ? sheet(d.races, { Round: r => r.round, Race: name, Session: r => r.session, Passes: r => r.passes, 'Safety cars': r => r.sc, 'Virtual safety cars': r => r.vsc, 'Red flags': r => r.red, 'Did not finish': r => r.dnf }) : undefined}>
-    <div className="mb-7 gap-3 grid grid-cols-4 upto-900:grid-cols-2">
+    <div className="mb-6 gap-3 grid grid-cols-4 upto-900:grid-cols-2">
       <Tile label="Most passes" big={p?.most.passes ?? '–'} tone={GOLD} say={p ? name(p.most) : 'no Grand Prix yet'} drawing={p?.most.drawing}/>
       <Tile label="Fewest passes" big={p?.fewest.passes ?? '–'} tone="var(--blue)" say={p ? name(p.fewest) : 'no Grand Prix yet'} drawing={p?.fewest.drawing}/>
       <Tile label="Most interrupted" big={interrupted ? code(interrupted) : '–'} tone="var(--sc)" say={interrupted ? list(halts(interrupted)) + (interrupted.session === 'sprint' ? ', in the sprint' : '') : 'no race was interrupted'}/>
       <Tile label="Most cars out" big={out?.dnf ?? '–'} tone="var(--worse)" say={out ? full(out) : 'every car finished'}/>
     </div>
-    {view === 'Table' ? <Table races={d.races} full={full} top={top}/> : phone ? <ol className="gap-1.5 grid">
+    {view === 'Table' ? <Table races={d.races} full={full} top={top}/> : phone ? <ol className="gap-2 grid">
       {d.races.map(r => <li key={r.event_key + r.session}><Open year={year} r={r} label={full(r)} className="gap-2 grid grid-cols-[50px_minmax(0,1fr)_64px_58px] items-center min-h-8" {...about(r)}>
         <span className={`text-[12px] font-bold leading-[1.1] ${r.session === 'sprint' ? 'text-muted' : ''}`}>{code(r)}{r.session === 'sprint' && <small className="block text-[10px] font-medium">sprint</small>}</span>
-        <span className="gap-1.5 flex items-center"><i className={`h-4 rounded-[5px] ${column(r)}`} style={{ width: `${Math.max(2, r.passes / top * 78)}%`, ...best(r) && { background: GOLD } }}/><b className="text-[12px] tabular-nums">{r.passes}</b></span>
+        <span className="gap-2 flex items-center"><i className={`h-4 rounded-[5px] ${column(r)}`} style={{ width: `${Math.max(2, r.passes / top * 78)}%`, ...best(r) && { background: GOLD } }}/><b className="text-[12px] tabular-nums">{r.passes}</b></span>
         <span className="gap-0.5 flex flex-wrap">{FLAGS.flatMap(([k, , , fill]) => Array.from({ length: r[k] }, (_, i) => <i key={k + i} className="w-2 h-3.5 rounded-[3px]" style={{ background: fill }}/>))}</span>
         <small className="text-right text-[11.5px] text-muted tabular-nums">{r.dnf ? `${r.dnf} out` : '–'}</small></Open></li>)}</ol>
       : <div className="overflow-x-auto pt-1"><div className="grid" style={{ gridTemplateColumns: `112px repeat(${d.races.length}, minmax(34px, 1fr))` }}>
@@ -51,8 +51,8 @@ export function EveryRace({ d, year, races }: { d: SeasonRaceEvents; year: numbe
         <div className="relative grid grid-cols-subgrid" style={{ gridColumn: `2 / span ${d.races.length}` }}>
           {p && <i className="absolute inset-x-0 z-1 border-t border-dashed border-quiet opacity-70 pointer-events-none" style={{ top: 24 + HIGH - p.average / top * HIGH }}/>}
           {d.races.map(r => { const sprint = r.session === 'sprint'
-            return <Open key={r.event_key + r.session} year={year} r={r} label={full(r)} className="min-w-0 rounded-[14px] pb-2 transition-colors duration-200 hover:bg-surface-hover" {...about(r)}>
-              <span className="relative flex flex-col justify-end items-center" style={{ height: HIGH + 24 }}><b className="relative z-2 mb-1 text-[12.5px] tabular-nums leading-[1.3]">{r.passes}</b><i className={`rounded-[7px] ${sprint ? 'w-1/2' : 'w-3/4'} ${column(r)}`} style={{ height: Math.max(3, r.passes / top * HIGH), ...best(r) && { background: GOLD } }}/></span>
+            return <Open key={r.event_key + r.session} year={year} r={r} label={full(r)} className="min-w-0 rounded-xl pb-2 transition-colors duration-200 hover:bg-surface-hover" {...about(r)}>
+              <span className="relative flex flex-col justify-end items-center" style={{ height: HIGH + 24 }}><b className="relative z-2 mb-1 text-[12.5px] tabular-nums leading-[1.3]">{r.passes}</b><i className={`rounded-lg ${sprint ? 'w-1/2' : 'w-3/4'} ${column(r)}`} style={{ height: Math.max(3, r.passes / top * HIGH), ...best(r) && { background: GOLD } }}/></span>
               <span className={`h-11 pt-2 block text-center text-[11.5px] leading-[1.15] font-bold ${sprint ? 'text-muted' : ''}`}>{code(r)}{sprint && <small className="block text-[10.5px] font-medium">sprint</small>}</span>
               {FLAGS.map(([k, , , fill]) => <span key={k} className="h-6.5 gap-0.75 flex justify-center items-center">{r[k] ? Array.from({ length: r[k] }, (_, i) => <i key={i} className="flex-[0_1_9px] h-4 rounded-[3px]" style={{ background: fill }}/>) : <i className="size-0.75 rounded-circle bg-quiet opacity-60"/>}</span>)}
               <span className="mt-3 gap-1 grid justify-items-center">{Array.from({ length: r.dnf }, (_, i) => <i key={i} className="w-3/5 h-2.25 rounded-[4px] bg-[color-mix(in_srgb,var(--worse)_90%,transparent)]" style={{ opacity: Math.max(.35, 1 - i * .08) }}/>)}<b className={`text-[12.5px] tabular-nums ${r.dnf ? '' : 'text-quiet font-medium'}`}>{r.dnf || '–'}</b></span></Open> })}</div></div></div>}

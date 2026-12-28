@@ -114,7 +114,7 @@ export function LapExplorerPage() {
         <p className="eyebrow">{title}{shown.length ? ` · ${shown.map(x => SESSION_NAMES[x]).join(' against ')}` : ''}</p>
         <h1 id="lx-title">Lap explorer</h1>
       </div>
-      <div className="lx-pickers gap-2.5 flex items-end flex-nowrap upto-560:flex-wrap">
+      <div className="lx-pickers gap-2 flex items-end flex-nowrap upto-560:flex-wrap">
         <span className="lx-season"><ChampionshipPicker docked={false} label="Season" caption={String(season ?? '')} value={String(season ?? '')} options={seasonOptions}
           onChange={y => setSearch(new URLSearchParams({ y }), { replace: true })}/></span>
         <ChampionshipPicker docked={false} label="Weekend" caption={d ? `R${d.event.round} · ${d.event.name.replace(' Grand Prix', '')}` : 'Pick a weekend'}
@@ -184,9 +184,9 @@ function Explorer({ d, laps, colours, map, length, lines, setLap, loading, error
       <div className="mt-6 grid gap-6">
         {cards}
         <Card eyebrow={`Telemetry · ${versus(laps)}`} title="Speed, pedals, gear and the gap" table={false}
-          actions={<div className="flex flex-wrap justify-end gap-2.5"><Choice label="Horizontal axis" value={axis} change={setAxis} items={[['distance', 'Distance'], ['time', 'Time']]}/>
+          actions={<div className="flex flex-wrap justify-end gap-2"><Choice label="Horizontal axis" value={axis} change={setAxis} items={[['distance', 'Distance'], ['time', 'Time']]}/>
             <Choice label="Laps" value={stacked} change={setStacked} items={[[false, 'Overlay'], [true, 'Stacked']]}/></div>}>
-          <div className="px-2 pt-2.5 pb-1 rounded-[18px] bg-(color:--map-bg)"><Telemetry laps={laps} length={length} turns={turns} axis={axis} stacked={stacked} t={t} onScrub={v => { setPlaying(false); setT(v) }}/></div>
+          <div className="px-2 pt-2 pb-1 rounded-2xl bg-(color:--map-bg)"><Telemetry laps={laps} length={length} turns={turns} axis={axis} stacked={stacked} t={t} onScrub={v => { setPlaying(false); setT(v) }}/></div>
           <p className="pace-legend">{laps.map((l, k) => <span className="mr-4.5" key={k}><i className="mr-1.5 inline-block align-[-1px]" style={{ background: l.colour }}/>{l.who.driver.code} · {lapLabel(l.info)} · {lapClock(l.info.lap_time_s)}</span>)}</p>
           <Method m={lapsMethod} lead="Drag anywhere on the graph: the cars above follow."/>
         </Card>
@@ -197,7 +197,7 @@ function Explorer({ d, laps, colours, map, length, lines, setLap, loading, error
 const NONE: Turn[] = []
 const versus = (laps: Lap[]) => laps.map((_, k) => who(laps, k)).join(' against ')
 
-const ROW = 'grid items-center gap-3.5 border-t border-line min-h-12.5 text-[14px]'
+const ROW = 'grid items-center gap-3 border-t border-line min-h-12.5 text-[14px]'
 /** Who was quicker in each sector, every bar on the scale of the largest gap. */
 function Sectors({ laps, lines, notes }: { laps: Lap[]; lines: number[]; notes: Note | null }) {
   const times = lines.length === 2 ? laps.map(l => sectorTimes(l, lines)) : null
@@ -205,7 +205,7 @@ function Sectors({ laps, lines, notes }: { laps: Lap[]; lines: number[]; notes: 
   return <Card eyebrow={versus(laps)} title="Sector by sector" table={rows.length > 0 && sheet(rows, { Sector: r => r.s + 1, Quicker: r => who(laps, r.who), 'By (s)': r => r.by })}>
     {rows.length ? <div className="mt-1">{rows.map(r => { const c = laps[r.who].colour
       return <div key={r.s} className={`${ROW} grid-cols-[72px_minmax(0,1fr)_104px]`}><span className="text-muted">Sector {r.s + 1}</span>
-        <span className="relative h-3 rounded-[7px] bg-surface"><i className="absolute h-full rounded-[7px] transition-[width] duration-300" style={{ [r.who ? 'left' : 'right']: '50%', width: `${r.by / most * 48}%`, background: c }}/><i className="absolute -top-1.25 left-1/2 h-5.5 w-[1.5px] bg-quiet"/></span>
+        <span className="relative h-3 rounded-lg bg-surface"><i className="absolute h-full rounded-lg transition-[width] duration-300" style={{ [r.who ? 'left' : 'right']: '50%', width: `${r.by / most * 48}%`, background: c }}/><i className="absolute -top-1.25 left-1/2 h-5.5 w-[1.5px] bg-quiet"/></span>
         <b className="text-right tabular-nums" style={{ color: c }}>{code(laps, r.who)} {r.by.toFixed(3)}</b></div> })}</div> : <Empty>No sector lines were measured in this session.</Empty>}
     <Method m={lapsMethod} notes={[notes]} lead={laps.length > 2 ? 'The quickest of the laps in each sector, and by how much over the next. The longest bar is the biggest gap.' : 'The longest bar is the biggest gap of this lap.'}/>
   </Card>

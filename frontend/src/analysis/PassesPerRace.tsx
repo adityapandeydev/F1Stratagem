@@ -10,7 +10,7 @@ import { RaceName, Tile } from './Tile'
 import { racePassesTable } from './tables'
 
 const ORDERS = ['Calendar', 'Most first'] as const
-const row = 'grid items-center gap-x-3 px-3 -mx-3 rounded-[12px] grid-cols-[minmax(0,158px)_minmax(0,1fr)_28px] upto-560:grid-cols-[158px_minmax(0,1fr)_24px] upto-560:gap-x-2'
+const row = 'grid items-center gap-x-3 px-3 -mx-3 rounded-xl grid-cols-[minmax(0,158px)_minmax(0,1fr)_28px] upto-560:grid-cols-[158px_minmax(0,1fr)_24px] upto-560:gap-x-2'
 
 /** Every Grand Prix of the season by its passes on track, against the average race. */
 export function PassesPerRace({ d, name }: { d: SeasonRaceEvents; name: (key: string) => string }) {
@@ -20,7 +20,7 @@ export function PassesPerRace({ d, name }: { d: SeasonRaceEvents; name: (key: st
   const gp = d.races.filter(r => r.session === 'race'), rows = order === 'Calendar' ? gp : [...gp].sort((a, b) => b.passes - a.passes)
   const most = Math.max(1, p.most.passes), average = p.average / most * 100
   return <Card className="flex flex-col [--blue:#6f7dff] light:[--blue:#4453e0]" eyebrow="Races" title="Passes per race" table={racePassesTable(d, name)} actions={<Segments label="Order" options={ORDERS} value={order} change={setOrder}/>}>
-    <div className="mb-3.5 gap-2.5 grid grid-cols-3 upto-560:grid-cols-2">
+    <div className="mb-3 gap-2 grid grid-cols-3 upto-560:grid-cols-2">
       <Tile label="A race" big={p.average.toFixed(0)} say="on average" tone="var(--blue)" className="upto-560:col-span-2"/>
       <Tile label="Most" big={p.most.passes} say={name(p.most.event_key)} tone="var(--blue)" drawing={p.most.drawing}/>
       <Tile label="Fewest" big={p.fewest.passes} say={name(p.fewest.event_key)} tone="var(--quiet)" drawing={p.fewest.drawing}/>

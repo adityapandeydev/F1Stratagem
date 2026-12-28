@@ -11,7 +11,7 @@ import type { CircuitLeaderboard as Board, CircuitRecord } from '../api/types/ci
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
 
-const yearRange = 'gap-1.5 inline-flex items-center text-muted text-[12.5px] font-semibold'
+const yearRange = 'gap-2 inline-flex items-center text-muted text-[12.5px] font-semibold'
 
 type Col = { key: string; label: string; title: string; value: (c: CircuitRecord['counts']) => number | null; show: (v: number) => string }
 const avg = (sum: number, n: number) => n ? sum / n : null
@@ -76,7 +76,7 @@ export function CircuitLeaderboard({ circuit, seasons }: { circuit: string; seas
         <tbody>{(all ? rows : rows.slice(0, PAGE)).map((r, i) => <tr key={r.id} className={'standing-row' + (r.current ? '' : ' past') + (kind === 'constructor' ? ' tint' : '')}
           style={{ ...(kind === 'constructor' ? colour(r.name, r.last_season) : {}), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
           <td className="[.past>&]:text-ink-45 [.past:hover>&]:text-ink">{i + 1}</td>
-          <th className="px-2 py-0 h-12.5 [.past>&]:text-ink-45 [.past:hover>&]:text-ink" scope="row"><div className="gap-2.25 flex items-center font-[650]">{kind === 'constructor' && <i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>}{kind === 'constructor' ? teamDisplayName(r.name, r.last_season) : r.name}
+          <th className="px-2 py-0 h-12.5 [.past>&]:text-ink-45 [.past:hover>&]:text-ink" scope="row"><div className="gap-2 flex items-center font-[650]">{kind === 'constructor' && <i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>}{kind === 'constructor' ? teamDisplayName(r.name, r.last_season) : r.name}
             {!r.current && <span className="nationality px-1.5 py-0.75 rounded-md text-[10px] bg-surface text-muted">last {r.last_season}</span>}</div></th>
           {cols.map(c => { const v = c.value(r.counts); return <td key={c.key} className={`[&.score]:text-ink [&.score]:font-bold [&.score]:text-[15px] [&&]:[.past>&]:text-ink-45 [&&]:[.past:hover>&]:text-ink ${c.key === sort.key ? 'score' : undefined}`}>{v == null ? '–' : c.show(v)}</td> })}
         </tr>)}</tbody>

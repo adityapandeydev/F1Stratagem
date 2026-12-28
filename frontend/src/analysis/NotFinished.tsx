@@ -15,7 +15,7 @@ const SORTS = ['All', 'Car failures', 'Accidents', 'Team'] as const
 const percent = (v: number) => `${Math.round(v * 100)} %`
 const CAR = 'bg-(--car)', CRASH = 'bg-ink-45', OTHER = 'bg-ink-20'
 
-const row = 'grid items-center gap-x-4 px-3 -mx-3 rounded-[12px] grid-cols-[minmax(0,160px)_minmax(0,1fr)_42px_42px_64px] upto-700:grid-cols-[minmax(0,1fr)_40px_34px_62px] upto-700:gap-x-2'
+const row = 'grid items-center gap-x-4 px-3 -mx-3 rounded-xl grid-cols-[minmax(0,160px)_minmax(0,1fr)_42px_42px_64px] upto-700:grid-cols-[minmax(0,1fr)_40px_34px_62px] upto-700:gap-x-2'
 const lane = 'relative h-full upto-700:row-[2] upto-700:col-span-4 upto-700:h-7'
 const side = 'absolute top-1/2 -translate-y-1/2 inline-flex items-center gap-1.75 whitespace-nowrap text-[12.5px] font-[650] text-ink'
 const key = 'size-2.5 rounded-[3px] flex-none'
@@ -36,12 +36,12 @@ export function NotFinished({ d, year, races }: { d: SeasonRaceEvents; year: num
   return <Card className="champ-full mb-(--section-gap) [--car:#f2a900] light:[--car:#dd9700]" eyebrow="Reliability" title="Cars that did not finish" table={notFinishedTable(d)}
     actions={<Segments label="Sort" options={SORTS} value={by} change={setBy}/>}>
     <div className="grid grid-cols-[320px_minmax(0,1fr)] gap-x-9.5 gap-y-6 upto-1000:grid-cols-[minmax(0,1fr)]">
-      <section className="p-5.5 rounded-[22px] border border-line flex flex-col bg-[radial-gradient(ellipse_90%_170px_at_10%_0,color-mix(in_srgb,var(--car)_15%,transparent),transparent)] bg-surface-2">
+      <section className="p-6 rounded-3xl border border-line flex flex-col bg-[radial-gradient(ellipse_90%_170px_at_10%_0,color-mix(in_srgb,var(--car)_15%,transparent),transparent)] bg-surface-2">
         <p className="text-[58px] font-extralight tracking-[-.045em] leading-none tabular-nums">{all.all}<small className="ml-1.5 text-[17px] font-normal tracking-normal text-muted">of {all.starts} starts</small></p>
-        <p className="flex gap-0.75 h-3.5 mt-5 mb-3" aria-hidden="true">{kinds.map(([label, n, tone]) => n > 0 && <i key={label} className={`rounded-[4px] ${tone}`} style={{ flex: n }}/>)}</p>
-        <ul>{kinds.map(([label, n, tone]) => <li key={label} className="flex items-center gap-2.5 py-1.25 text-[13.5px]"><i className={`${key} ${tone}`}/>{label}<b className="ml-auto tabular-nums">{n}</b></li>)}</ul>
-        {all.broke.length > 0 && <div className="mt-auto pt-4.5"><h3 className="mb-2 text-[11.5px] font-[650] tracking-[.15em] uppercase text-quiet">What broke</h3>
-          <ol style={{ '--series': 'var(--car)' } as CSSProperties}>{all.broke.map(b => <li key={b.name} style={b.parts.length ? { '--series': 'var(--quiet)' } as CSSProperties : undefined} className="grid grid-cols-[112px_minmax(0,1fr)_20px] gap-2.5 items-center h-6.5 text-[12.5px] text-muted">
+        <p className="flex gap-0.75 h-3.5 mt-6 mb-3" aria-hidden="true">{kinds.map(([label, n, tone]) => n > 0 && <i key={label} className={`rounded-[4px] ${tone}`} style={{ flex: n }}/>)}</p>
+        <ul>{kinds.map(([label, n, tone]) => <li key={label} className="flex items-center gap-2 py-1 text-[13.5px]"><i className={`${key} ${tone}`}/>{label}<b className="ml-auto tabular-nums">{n}</b></li>)}</ul>
+        {all.broke.length > 0 && <div className="mt-auto pt-4"><h3 className="mb-2 text-[11.5px] font-[650] tracking-[.15em] uppercase text-quiet">What broke</h3>
+          <ol style={{ '--series': 'var(--car)' } as CSSProperties}>{all.broke.map(b => <li key={b.name} style={b.parts.length ? { '--series': 'var(--quiet)' } as CSSProperties : undefined} className="grid grid-cols-[112px_minmax(0,1fr)_20px] gap-2 items-center h-6.5 text-[12.5px] text-muted">
             <span className="truncate" {...tip(b.parts.length > 0 && { who: b.name, side: `${b.cars} cars`, rows: b.parts.map(p => [p.name, p.cars] as const) })}>{b.name}</span>
             <span className="relative h-full"><span className={`${barRight} left-0 h-2`} style={{ width: `${b.cars / most * 100}%` }}/></span>
             <b className="text-right text-ink tabular-nums">{b.cars}</b></li>)}</ol></div>}
@@ -63,7 +63,7 @@ export function NotFinished({ d, year, races }: { d: SeasonRaceEvents; year: num
         </li>)}
       </ol>
     </div>
-    {missing.length > 0 && <p className="mt-4 px-4 py-2.75 rounded-[14px] border border-dashed border-line text-[12.5px] text-muted"><b className="font-[650] text-ink">Not counted:</b> {missing.join(', ')}. No timing data was recorded for it.</p>}
+    {missing.length > 0 && <p className="mt-4 px-4 py-3 rounded-xl border border-dashed border-line text-[12.5px] text-muted"><b className="font-[650] text-ink">Not counted:</b> {missing.join(', ')}. No timing data was recorded for it.</p>}
     <Method m={reliability}/>
   </Card>
 }

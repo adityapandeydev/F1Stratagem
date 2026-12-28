@@ -14,7 +14,7 @@ import type { EventCorners } from '../api/types/event-corners'
 import type { LapTrace } from '../api/types/event-lap-traces'
 import type { QualiRun, QualiRunDriver } from '../api/types/event-quali-runs'
 
-const qrTableTd = 'first:rounded-l-[10px] first:rounded-r-none [&&]:last:rounded-l-none [&&]:last:rounded-r-[10px] [&:nth-child(7)]:capitalize'
+const qrTableTd = 'first:rounded-l-lg first:rounded-r-none [&&]:last:rounded-l-none [&&]:last:rounded-r-lg [&:nth-child(7)]:capitalize'
 
 const runKey = (r: { segment: string | null; run: number }) => `${r.segment ?? '–'}-${r.run}`
 const runName = (r: { segment: string | null; run: number }) => `${r.segment ? r.segment + ' ' : ''}run ${r.run}`
@@ -69,7 +69,7 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
   const set = (k: 0 | 1) => (key: string) => setPick(k === 0 ? [key, kb] : [ka, key])
   return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · one driver, every run`} title={title}>
     <p className="card-sub">A driver's quickest lap of every run (pits to pits), and two runs laid over each other: where the time came from</p>
-    <div className="story-bar gap-2.5 flex flex-wrap">
+    <div className="story-bar gap-2 flex flex-wrap">
       <div className="analysis-pickers cp-compare-pick"><ChampionshipPicker docked={false} label="Driver" caption={me.driver.code} value={me.driver.code}
         options={options} onChange={c => { setDriver(c); setPick(null) }}/></div>
       {runs.length > 1 && ([0, 1] as const).map(k => <div key={k} className="analysis-pickers cp-compare-pick"><ChampionshipPicker docked={false}

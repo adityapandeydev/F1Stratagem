@@ -38,7 +38,7 @@ export function QuickWhen({ drivers, neutral, year, focus, setFocus, children }:
   return <Card className={`champ-full ${TONES}`} eyebrow="Pace, lap by lap" title="Who was quick, and when" table={all.length > 0 && table}
     actions={<>{view === 'Laps' && <Segments label="Order" options={['Finishing order', 'Quickest first'] as const} value={order} change={setOrder}/>}<Segments label="View" options={['Laps', 'Lines'] as const} value={view} change={setView}/></>}>
     {view === 'Lines' ? children : !all.length ? <Empty>Too few clean laps to compare the field lap by lap.</Empty> : <>
-      <p className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12.5px] text-muted *:inline-flex *:items-center *:gap-2">
+      <p className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-[12.5px] text-muted *:inline-flex *:items-center *:gap-2">
         <span><i className="h-2.25 w-24 rounded-full bg-[linear-gradient(90deg,var(--better),color-mix(in_srgb,var(--text)_8%,var(--canvas)),var(--worse))]"/>quicker, slower than the field on that lap</span>
         <span><i className="size-3 rounded-[3px] shadow-[inset_0_0_0_2px_var(--fastest)]"/>quickest of the lap</span>
         <span><i className="h-1.75 w-3 rounded-[3px] bg-better opacity-70"/>in traffic, or a yellow flag</span>

@@ -51,7 +51,7 @@ export function Duel({ drivers, ends, year, neutral, names, race }: { drivers: D
     options={drivers.filter(d => d.id !== other).map(d => ({ id: d.id, label: d.code }))} onChange={set}/></span>
   return <Card className="champ-full" eyebrow={`Two drivers · ${race}`} title="Stint by stint" table={a && b ? sheet(phases, { 'From lap': p => p.from, 'To lap': p => p.to, [`${a.code}'s tyre`]: p => tyre(p.tyreA), [`${b.code}'s tyre`]: p => tyre(p.tyreB), 'Laps both clean': p => p.n,
       Quicker: p => p.by > 0 ? a.code : b.code, 'By (s a lap)': p => Math.abs(p.by), [`${a.code}'s average (s)`]: p => p.ta.length ? mean(p.ta) : null, [`${b.code}'s average (s)`]: p => p.tb.length ? mean(p.tb) : null, [`Laps won by ${a.code}`]: p => p.wonA, [`Laps won by ${b.code}`]: p => p.wonB }) : false}
-    actions={<span className="gap-2.5 inline-flex items-center text-muted text-[13px]">{pick(first, second, setFirst, 'First driver')}<span data-screen="">against</span>{pick(second, first, setSecond, 'Second driver')}</span>}>
+    actions={<span className="gap-2 inline-flex items-center text-muted text-[13px]">{pick(first, second, setFirst, 'First driver')}<span data-screen="">against</span>{pick(second, first, setSecond, 'Second driver')}</span>}>
     {!a || !b || !common.length ? <Empty>These two drove no lap of this race together.</Empty> : <Both a={a} b={b} ends={ends} common={common} phases={phases} year={year} neutral={neutral} names={names}/>}
   </Card>
 }
@@ -102,7 +102,7 @@ function Both({ a, b, ends, common, phases, year, neutral, names }: { a: Driver;
   const label = (l: { s: string; x: number; y: number } | null, cls = 'fill-ink font-semibold') => l && <text x={l.x} y={l.y} className={`${cls} stroke-canvas [paint-order:stroke]`} strokeWidth="3.5" strokeLinejoin="round">{l.s}</text>
 
   return <>
-    <div className="mt-1 mb-4 gap-x-5 gap-y-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center upto-700:grid-cols-2">{head(a)}
+    <div className="mt-1 mb-4 gap-x-6 gap-y-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center upto-700:grid-cols-2">{head(a)}
       <p className="text-center upto-700:order-3 upto-700:col-span-2"><b className="text-[clamp(38px,3.7vw,52px)] font-[250] tracking-[-.045em] leading-none tabular-nums">{reached && behind ? count(behind, 'lap') : last ? `${Math.abs(last.v).toFixed(1)} s` : '–'}</b>
         <small className="mt-1 block text-muted text-[13.5px]">{reached ? 'between them at the flag' : `between them on lap ${last?.n ?? common.at(-1)}, the last both drove`}</small></p>{head(b, true)}</div>
     <svg data-whole="" className="block w-full h-auto overflow-visible" viewBox={`0 0 ${g.W} ${H}`} fontSize={g.font} role="img" aria-label={`${a.code} and ${b.code}: the gap between them, their tyres and who was quicker on every lap`}>

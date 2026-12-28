@@ -85,12 +85,12 @@ function RoadCard({ d, road, pick, measure, setMeasure }: { d: DominantCars; roa
   const n = d.seasons.length, shown = order.filter(s => road.includes(s.season)), one = order[0]
   return <Card eyebrow="The car alone, its drivers taken out" title={measure === MEASURES[0] ? `No car had more clear road than the ${one.season} ${carName(one)}` : `No car was further from the middle of the field than the ${one.season} ${carName(one)}`}
     actions={<Segments label="Measured" options={MEASURES} value={measure} change={setMeasure}/>} table={sheet(order, COLUMNS)}>
-    <div className="grid gap-2.5">{shown.map((s, i) => <Stage key={i} s={s} measure={measure} of={n}/>)}</div>
-    <div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+    <div className="grid gap-2">{shown.map((s, i) => <Stage key={i} s={s} measure={measure} of={n}/>)}</div>
+    <div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <h3 className="text-[15px] font-[650]">{list === LISTS[0] ? 'The ten most dominant' : `All ${n} seasons`}<span className="ml-2 text-muted text-[12.5px] font-normal">pick any two to put them on the road</span></h3>
       <Segments label="List" options={LISTS} value={list} change={setList}/>
     </div>
-    {list === LISTS[0] ? <ul className="grid grid-cols-5 gap-2.5 upto-900:grid-cols-2">{order.slice(0, 10).map(s => <li key={s.season}><Tile s={s} measure={measure} on={road.includes(s.season)} pick={pick}/></li>)}</ul>
+    {list === LISTS[0] ? <ul className="grid grid-cols-5 gap-2 upto-900:grid-cols-2">{order.slice(0, 10).map(s => <li key={s.season}><Tile s={s} measure={measure} on={road.includes(s.season)} pick={pick}/></li>)}</ul>
       : <Everyone order={order} measure={measure} road={road} pick={pick}/>}
     <Method m={dominantRoad} lead={`1× is the usual gap between two teammates at the time, so all seasons from ${d.seasons[0].season} to ${d.seasons[d.seasons.length - 1].season} are on one scale.`} notes={[drivenNote(d.seasons),
       ['2003 to 2005', 'Qualifying was one lap with race fuel on board, in running order, so those seasons rest on the race alone.'],
@@ -110,16 +110,16 @@ const COLUMNS = {
 function Stage({ s, measure, of }: { s: DominantSeason; measure: Measure; of: number }) {
   const l = lead(s, measure), session = (x: DominantSession | null | undefined, name: string) => x ? `${name} ${times(x.x)}` : ''
   const parts = [session(s.qualifying, 'qualifying'), session(s.race, 'race')].filter(Boolean).join(' · ')
-  return <article {...paint(s.car.name, s.season)} className="tint grid grid-cols-[minmax(0,1fr)_316px] overflow-hidden rounded-[18px] border border-line upto-1100:grid-cols-[minmax(0,1fr)_260px] upto-900:grid-cols-1"
+  return <article {...paint(s.car.name, s.season)} className="tint grid grid-cols-[minmax(0,1fr)_316px] overflow-hidden rounded-2xl border border-line upto-1100:grid-cols-[minmax(0,1fr)_260px] upto-900:grid-cols-1"
     aria-label={`${carName(s)} ${s.season}: ${times(l.x)} clear`}>
     <Road s={s} measure={measure}/>
-    <div className="grid content-center border-l border-line bg-[linear-gradient(115deg,color-mix(in_srgb,var(--series)_24%,transparent),transparent_62%)] px-5.5 py-5 upto-900:border-l-0 upto-900:border-t">
+    <div className="grid content-center border-l border-line bg-[linear-gradient(115deg,color-mix(in_srgb,var(--series)_24%,transparent),transparent_62%)] px-6 py-4 upto-900:border-l-0 upto-900:border-t">
       <p className="eyebrow">{ordinal(place(s, measure))} of {of} · {s.season}</p>
       <h3 className="mt-1 text-[21px] font-bold tracking-[-.02em]">{carName(s)} {s.season}</h3>
       <p className="mt-2 mb-1 text-[62px] font-[250] leading-none tracking-[-.04em] tabular-nums upto-1100:text-[50px]" {...tip({ who: `${carName(s)} ${s.season}`, big: times(l.x), say: measure === MEASURES[0] ? `clear of ${teamIn(s.second, s.season)}` : 'clear of the middle car', range: { at: l.x, lo: l.lo, hi: l.hi }, foot: 'likely range (80 %)' })}>{times(l.x)}</p>
       <p className="text-muted text-[14px]">clear of {measure === MEASURES[0] ? teamIn(s.second, s.season) : 'the middle car'}{measure === MEASURES[0] && parts && ` · ${parts}`}</p>
       <div className="mt-3 flex gap-0.75" aria-hidden="true">{Array.from({ length: s.races }, (_, i) => <i key={i} className={`h-3.25 flex-1 rounded-[3px] ${i < s.wins ? 'bg-(--series)' : 'bg-ink-12'}`}/>)}</div>
-      <p className="mt-1.75 text-muted text-[12.5px]"><b className="text-ink">{RATIO(s.wins, s.races)}</b> races won</p>
+      <p className="mt-2 text-muted text-[12.5px]"><b className="text-ink">{RATIO(s.wins, s.races)}</b> races won</p>
     </div>
   </article>
 }
@@ -184,7 +184,7 @@ function Road({ s, measure }: { s: DominantSeason; measure: Measure }) {
 function Tile({ s, measure, on, pick }: { s: DominantSeason; measure: Measure; on: boolean; pick: (y: number) => void }) {
   const l = lead(s, measure)
   return <button type="button" aria-pressed={on} onClick={() => pick(s.season)} style={colour(s.car.name, s.season)}
-    className={`tint relative block h-35.5 w-full cursor-pointer overflow-hidden rounded-[16px] border px-4 pt-3.5 text-left bg-[linear-gradient(160deg,color-mix(in_srgb,var(--series)_17%,transparent),var(--surface-2)_62%)] transition-[border-color,box-shadow] duration-200 ${on ? 'border-(--series) shadow-[0_0_0_1px_var(--series)]' : 'border-line hover:border-ink-34'}`}>
+    className={`tint relative block h-35.5 w-full cursor-pointer overflow-hidden rounded-2xl border px-4 pt-3 text-left bg-[linear-gradient(160deg,color-mix(in_srgb,var(--series)_17%,transparent),var(--surface-2)_62%)] transition-[border-color,box-shadow] duration-200 ${on ? 'border-(--series) shadow-[0_0_0_1px_var(--series)]' : 'border-line hover:border-ink-34'}`}>
     <CarPicture season={s.season} className="absolute -right-3.5 top-3 w-37 upto-1100:w-32 upto-700:w-28"/>
     <span className="eyebrow absolute left-4 top-3.75">{place(s, measure)}</span>
     <span className="absolute inset-x-4 bottom-11.5 truncate text-[14.5px] font-[650]">{carName(s)} <span className="font-medium text-muted">{s.season}</span></span>
@@ -197,7 +197,7 @@ function Tile({ s, measure, on, pick }: { s: DominantSeason; measure: Measure; o
 
 type Sort = 'place' | 'season' | 'qualifying' | 'race' | 'won' | 'best'
 const SORTS: Record<Sort, (s: DominantSeason, m: Measure) => number> = { place: (s, m) => -place(s, m), season: s => s.season, qualifying: s => s.qualifying?.x ?? -99, race: s => s.race?.x ?? -99, won: s => s.win_share, best: s => s.p_best }
-const GRID = 'grid grid-cols-[34px_104px_minmax(130px,1.1fr)_minmax(150px,1.5fr)_84px_minmax(90px,.9fr)_72px_60px_minmax(118px,1fr)_62px_minmax(120px,1fr)] items-center gap-x-3 upto-1180:grid-cols-[34px_92px_minmax(120px,1.1fr)_minmax(130px,1.4fr)_minmax(90px,.9fr)_72px_60px_110px] upto-900:grid-cols-[26px_minmax(0,1fr)_64px_66px] upto-900:gap-x-2.5'
+const GRID = 'grid grid-cols-[34px_104px_minmax(130px,1.1fr)_minmax(150px,1.5fr)_84px_minmax(90px,.9fr)_72px_60px_minmax(118px,1fr)_62px_minmax(120px,1fr)] items-center gap-x-3 upto-1180:grid-cols-[34px_92px_minmax(120px,1.1fr)_minmax(130px,1.4fr)_minmax(90px,.9fr)_72px_60px_110px] upto-900:grid-cols-[26px_minmax(0,1fr)_64px_66px] upto-900:gap-x-2'
 /** Only on a wide window; from a small laptop up. */
 const WIDE = 'upto-1180:hidden', MID = 'upto-900:hidden'
 
@@ -209,7 +209,7 @@ function Everyone({ order, measure, road, pick }: { order: DominantSeason[]; mea
     ? <button type="button" aria-pressed={sort === by} onClick={() => setSort(by)} {...(say ? tip(say) : {})} className={`cursor-pointer text-left hover:text-ink ${sort === by ? 'text-ink' : ''} ${className}`}>{children}{sort === by && ' ↓'}</button>
     : <span className={className} {...(say ? tip(say) : {})}>{children}</span>
   return <div>
-    <div className={`${GRID} border-b border-line px-3 pb-2.5 text-muted text-[11.5px] font-[650]`}>
+    <div className={`${GRID} border-b border-line px-3 pb-2 text-muted text-[11.5px] font-[650]`}>
       <Head by="place">#</Head><Head by="season" className={`${MID} col-span-2`}>Season and car</Head><span className="hidden upto-900:block">Season and car</span>
       <Head by="place">{measure === MEASURES[0] ? 'Ahead by' : 'Ahead of the middle'}</Head><Head className={WIDE} say="The lead lies in this range with 80 % certainty">Likely</Head><Head className={MID}>Second best</Head>
       <Head by="qualifying" className={MID} say="The lead over the best other car in qualifying">Qualifying</Head><Head by="race" className={MID} say="The lead over the best other car in the race">Race</Head>
@@ -222,7 +222,7 @@ function Everyone({ order, measure, road, pick }: { order: DominantSeason[]; mea
         <CarPicture season={s.season} className={`w-full ${MID}`}/>
         <span className="min-w-0"><b className="block truncate font-[650]">{carName(s)}{s.as_driven && <sup className="ml-0.5 text-muted" {...tip({ who: 'As driven', text: 'Too few drivers could be taken out of their cars that season.' })}>*</sup>}</b>
           <small className="block truncate text-muted text-[12px]">{s.season}</small></span>
-        <span className="flex items-center gap-2.5 upto-900:justify-end" {...tip({ who: `${carName(s)} ${s.season}`, big: times(l.x, 2), say: measure === MEASURES[0] ? `ahead of ${teamIn(s.second, s.season)}` : 'ahead of the middle car', range: { at: l.x, lo: l.lo, hi: l.hi }, foot: 'likely range (80 %)' })}>
+        <span className="flex items-center gap-2 upto-900:justify-end" {...tip({ who: `${carName(s)} ${s.season}`, big: times(l.x, 2), say: measure === MEASURES[0] ? `ahead of ${teamIn(s.second, s.season)}` : 'ahead of the middle car', range: { at: l.x, lo: l.lo, hi: l.hi }, foot: 'likely range (80 %)' })}>
           <span className={`relative h-3.5 min-w-0 flex-1 ${MID}`}><i className="absolute inset-y-0 left-0 rounded-r-[5px] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--series)_25%,transparent),var(--series))]" style={{ width: at(l.x) + '%' }}/>
             <i className="absolute top-1/2 h-px bg-ink-62" style={{ left: at(l.lo) + '%', width: at(l.hi) - at(l.lo) + '%' }}/></span>
           <b className="w-11 flex-none text-right text-[15px] font-[680]">{times(l.x, 2)}</b></span>

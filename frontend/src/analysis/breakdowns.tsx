@@ -20,8 +20,8 @@ export const share = (c: ReliabilityCount) => c.starts ? c.broke / c.starts * 10
 export const percent = (c: ReliabilityCount) => share(c).toFixed(1) + '%'
 
 export function Legend({ wall = false, className = '' }: { wall?: boolean; className?: string }) {
-  const key = (label: string, fill: string) => <span key={label} className="gap-1.75 inline-flex items-center"><i className={`size-2.75 rounded-[3px] ${fill}`}/>{label}</span>
-  return <div className={`gap-x-4.5 gap-y-1.5 flex flex-wrap text-muted text-[12.5px] ${className}`}>
+  const key = (label: string, fill: string) => <span key={label} className="gap-2 inline-flex items-center"><i className={`size-2.75 rounded-[3px] ${fill}`}/>{label}</span>
+  return <div className={`gap-x-4 gap-y-2 flex flex-wrap text-muted text-[12.5px] ${className}`}>
     {ORDER.map(g => key(GROUPS[g].label, GROUPS[g].fill))}
     {wall && <>{key('Crash', CRASH)}{key('Kept running', 'bg-[color-mix(in_srgb,var(--muted)_20%,transparent)]')}</>}
   </div>

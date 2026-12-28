@@ -12,7 +12,7 @@ import { sheet } from '../share/sheet'
 const barLengthI = 'flex-1 bg-(color:--series) transition-[flex-grow] duration-440 [transition-timing-function:ease-out] [&&]:motion-reduce:transition-none'
 
 function RankedBar({ rank, name, points, max, children }: { rank:number; name:ReactNode; points:number; max:number; children:ReactNode }) {
-  return <li className="gap-2.5 grid grid-cols-[16px_minmax(75px,1fr)_minmax(38px,1.2fr)_42px] items-center min-h-9 text-[13px] font-semibold"><span className="text-muted">{rank}</span><span>{name}</span>
+  return <li className="gap-2 grid grid-cols-[16px_minmax(75px,1fr)_minmax(38px,1.2fr)_42px] items-center min-h-9 text-[13px] font-semibold"><span className="text-muted">{rank}</span><span>{name}</span>
     <span className="overflow-hidden rounded-lg bg-(color:--progress) h-2.5"><span className="gap-px overflow-hidden rounded-[inherit] h-2.5 flex transition-[width] duration-440 ease-[cubic-bezier(.23,.75,.22,1)] [&&]:motion-reduce:transition-none" style={{width:Math.min(100,Math.max(0,points / (max || 1) * 100))+'%'}}>{children}</span></span>
     <b className="text-right"><Counter value={points}/></b></li>
 }
@@ -41,7 +41,7 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
       {loading ? <Loading shape="bars" rows={5}/> : engines?.length ? <ol>{engines.map(engine => {
         const teams = [...engine.members].sort((a,b) => b.points-a.points)
         return <li className="py-3 border-t border-t-line first:border-t-0" key={engine.id}>
-          <div className="gap-2.25 flex items-center"><strong>{engine.name}</strong><small className="text-quiet text-[12px]">{teams.length} {teams.length === 1 ? 'team' : 'teams'}</small><b className="ml-auto"><Counter value={engine.points}/></b></div>
+          <div className="gap-2 flex items-center"><strong>{engine.name}</strong><small className="text-quiet text-[12px]">{teams.length} {teams.length === 1 ? 'team' : 'teams'}</small><b className="ml-auto"><Counter value={engine.points}/></b></div>
           <div className="my-1.5 gap-0.5 rounded-lg flex items-center h-2.5 transition-[width] duration-440 ease-[cubic-bezier(.23,.75,.22,1)] [&&]:motion-reduce:transition-none" style={{width:100*engine.points/(Math.max(...engines.map(e=>e.points)) || 1)+'%'}}>
             {teams.map(t=><i className="tint rounded-[inherit] h-full bg-(color:--series) transition-[flex-grow] duration-440 [transition-timing-function:ease-out] [&&]:motion-reduce:transition-none" key={t.id} style={{...colour(t.name,year),flex:t.points,minWidth:t.points ? 1 : 0}}
               {...tip({ who: teamDisplayName(t.name, year), side: engine.name, big: fmt(t.points), say: 'points' })}/>)}
@@ -53,11 +53,11 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
       {loading ? <Loading shape="bars"/> : !nations.length ? <Empty>No nationality breakdown available.</Empty> :
         <><ol ref={nationsList} className="nation-list" aria-label="Points by driver nationality">{(allNations ? nations : nations.slice(0,NATIONS)).map((n,i) => {
           const count = drivers.filter(d => d.country === n.name).length
-          return <RankedBar key={n.id} rank={n.position ?? i+1} name={<span className="gap-1.5 flex items-center flex-wrap">
+          return <RankedBar key={n.id} rank={n.position ?? i+1} name={<span className="gap-2 flex items-center flex-wrap">
             <span className="nationality px-1.5 py-0.75 rounded-md text-[10px] bg-surface text-muted">{n.name}</span><small className="text-[11px] text-quiet font-[450]">{count} {count === 1 ? 'driver' : 'drivers'}</small></span>}
             points={n.points} max={nations[0].points}><i className="flex-1 bg-transparent bg-[linear-gradient(90deg,var(--pressed),var(--status-swept))] transition-[flex-grow] duration-440 [transition-timing-function:ease-out] [&&]:motion-reduce:transition-none"/></RankedBar>
         })}</ol>
-        {nations.length > NATIONS && <button type="button" className="px-4 py-1.75 mx-auto mt-2.5 rounded-pill border border-line block bg-surface-2 text-muted text-[12.5px] cursor-pointer hover:text-ink enabled:cursor-pointer" aria-expanded={allNations} onClick={() => setAllNations(!allNations)}>
+        {nations.length > NATIONS && <button type="button" className="px-4 py-2 mx-auto mt-2 rounded-pill border border-line block bg-surface-2 text-muted text-[12.5px] cursor-pointer hover:text-ink enabled:cursor-pointer" aria-expanded={allNations} onClick={() => setAllNations(!allNations)}>
           {allNations ? 'Show the top ten' : `${nations.length-NATIONS} more ${nations.length-NATIONS === 1 ? 'nation' : 'nations'}`}</button>}</>}
     </Card>
   </div>

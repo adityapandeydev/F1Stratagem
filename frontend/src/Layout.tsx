@@ -104,7 +104,7 @@ export function Layout() {
         </div>
         <footer>
           <span>F1 Stratagem</span>
-          <span className="gap-x-5 gap-y-1 flex flex-wrap items-center">
+          <span className="gap-x-6 gap-y-1 flex flex-wrap items-center">
             <Link to="/methods" className="hover:text-ink">How we measure · glossary</Link>
             <span>© 2026 Aditya Pandey</span>
           </span>

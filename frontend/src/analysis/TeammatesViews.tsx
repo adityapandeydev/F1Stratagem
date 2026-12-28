@@ -13,7 +13,7 @@ const twWhoI = 'size-2 rounded-[2px] flex-none bg-(color:--series)'
 const twWhoSmall = 'text-muted text-[11px] upto-760:hidden'
 const duTallyB = 'text-(color:--series) text-[18px] font-semibold tabular-nums last:text-right'
 const duBarI = 'block h-full bg-(color:--series)'
-const duCard = 'px-4.5 pt-4 pb-3.5 rounded-[22px] border border-line bg-transparent bg-(image:--glass) shadow-(--card-shadow) min-w-0'
+const duCard = 'px-4 pt-4 pb-3 rounded-3xl border border-line bg-transparent bg-(image:--glass) shadow-(--card-shadow) min-w-0'
 const duNamesSmall = 'text-muted text-[10px] font-bold tracking-[.1em] uppercase'
 const duNamesB = 'text-(color:--series) text-[24px] font-bold tracking-[-.02em] leading-[1.1]'
 const duLab = 'fill-(color:--series) text-[8.5px] font-bold'
@@ -75,7 +75,7 @@ export function TugOfWar({ pairs, noPair, need, year, unit, how, keep }: { pairs
         </span>
         <span className="tw-who b tint justify-end" style={colour(p.constructor.name, year, 1)}><small className={twWhoSmall}>Q {p.quali.b} · R {p.race.b}</small><b>{b}</b><i className={twWhoI}/></span>
       </li> })}</ol>
-    <div className="mt-1.5 gap-3 grid grid-cols-[minmax(90px,130px)_minmax(120px,190px)_minmax(0,1fr)_minmax(120px,190px)] items-center [&&]:upto-760:grid-cols-[84px_minmax(0,1fr)_84px]"><span className="upto-760:first:hidden"/><span className="upto-760:first:hidden"/><span className="relative h-4 upto-760:first:hidden">{ticks.map(t => <small className="absolute transform-[translateX(-50%)] text-muted text-[10.5px] whitespace-nowrap upto-760:even:hidden" key={t} style={{ left: `${x(t)}%` }}>{Math.abs(t) < 1e-9 ? 'level' : fmt(t, unit)}</small>)}</span><span className="upto-760:first:hidden"/></div>
+    <div className="mt-2 gap-3 grid grid-cols-[minmax(90px,130px)_minmax(120px,190px)_minmax(0,1fr)_minmax(120px,190px)] items-center [&&]:upto-760:grid-cols-[84px_minmax(0,1fr)_84px]"><span className="upto-760:first:hidden"/><span className="upto-760:first:hidden"/><span className="relative h-4 upto-760:first:hidden">{ticks.map(t => <small className="absolute transform-[translateX(-50%)] text-muted text-[10.5px] whitespace-nowrap upto-760:even:hidden" key={t} style={{ left: `${x(t)}%` }}>{Math.abs(t) < 1e-9 ? 'level' : fmt(t, unit)}</small>)}</span><span className="upto-760:first:hidden"/></div>
     <Method m={mateTug} c={{ short: need, how }} notes={notes}/>
   </Card>
 }
@@ -99,12 +99,12 @@ export function DuelCard({ p, year, rounds, unit, how, keep }: { p: TeammatePair
         <i className="block h-full bg-transparent bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--muted)_70%,transparent)_0_2px,transparent_2px_5px)]" style={{ width: `${t.undecided / n * 100}%` }} {...tip({ who: label, big: String(t.undecided), say: 'undecided' })}/>
         <i className={`tint ${duBarI}`} style={{ ...colour(p.constructor.name, year, 1), width: `${t.b / n * 100}%` } as CSSProperties}/></span>
       <b className={`tint ${duTallyB}`} style={colour(p.constructor.name, year, 1)}>{t.b}</b></div> }
-  const streak = (s: TeammatePair['quali_streak'], what: string) => s && s.count > 1 ? <small className="px-2.25 py-0.75 rounded-pill border border-line text-muted text-[10.5px] whitespace-nowrap">{s.driver === p.a.id ? a : b} · {s.count} {what} in a row</small> : null
+  const streak = (s: TeammatePair['quali_streak'], what: string) => s && s.count > 1 ? <small className="px-2 py-0.75 rounded-pill border border-line text-muted text-[10.5px] whitespace-nowrap">{s.driver === p.a.id ? a : b} · {s.count} {what} in a row</small> : null
   return <div className={duCard}>
-    <p className="du-head mb-2.5 gap-2 flex justify-between items-center text-[12.5px] font-[650]"><span className="tint" style={colour(p.constructor.name, year)}><i className="[span:first-child_&]:size-2 [span:first-child_&]:rounded-circle [span:first-child_&]:bg-(color:--series)"/>{teamDisplayName(p.constructor.name, year)}</span>
-      <span className="gap-1 flex flex-wrap justify-end first:gap-1.75 first:inline-flex">{streak(p.quali_streak, 'qualifyings')}{streak(p.race_streak, 'races')}</span></p>
-    <div className="mb-2.5 gap-2 grid grid-cols-[1fr_auto_1fr] items-end">
-      <p className="tint grid" style={colour(p.constructor.name, year, 0)}><small className={duNamesSmall}>{first(p.a.name)}</small><b className={duNamesB}>{a}</b></p><small className="pb-1.25 text-muted text-[10px] font-bold tracking-[.1em] uppercase">vs</small>
+    <p className="du-head mb-2 gap-2 flex justify-between items-center text-[12.5px] font-[650]"><span className="tint" style={colour(p.constructor.name, year)}><i className="[span:first-child_&]:size-2 [span:first-child_&]:rounded-circle [span:first-child_&]:bg-(color:--series)"/>{teamDisplayName(p.constructor.name, year)}</span>
+      <span className="gap-1 flex flex-wrap justify-end first:gap-2 first:inline-flex">{streak(p.quali_streak, 'qualifyings')}{streak(p.race_streak, 'races')}</span></p>
+    <div className="mb-2 gap-2 grid grid-cols-[1fr_auto_1fr] items-end">
+      <p className="tint grid" style={colour(p.constructor.name, year, 0)}><small className={duNamesSmall}>{first(p.a.name)}</small><b className={duNamesB}>{a}</b></p><small className="pb-1 text-muted text-[10px] font-bold tracking-[.1em] uppercase">vs</small>
       <p className="tint b grid text-right" style={colour(p.constructor.name, year, 1)}><small className={duNamesSmall}>{first(p.b.name)}</small><b className={duNamesB}>{b}</b></p>
     </div>
     {tally(p.quali, 'Qualifying')}{tally(p.race, 'Race')}
@@ -131,7 +131,7 @@ export function DuelCard({ p, year, rounds, unit, how, keep }: { p: TeammatePair
           {...tip(!r || w == null ? { who: `Round ${round}`, side: k === 'quali' ? 'qualifying' : 'race', why: !r ? 'Not together at this race.' : `Undecided${why ? `: ${why}` : '.'}` }
             : { who: `Round ${round}`, side: k === 'quali' ? 'qualifying' : 'race', big: w === p.a.id ? a : b, say: 'finished ahead' })}/> })}
     </span>)}</div>
-    <p className="mt-2.5 gap-x-3 gap-y-1 flex justify-between flex-wrap text-muted text-[11.5px]"><span>{how} gap · qualifying {qAvg != null ? <b className="tint text-(color:--series)" style={colour(p.constructor.name, year, qAvg > 0 ? 0 : 1)}>{fmt(qAvg, unit)} {qAvg > 0 ? a : b}</b> : '–'}</span>
+    <p className="mt-2 gap-x-3 gap-y-1 flex justify-between flex-wrap text-muted text-[11.5px]"><span>{how} gap · qualifying {qAvg != null ? <b className="tint text-(color:--series)" style={colour(p.constructor.name, year, qAvg > 0 ? 0 : 1)}>{fmt(qAvg, unit)} {qAvg > 0 ? a : b}</b> : '–'}</span>
       <span>race {rAvg != null ? <b className="tint text-(color:--series)" style={colour(p.constructor.name, year, rAvg > 0 ? 0 : 1)}>{fmt(rAvg, unit)} {rAvg > 0 ? a : b}</b> : '–'}</span></p>
   </div>
 }
@@ -139,9 +139,9 @@ export function DuelCard({ p, year, rounds, unit, how, keep }: { p: TeammatePair
 /** Pairs that met too few times: tallies only, kept out of the averages above. */
 export function ShortPairs({ pairs, need, year }: { pairs: TeammatePair[]; need: number; year: number }) {
   return <div className={duCard}>
-    <p className="eyebrow">Short pairings</p><h3 className="mt-0.5 mb-1.5 text-[18px]">Stand-ins and changes</h3>
+    <p className="eyebrow">Short pairings</p><h3 className="mt-0.5 mb-2 text-[18px]">Stand-ins and changes</h3>
     <p className="pit-n">Pairs that raced together fewer than {need} times so far: counted, kept out of the tug of war above.</p>
-    <ul className="mt-3 gap-2 grid">{pairs.map(p => <li key={p.constructor.id + p.a.id + p.b.id} className="tint px-2.5 py-1.5 gap-2 rounded-pill border border-line flex items-center text-[11.5px]" style={colour(p.constructor.name, year)}><i className="size-1.75 rounded-circle flex-none bg-(color:--series)"/>
+    <ul className="mt-3 gap-2 grid">{pairs.map(p => <li key={p.constructor.id + p.a.id + p.b.id} className="tint px-2 py-1.5 gap-2 rounded-pill border border-line flex items-center text-[11.5px]" style={colour(p.constructor.name, year)}><i className="size-1.75 rounded-circle flex-none bg-(color:--series)"/>
       {teamDisplayName(p.constructor.name, year)} · {surname(p.a.name)} vs {surname(p.b.name)} · Q {p.quali.a}–{p.quali.b} · R {p.race.a}–{p.race.b} · {p.races.length} {p.races.length === 1 ? 'race' : 'races'}</li>)}</ul>
   </div>
 }

@@ -17,7 +17,7 @@ import { count, Tyre } from './Tyre'
 export const plus = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3)
 const SECTORS = [['s1', '#3f7de0'], ['s2', '#c9609a'], ['s3', '#22b8a2']] as const
 const same = (v: number | null | undefined, top: number | null | undefined) => v != null && top != null && Math.abs(v - top) < 1e-6
-const LINE = 'gap-x-3.5 grid grid-cols-[20px_54px_76px_56px_minmax(0,1fr)_104px_72px] items-center upto-1000:gap-x-2.5 [&&]:upto-700:grid-cols-[18px_44px_minmax(0,1fr)_60px]'
+const LINE = 'gap-x-3 grid grid-cols-[20px_54px_76px_56px_minmax(0,1fr)_104px_72px] items-center upto-1000:gap-x-2 [&&]:upto-700:grid-cols-[18px_44px_minmax(0,1fr)_60px]'
 
 const gap = (v: number | null | undefined, top: number | null | undefined) => v == null || top == null ? null : Math.round((v - top) * 1000) / 1000
 
@@ -48,7 +48,7 @@ function Losses({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; yea
   const step = [.1, .2, .5, 1, 2, 5, 10].find(s => cap / s <= (phone ? 3 : 6)) ?? 20, marks = Array.from({ length: Math.floor(cap / step) + 1 }, (_, i) => i * step)
   const X = (v: number) => `${v / full * 100}%`
   return <>
-    <p className="mt-1 mb-4 gap-x-5 gap-y-1.5 flex flex-wrap text-muted text-[13px]">{SECTORS.map(([k, tone]) => <span key={k} className="gap-2 flex items-center"><i className="w-5 h-3 rounded-[4px]" style={{ background: tone }}/>lost in sector {k[1]}</span>)}
+    <p className="mt-1 mb-4 gap-x-6 gap-y-2 flex flex-wrap text-muted text-[13px]">{SECTORS.map(([k, tone]) => <span key={k} className="gap-2 flex items-center"><i className="w-5 h-3 rounded-[4px]" style={{ background: tone }}/>lost in sector {k[1]}</span>)}
       <span className="gap-2 flex items-center"><i className="w-2 h-3.5 rounded-[3px] bg-(--fastest)"/>the best sector of all</span><span className="gap-2 flex items-center"><i className="w-5 h-3 rounded-[4px] border border-dashed border-[#e0a21a]"/>a quicker sector of their own, on another lap</span></p>
     <div className={`${LINE} text-muted text-[11.5px]`}><span/><span/>{!phone && <><span/><span/></>}<div className="h-5 relative">{marks.map((v, i) => <span key={v} className={`absolute whitespace-nowrap ${i ? '-translate-x-1/2' : ''}`} style={{ left: X(v) }}>{i ? `+${Number(v.toFixed(1))} s` : phone ? 'best' : 'every best sector'}</span>)}</div>{!phone && <><span/><span className="text-right">top speed</span></>}</div>
     <ol>{timed.map(({ r, l, lost, all, left }, i) => { const past = all + left > cap * 1.001, k = past ? cap / (all + left) : 1

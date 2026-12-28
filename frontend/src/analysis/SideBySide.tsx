@@ -30,7 +30,7 @@ export function SideCard({ picks, span }: { picks: Picked[]; span: SpanKey }) {
       'Did not finish': x => x.s?.retirements.n, 'Seasons in the quickest car': x => x.s?.fastest_car.n, 'Seasons with a ranked car': x => x.s?.fastest_car.of, 'Average gap to the quickest car, %': x => x.s?.avg_gap_pct })}>
     {view === 'Table' ? <FiguresTable picks={picks} span={span}/> : <>
       <div className={`mt-2 gap-4 grid ${columns} [&&]:upto-900:grid-cols-1`}>{shown.map(({ p, s }) => <section key={p.d.driver.id} style={tone(p)}
-        className={`${TONE} px-5 pt-4.5 pb-3 min-w-0 rounded-[22px] border border-[color-mix(in_srgb,var(--c)_42%,transparent)] bg-[radial-gradient(ellipse_90%_60%_at_40%_0,color-mix(in_srgb,var(--c)_20%,transparent),transparent_75%)] upto-900:grid upto-900:grid-cols-[minmax(0,180px)_minmax(0,1fr)] upto-900:gap-x-5 upto-900:items-center [&&]:upto-600:block`}>
+        className={`${TONE} px-4 pt-4 pb-3 min-w-0 rounded-3xl border border-[color-mix(in_srgb,var(--c)_42%,transparent)] bg-[radial-gradient(ellipse_90%_60%_at_40%_0,color-mix(in_srgb,var(--c)_20%,transparent),transparent_75%)] upto-900:grid upto-900:grid-cols-[minmax(0,180px)_minmax(0,1fr)] upto-900:gap-x-6 upto-900:items-center [&&]:upto-600:block`}>
         <header className="gap-3 flex justify-between items-start upto-900:col-span-full"><div className="min-w-0"><h3 className="text-[19px] font-[720] tracking-[-.02em] leading-[1.25]">{p.d.driver.name}</h3>
           <p className="text-muted text-[13px]">{joined(s?.first ?? null, s?.last ?? null)}{s?.teams.length ? ` · ${s.teams.join(', ')}` : ''}</p></div>
           <p className="text-right flex-none"><b className={`block text-[42px] font-[200] tracking-[-.05em] leading-none ${s?.titles ? 'text-[#e8b93c] light:text-[#a06c00]' : 'text-quiet'}`}>{s?.titles ?? 0}</b><small className="text-muted text-[12px]">{s?.titles === 1 ? 'title' : 'titles'}{s?.team_titles ? `, ${s.team_titles} for the team` : ''}</small></p></header>
@@ -42,19 +42,19 @@ export function SideCard({ picks, span }: { picks: Picked[]; span: SpanKey }) {
                 {v > 0 && <circle cx="128" cy="128" r={r} pathLength="1000" strokeDasharray={`${(v * 1000).toFixed(1)} 1000`} strokeLinecap="round" transform="rotate(-90 128 128)" stroke={`color-mix(in srgb, var(--c) ${opacity * 100}%, var(--surface-2))`}/>}</g> })}
             <text x="128" y="133" textAnchor="middle" fontSize="29" className="fill-ink font-[250] tracking-[-.04em]">{s.starts}</text><text x="128" y="149" textAnchor="middle" fontSize="10.5" className="fill-muted">{s.starts === 1 ? 'start' : 'starts'}</text>
           </svg>
-          <dl>{RINGS.map(([label, of, opacity]) => <div key={label} className="py-1.75 gap-2.5 flex items-center border-t border-line text-[13.5px]"><i className="size-2.5 rounded-circle flex-none" style={{ background: `color-mix(in srgb, var(--c) ${opacity * 100}%, var(--surface-2))` }}/><dt>{label}</dt>
+          <dl>{RINGS.map(([label, of, opacity]) => <div key={label} className="py-2 gap-2 flex items-center border-t border-line text-[13.5px]"><i className="size-2.5 rounded-circle flex-none" style={{ background: `color-mix(in srgb, var(--c) ${opacity * 100}%, var(--surface-2))` }}/><dt>{label}</dt>
             <dd className="ml-auto tabular-nums text-muted">{of(s).n}<b className={`ml-2 ${of(s).share === top(of) ? 'text-(--fastest)' : 'text-ink'}`}>{pct(of(s))}</b></dd></div>)}</dl></>
           : <p className="py-12 text-center text-muted text-[13px]">No seasons here.</p>}
       </section>)}</div>
 
-      <h3 className="mt-7 text-[16px] font-bold">Turning the grid into wins <span className="font-normal text-muted text-[13.5px]">how many of their starts from each place became a win</span></h3>
-      <div className="mt-2.5 gap-5 grid grid-cols-3 [&&]:upto-760:grid-cols-1">{GATES.map(([label, said, of]) => <figure key={label}>
+      <h3 className="mt-6 text-[16px] font-bold">Turning the grid into wins <span className="font-normal text-muted text-[13.5px]">how many of their starts from each place became a win</span></h3>
+      <div className="mt-2 gap-6 grid grid-cols-3 [&&]:upto-760:grid-cols-1">{GATES.map(([label, said, of]) => <figure key={label}>
         <figcaption className="mb-2 text-[13.5px] font-[650]">{label}</figcaption>
         <div className="px-4 pt-2 h-37 gap-4 flex items-end border-x-2 border-t-3 border-x-ink-20 border-t-[color-mix(in_srgb,var(--text)_70%,transparent)]">{shown.map(({ p, s }) => { const c = s && of(s), v = c?.share ?? 0
           return <span key={p.d.driver.id} style={tone(p)} className={`${TONE} flex-1 h-full flex flex-col justify-end text-center`} {...tip(c ? { who: p.d.driver.name, side: said, big: pct(c, 0), say: `${count(c.n, 'win')} from ${count(c.of, 'start')}` } : undefined)}>
             <b className={`text-[15px] tabular-nums ${c && c.share != null && c.share === top(of) ? 'text-(--fastest)' : ''}`}>{c ? pct(c, 0) : '–'}</b>
-            <i className="mt-1 rounded-t-[9px] bg-[linear-gradient(var(--c),color-mix(in_srgb,var(--c)_30%,var(--surface)))]" style={{ height: `${Math.max(1.5, v * 78)}%` }}/></span> })}</div>
-        <div className="mt-1.5 px-4 gap-4 flex text-center text-muted text-[12px] tabular-nums">{shown.map(({ p, s }) => <span key={p.d.driver.id} className="flex-1">{s ? `${of(s).n} of ${of(s).of}` : '–'}</span>)}</div>
+            <i className="mt-1 rounded-t-lg bg-[linear-gradient(var(--c),color-mix(in_srgb,var(--c)_30%,var(--surface)))]" style={{ height: `${Math.max(1.5, v * 78)}%` }}/></span> })}</div>
+        <div className="mt-2 px-4 gap-4 flex text-center text-muted text-[12px] tabular-nums">{shown.map(({ p, s }) => <span key={p.d.driver.id} className="flex-1">{s ? `${of(s).n} of ${of(s).of}` : '–'}</span>)}</div>
       </figure>)}</div>
 
       <div className={`mt-6 gap-4 grid ${columns} [&&]:upto-900:grid-cols-1`}>{shown.map(({ p, s }) => <div key={p.d.driver.id} style={tone(p)} className={`${TONE} min-w-0`}>

@@ -180,7 +180,7 @@ const zoneOf = (v?: Venue) => v ? zone(v.country) : null
 function Steps({ step, filled, whole, go }: { step: Step; filled: boolean; whole: boolean; go: (s: Step) => void }) {
   return <ol className="flex items-center gap-3 upto-700:gap-2">{(['Start', 'Choose and place', 'Check and publish'] as const).map((name, i) => { const n = (i + 1) as Step, on = n === step, done = n < step || (n === 1 && filled) || (n === 2 && whole)
     return <li key={name} className="flex items-center gap-3 upto-700:gap-2">{i > 0 && <i className="w-10 h-px bg-line upto-1080:w-5 upto-700:w-3"/>}
-      <button type="button" aria-current={on ? 'step' : undefined} disabled={n === 3 && !filled} {...tip(n === 3 && !filled && { who: name, why: 'Place a race first.' })} onClick={() => go(n)} className={`flex items-center gap-2.5 text-[14.5px] font-[650] cursor-pointer disabled:cursor-default ${on ? 'text-ink' : 'text-quiet enabled:hover:text-ink'}`}>
+      <button type="button" aria-current={on ? 'step' : undefined} disabled={n === 3 && !filled} {...tip(n === 3 && !filled && { who: name, why: 'Place a race first.' })} onClick={() => go(n)} className={`flex items-center gap-2 text-[14.5px] font-[650] cursor-pointer disabled:cursor-default ${on ? 'text-ink' : 'text-quiet enabled:hover:text-ink'}`}>
         <span className={`size-7.5 rounded-full grid place-items-center text-[13px] font-bold border ${on ? 'border-transparent bg-(image:--tab-ink) text-tab-ink-text' : done ? 'border-[color-mix(in_srgb,var(--better)_45%,transparent)] text-better' : 'border-line'}`}>{done && !on ? '✓' : n}</span>
         <span className={on ? '' : 'upto-700:hidden'}>{name}</span></button></li> })}</ol>
 }

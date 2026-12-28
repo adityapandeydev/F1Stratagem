@@ -27,7 +27,7 @@ export function StopLanes({ d, neutral, laps, year }: { d: EventPitStops; neutra
   const fitted = Object.keys(TYRE_NAMES).filter(c => d.stops.some(s => s.compound_to === c))
   const halted = bands.length ? [...new Set(bands.map(b => b.kind))] : []
   return <Card className={`champ-full ${TONES}`} eyebrow="Pit stops" title="When they stopped" table={stopsTable(d)}>
-    <div className="mb-5 gap-3 grid grid-cols-4 upto-900:grid-cols-2">
+    <div className="mb-6 gap-3 grid grid-cols-4 upto-900:grid-cols-2">
       <Tile label="Stops" big={all} tone="var(--blue)" say={`${count(t.cars, 'car')}, ${t.least === t.most ? `${WORDS[t.least] ?? t.least} each` : `${WORDS[t.least] ?? t.least} ${t.most - t.least === 1 ? 'or' : 'to'} ${WORDS[t.most] ?? t.most} each`}`}/>
       <Tile label="First in" className="tint" style={colour(t.first.driver.team.name, year)} tone="var(--series)" big={<><small className="mr-1.5 text-[14px] font-normal tracking-normal text-muted">lap</small>{t.first.lap}</>}
         say={`${t.first.driver.code}${t.first.also ? also(t.first.also) : t.first.to ? `, for ${set(t.first.to)}` : ''}`}/>
@@ -40,8 +40,8 @@ export function StopLanes({ d, neutral, laps, year }: { d: EventPitStops; neutra
     {t.rounds.map(r => { const stops = d.stops.filter(s => s.stop === r.stop), by = new Map<number, PitStop[]>()
       for (const s of stops) by.set(s.lap, [...by.get(s.lap) ?? [], s])
       const tall = Math.max(...[...by.values()].map(v => v.length)), small = tall > 6
-      return <section key={r.stop} className="gap-x-4 grid grid-cols-[128px_minmax(0,1fr)] border-t border-line upto-700:grid-cols-[minmax(0,1fr)] upto-700:pt-2.5">
-        <h3 className="py-2.5 self-center text-[14px] font-bold upto-700:p-0 upto-700:flex upto-700:items-baseline upto-700:gap-2.5">{ORDER[r.stop - 1] ?? `${r.stop}th`} stop
+      return <section key={r.stop} className="gap-x-4 grid grid-cols-[128px_minmax(0,1fr)] border-t border-line upto-700:grid-cols-[minmax(0,1fr)] upto-700:pt-2">
+        <h3 className="py-2 self-center text-[14px] font-bold upto-700:p-0 upto-700:flex upto-700:items-baseline upto-700:gap-2">{ORDER[r.stop - 1] ?? `${r.stop}th`} stop
           <small className="block mt-0.5 text-[12px] font-medium text-muted">{r.from_lap != null ? `most ${r.from_lap === r.to_lap ? 'on' : 'in'} ${span(r.from_lap, r.to_lap!)}` : `${WORDS[r.cars] ?? r.cars} ${r.cars === 1 ? 'car' : 'cars'}`}</small></h3>
         <div className={`relative h-[calc(var(--tall)*(var(--ring)+3px)+24px)] min-h-14 ${small ? '[--ring:12px] upto-700:[--ring:9px]' : '[--ring:18px] upto-700:[--ring:11px]'}`} style={{ '--tall': tall } as CSSProperties}>
           <NeutralBands bands={bands} laps={laps}/>
@@ -52,7 +52,7 @@ export function StopLanes({ d, neutral, laps, year }: { d: EventPitStops; neutra
         </div>
       </section> })}
     <LapAxis laps={laps} className="pt-1.5 ml-36 [&&]:h-6.5 border-t-[1.5px] border-line upto-700:ml-0"/>
-    <p className="mt-2 gap-x-5 gap-y-2 flex flex-wrap text-[12.5px] text-muted *:inline-flex *:items-center *:gap-2 [--ring:17px]">
+    <p className="mt-2 gap-x-6 gap-y-2 flex flex-wrap text-[12.5px] text-muted *:inline-flex *:items-center *:gap-2 [--ring:17px]">
       {fitted.map(c => <span key={c}><i className={`${RING} ${tyre(c)}`}/>{set(c)} fitted</span>)}
       <span><i className="size-3 rounded-circle bg-quiet"/>centre: the car</span>
       {t.rounds.some(r => r.from_lap != null) && <span><i className="w-6.5 h-3.25 border-b-2 border-(color:--blue) bg-[linear-gradient(180deg,transparent,color-mix(in_srgb,var(--blue)_25%,transparent))]"/>when most of them stopped</span>}

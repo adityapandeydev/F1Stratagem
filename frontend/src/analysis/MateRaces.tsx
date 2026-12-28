@@ -57,29 +57,29 @@ export function MateRaces({ year, pairs, rounds, races, unit, how, keep, control
   const k = Math.min(2 * g.half / (up + down), 1.5 * g.half / span), size = (v: number) => Math.max(2.5, Math.min(span, Math.abs(v)) * k), tall = (up + down) * k
   const zero = LANES.map((_, i) => g.top + up * k + i * (tall + g.between)), bottom = zero[1] + down * k + 34, H = bottom + 34
 
-  const head = (who: TeammatePair['a'], step: number) => <div className={`tint gap-3.5 flex items-center min-w-0 ${step ? 'flex-row-reverse text-right' : ''}`} style={tone(step)}><i className="flex-none w-1.25 h-12.5 rounded-[3px] bg-(--series)"/>
+  const head = (who: TeammatePair['a'], step: number) => <div className={`tint gap-3 flex items-center min-w-0 ${step ? 'flex-row-reverse text-right' : ''}`} style={tone(step)}><i className="flex-none w-1.25 h-12.5 rounded-[3px] bg-(--series)"/>
     <span className="min-w-0"><b className="block text-[clamp(17px,1.95vw,28px)] font-[720] tracking-[-.03em] leading-[1.1]">{who.name}</b>
       <small className="text-muted text-[13px]">{phone ? <>ahead {step ? p.quali.b : p.quali.a} · {step ? p.race.b : p.race.a}</> : <>ahead in {count(step ? p.quali.b : p.quali.a, 'qualifying')}, {count(step ? p.race.b : p.race.a, 'race')}</>}</small></span></div>
   const tally = (session: 'qualifying' | 'race', label: string) => { const v = gaps(p, session)
     return <span><b className="block text-[clamp(34px,3.1vw,44px)] font-[250] tracking-[-.045em] leading-none tabular-nums">{v.length ? <>{v.filter(n => n > 0).length}<s className="px-1.5 no-underline text-quiet">:</s>{v.filter(n => n < 0).length}</> : '–'}</b>
-      <small className="mt-1.5 block text-muted text-[12.5px] leading-[1.4] whitespace-nowrap">{label}{phone ? <br/> : ' · '}{v.length ? by(average(v, how)) : 'not measured'}</small></span> }
+      <small className="mt-2 block text-muted text-[12.5px] leading-[1.4] whitespace-nowrap">{label}{phone ? <br/> : ' · '}{v.length ? by(average(v, how)) : 'not measured'}</small></span> }
   const sprints = sessions.filter(s => s.id.startsWith('sprint')).map(s => ({ s, v: gaps(p, s.id) })).filter(({ v }) => v.length)
 
   return <Card className="champ-full" eyebrow={`Teammates · ${year} season`} title="Race by race" actions={controls}
     table={sheet(p.races, { Round: r => r.round, Race: r => race(r.round)?.name, ...Object.fromEntries(sessions.flatMap(s => [[`${s.id === 'race' ? 'Race pace' : s.label}: quicker`, (r: { round: number }) => { const v = shown(r.round, s.id); return v == null ? null : v > 0 ? a : b }], [`${s.id === 'race' ? 'Race pace' : s.label}: by (${off})`, (r: { round: number }) => { const v = shown(r.round, s.id); return v == null ? null : Math.abs(v) }]])),
       'Ahead in qualifying': r => ahead(r.quali_winner), 'Ahead in the race': r => ahead(r.race_winner) })}>
-    <div className="mt-1 gap-x-7.5 gap-y-5 grid grid-cols-[286px_minmax(0,1fr)] upto-1080:grid-cols-[minmax(0,1fr)]">
+    <div className="mt-1 gap-x-8 gap-y-6 grid grid-cols-[286px_minmax(0,1fr)] upto-1080:grid-cols-[minmax(0,1fr)]">
       {phone ? <span className="year-range relative" data-screen=""><ChampionshipPicker docked={false} label="Pair" caption={names(p)} value={key(p)} options={rows.map(r => ({ id: key(r.p), label: names(r.p), detail: teamDisplayName(r.p.constructor.name, year) }))} onChange={choose}/></span>
         : <div data-screen="" className="content-start grid upto-1080:grid-cols-2 upto-1080:gap-x-4">
           <p className="eyebrow mb-2 ml-3 [&&]:text-[10.5px] upto-1080:col-span-2">Every pair · {how.toLowerCase()} qualifying gap</p>
           {rows.map(({ p: r, q }) => <button key={key(r)} type="button" aria-pressed={r === p} onClick={() => choose(key(r))} {...tip({ who: teamDisplayName(r.constructor.name, year), text: q == null ? 'No qualifying in which both can be compared.' : `${surname(q > 0 ? r.a.name : r.b.name)} quicker in qualifying by ${fmt(q, unit)}.`, foot: `${count(r.races.length, 'race')} together` })}
-            className="px-3 h-10.5 rounded-[13px] gap-2 grid grid-cols-[minmax(0,1fr)_74px_minmax(0,1fr)] items-center text-[14px] text-left transition-colors duration-150 hover:bg-surface aria-pressed:bg-pressed">
+            className="px-3 h-10.5 rounded-xl gap-2 grid grid-cols-[minmax(0,1fr)_74px_minmax(0,1fr)] items-center text-[14px] text-left transition-colors duration-150 hover:bg-surface aria-pressed:bg-pressed">
             <span className={`truncate ${q != null && q > 0 ? 'font-[680]' : 'text-muted'}`}>{surname(r.a.name)}</span>
             <span className="relative h-3.5 before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-ink-15 before:content-['']">{q != null && <i className="tint absolute top-0.75 h-2 rounded-[3px] bg-(--series)" style={{ ...colour(r.constructor.name, year, q > 0 ? 0 : 1), [q > 0 ? 'right' : 'left']: '50%', width: `${Math.max(3, Math.abs(q) / far * 50)}%` }}/>}</span>
             <span className={`truncate text-right ${q != null && q < 0 ? 'font-[680]' : 'text-muted'}`}>{surname(r.b.name)}</span></button>)}</div>}
       <div className="min-w-0">
         <div className="gap-x-4 gap-y-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center upto-700:grid-cols-2">{head(p.a, 0)}
-          <div className="gap-7 flex justify-center text-center upto-700:order-3 upto-700:col-span-2">{tally('qualifying', 'qualifying')}{tally('race', 'race pace')}</div>{head(p.b, 1)}</div>
+          <div className="gap-6 flex justify-center text-center upto-700:order-3 upto-700:col-span-2">{tally('qualifying', 'qualifying')}{tally('race', 'race pace')}</div>{head(p.b, 1)}</div>
         <svg data-whole="" className="mt-4 block w-full h-auto overflow-visible" viewBox={`0 0 ${g.W} ${H}`} fontSize={g.font} role="img" aria-label={`${a} against ${b} in every race: the gap in qualifying and in race pace`}>
           {rounds.map(r => <Link key={r} to={`/analysis/${year}/teammates?race=${r}`} aria-label={`${race(r)?.name ?? `Round ${r}`}: open this race`} {...tip(about(r))}><rect x={x(r) - w / 2} y={g.top - 12} width={w} height={H - g.top + 12} rx="9" className="fill-transparent transition-[fill] duration-150 hover:fill-surface"/></Link>)}
           <g className="pointer-events-none">
@@ -100,7 +100,7 @@ export function MateRaces({ year, pairs, rounds, races, unit, how, keep, control
                 {marks.map((m, k) => { const cx = x(r) + (k - (marks.length - 1) / 2) * 10; return m === 'rain' ? <path key={m} d={`M${cx} ${bottom + 8}q5.5 7 0 11q-5.5-4 0-11z`} fill={RAIN}/> : <circle key={m} cx={cx} cy={bottom + 14} r="3.2" fill={SPRINT}/> })}</g> })}
           </g>
         </svg>
-        <p className="mt-2 gap-x-5 gap-y-1.5 flex flex-wrap text-muted text-[12.5px] [&_i]:size-2 [&_i]:rounded-circle [&_i]:mr-1.75 [&_i]:inline-block"><span><i style={{ background: RAIN }}/>rain</span><span><i style={{ background: SPRINT }}/>sprint weekend</span><span><i className="scale-75 bg-quiet"/>not measured</span>
+        <p className="mt-2 gap-x-6 gap-y-2 flex flex-wrap text-muted text-[12.5px] [&_i]:size-2 [&_i]:rounded-circle [&_i]:mr-1.75 [&_i]:inline-block"><span><i style={{ background: RAIN }}/>rain</span><span><i style={{ background: SPRINT }}/>sprint weekend</span><span><i className="scale-75 bg-quiet"/>not measured</span>
           {sprints.map(({ s, v }) => <span key={s.id}>{s.label}: <b className="text-ink font-[650]">{by(average(v, how))}</b> in {v.length}</span>)}</p>
       </div>
     </div>

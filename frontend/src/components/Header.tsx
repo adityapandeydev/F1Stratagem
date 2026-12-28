@@ -29,7 +29,7 @@ function SearchButton() {
   }, [])
   return <>
     <button type="button" className="avatar cursor-pointer transition-[background-color,transform] active:transform-[scale(.95)] aria-expanded:bg-(image:--tab-ink) aria-expanded:text-tab-ink-text" aria-label="Search" aria-expanded={open || undefined} onPointerEnter={() => ahead(searching)} onFocus={() => ahead(searching)} onClick={() => setOpen(true)} {...tip('Search')}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>
     </button>
     {open && <Suspense><Search onClose={() => setOpen(false)}/></Suspense>}
   </>

@@ -97,7 +97,7 @@ function tradeTitle(rows: Trade[]) {
   return !turn ? `${quick.name} is quickest on the straights` : turn.key === quick.key ? `${quick.name} is quickest on the straights and in the corners` : `${quick.name} is quickest on the straights, ${turn.name} in the corners`
 }
 const toneOf = (team: string, year: number, step?: number) => ({ className: 'tint', style: colour(team, year, step), tone: 'var(--series)' })
-const TopTiles = ({ children }: { children: ReactNode }) => <div className={`mt-1 gap-2.5 grid grid-cols-4 upto-1000:grid-cols-2 upto-560:[&_[data-figure]]:text-[24px] ${TONES}`}>{children}</div>
+const TopTiles = ({ children }: { children: ReactNode }) => <div className={`mt-1 gap-2 grid grid-cols-4 upto-1000:grid-cols-2 upto-560:[&_[data-figure]]:text-[24px] ${TONES}`}>{children}</div>
 /** The car that is good at both, and the one that trades most between them; nothing with fewer than three measured in the corners. */
 function TradeTiles({ rows, year }: { rows: Trade[]; year: number }) {
   const p = places(rows)
@@ -142,7 +142,7 @@ function RaceTopSpeeds({ year, round, race }: { year: number; round: number; rac
     {trade && <RaceTrade pts={pts} rows={rows} year={year} steps={steps} session={session} tiles={tiles}/>}
     <Card className="champ-full" eyebrow={session} title={view === 'Chart' ? 'Every lap at the speed trap' : 'Every top speed'} table={view === 'Chart' ? false : undefined}
       actions={<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
-      {!trade && <div className="mb-5"><TopTiles>{tiles}</TopTiles></div>}
+      {!trade && <div className="mb-6"><TopTiles>{tiles}</TopTiles></div>}
       {view === 'Chart' ? <LapSwarm rows={rows} year={year} steps={steps} quali={quali} by={by} setBy={setBy} top={top}/> : <>
       <div className="tg-table-wrap"><table className="tg-table ts-table">
         <thead><tr><th>#</th><th>Driver</th>
@@ -264,7 +264,7 @@ function QualifyingCards({ rows, tows, corners, trade, event, year, steps }: { r
 
 /** A card of one or two lines across the page. */
 function Strip({ eyebrow, title, method, children }: { eyebrow: string; title: string; method: ReactNode; children: ReactNode }) {
-  return <section className="card grid grid-cols-[230px_minmax(0,1fr)_auto] gap-x-7.5 gap-y-3 items-center [&&]:py-4.5 upto-800:grid-cols-[minmax(0,1fr)]">
+  return <section className="card grid grid-cols-[230px_minmax(0,1fr)_auto] gap-x-8 gap-y-3 items-center [&&]:py-4 upto-800:grid-cols-[minmax(0,1fr)]">
     <div><p className="eyebrow">{eyebrow}</p><h2 className="mt-0.5 text-[17px] font-[650] tracking-[-.01em]">{title}</h2></div>
     <div className="min-w-0">{children}</div>
     <div className="[&>div]:mt-0">{method}</div>
@@ -286,7 +286,7 @@ function cornerPoints(d: EventCorners, rows: TopSpeedDriver[]) {
 function TowCard({ tows, year, steps }: { tows: Tow[]; year: number; steps: Map<string, number> }) {
   const max = Math.max(...tows.map(t => t.gain), 1)
   return <Card eyebrow="The tow" title="What the tow gave">
-    <ol className="ts-tow">{tows.map((t, i) => <li key={t.r.driver.id} className="tint gap-2.5 grid grid-cols-[22px_minmax(110px,160px)_minmax(60px,1fr)_100px] items-center min-h-9" style={colour(t.r.driver.team.name, year, steps.get(t.r.driver.id))}>
+    <ol className="ts-tow">{tows.map((t, i) => <li key={t.r.driver.id} className="tint gap-2 grid grid-cols-[22px_minmax(110px,160px)_minmax(60px,1fr)_100px] items-center min-h-9" style={colour(t.r.driver.team.name, year, steps.get(t.r.driver.id))}>
       <span className="fl-num pit-n">{i + 1}</span>
       <span className="pace-team"><i className="bg-(color:--series)"/>{t.r.driver.code}<small>{teamDisplayName(t.r.driver.team.name, year)}</small></span>
       <span className={tsTowTrack}><i className={tsTowTrackI} style={{ width: `${Math.max(0, t.gain) / max * 100}%` }}/></span>
@@ -348,11 +348,11 @@ function GearCard({ rows, leftOut, event, year, steps, wet }: { rows: TopSpeedDr
   const why = new Map<string, string[]>(), measured = new Set(cars.map(c => c.driver.code))
   const reasons = new Map(leftOut.map(t => { const k = t.indexOf(': '); return [t.slice(0, k), t.slice(k + 2)] as const }))
   for (const code of new Set([...rows.map(r => r.driver.code), ...reasons.keys()])) if (!measured.has(code)) { const k = reasons.get(code) ?? 'no measured lap'; why.set(k, [...why.get(k) ?? [], code]) }
-  const row = 'grid grid-cols-[18px_138px_minmax(0,1fr)_30px] gap-x-2.5 items-center upto-700:grid-cols-[18px_52px_minmax(0,1fr)_30px]'
+  const row = 'grid grid-cols-[18px_138px_minmax(0,1fr)_30px] gap-x-2 items-center upto-700:grid-cols-[18px_52px_minmax(0,1fr)_30px]'
   const name = (c: TopSpeedDriver) => names.get(c.driver.id) ?? c.driver.code
-  return <Card eyebrow="Gearing" title="Gear and rpm at top speed" table={raceTopSpeedTable(cars, year)} actions={wet && <span className="inline-flex px-3.25 py-1.5 rounded-pill border border-[color-mix(in_srgb,#4aa8ff_45%,transparent)] bg-[color-mix(in_srgb,#4aa8ff_10%,transparent)] text-[12px] font-[650] text-[#4aa8ff] light:text-[#1769b5]">Wet session</span>}>
-    <div className="grid grid-cols-[minmax(0,372px)_minmax(0,1fr)] gap-6.5 upto-900:grid-cols-[minmax(0,1fr)]">
-      <div className="grid items-center rounded-[22px] border border-line bg-surface-2 gap-4 content-center text-center px-6.5 py-6">
+  return <Card eyebrow="Gearing" title="Gear and rpm at top speed" table={raceTopSpeedTable(cars, year)} actions={wet && <span className="inline-flex px-3 py-1.5 rounded-pill border border-[color-mix(in_srgb,#4aa8ff_45%,transparent)] bg-[color-mix(in_srgb,#4aa8ff_10%,transparent)] text-[12px] font-[650] text-[#4aa8ff] light:text-[#1769b5]">Wet session</span>}>
+    <div className="grid grid-cols-[minmax(0,372px)_minmax(0,1fr)] gap-6 upto-900:grid-cols-[minmax(0,1fr)]">
+      <div className="grid items-center rounded-3xl border border-line bg-surface-2 gap-4 content-center text-center px-6 py-6">
         <div className="w-full max-w-80 mx-auto"><RevCounter cars={cars} year={year} steps={steps}/></div>
         <div><p className="eyebrow">Highest revs</p>
           <b className="block text-[40px] font-light tracking-[-.035em] leading-[1.1] tabular-nums">{rpm(high)}<small className="ml-1.25 text-[15px] tracking-normal text-muted">rpm</small></b>
@@ -367,10 +367,10 @@ function GearCard({ rows, leftOut, event, year, steps, wet }: { rows: TopSpeedDr
           <span className="relative h-full">{ticks.map(t => <i key={t} className="absolute inset-y-0 w-px bg-line" style={{ left: left(t) }}/>)}
             <span className={`${barRight} left-0 h-2.5`} style={{ width: left(c.top_rpm!) }}/>
             <b className="absolute top-1/2 -translate-y-1/2 text-[12.5px] font-bold tabular-nums" style={{ left: `calc(${share(c.top_rpm!)} * (100% - 64px) + 9px)` }}>{rpm(c.top_rpm!)}</b></span>
-          <span className={'justify-self-end w-6 h-5.25 rounded-[7px] border bg-surface grid place-items-center text-[12px] font-bold tabular-nums ' + (c.top_gear !== usual ? 'border-[#d99a00] text-[#f2a900] light:text-[#a87400]' : 'border-line')}
+          <span className={'justify-self-end w-6 h-5.25 rounded-lg border bg-surface grid place-items-center text-[12px] font-bold tabular-nums ' + (c.top_gear !== usual ? 'border-[#d99a00] text-[#f2a900] light:text-[#a87400]' : 'border-line')}
             {...tip({ who: c.driver.code, big: `${Math.round(c.best)} km/h`, say: 'best speed' })}>{c.top_gear ?? '–'}</span>
         </li>)}</ol>
-        {why.size > 0 && <p className="mt-3 pt-2.75 border-t border-line text-[12.5px] text-muted"><b className="font-[650] text-ink">Not measured:</b> {[...why].map(([k, codes]) => `${codes.join(', ')} (${k})`).join('; ')}.</p>}
+        {why.size > 0 && <p className="mt-3 pt-3 border-t border-line text-[12.5px] text-muted"><b className="font-[650] text-ink">Not measured:</b> {[...why].map(([k, codes]) => `${codes.join(', ')} (${k})`).join('; ')}.</p>}
       </div>
     </div>
     <Method m={tsGear}/>

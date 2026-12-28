@@ -36,7 +36,7 @@ const PAIR = 'contents [--a:var(--ad)] [--b:var(--bd)] light:[--a:var(--al)] lig
 const SIDE = { a: '[--c:var(--a)]', b: '[--c:var(--b)]' }
 const pct = (v: number) => Math.abs(v).toFixed(2) + ' %'
 const ord = (n: number) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
-const KEY = 'gap-x-5 gap-y-2 mt-3.5 flex flex-wrap text-muted text-[12.5px]'
+const KEY = 'gap-x-6 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px]'
 const LABEL = 'text-muted text-[11px] font-bold tracking-[.14em] uppercase'
 const small = matchMedia('(max-width: 640px)')
 
@@ -90,7 +90,7 @@ function Eras({ g, kind, search, set }: { g: Graph; kind: Kind; search: URLSearc
     {cmp.status === 'error' ? <Card><ErrorState message={cmp.error.message} retry={() => location.reload()}/></Card> : !c ? <Card><Loading shape="figure"/></Card> : <>
       <CardKit>{() => <section ref={top} aria-label={`${surname(c.a.driver.name)} ${c.a.season} against ${surname(c.b.driver.name)} ${c.b.season}`} className="card scroll-mt-24 relative z-10 grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)] [&&]:p-0 [&&]:bg-[linear-gradient(90deg,color-mix(in_srgb,var(--a)_22%,transparent),transparent_34%_66%,color-mix(in_srgb,var(--b)_22%,transparent)),linear-gradient(var(--surface),var(--surface))] [&&]:upto-900:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Who side="a" g={g} seasons={seasons} c={c} stale={stale} onPick={(id, y) => choose('a', id, y)}/>
-        <div className={`px-5 pt-7.5 pb-5 gap-5.5 grid content-center border-x border-line bg-[color-mix(in_srgb,var(--canvas)_34%,transparent)] upto-900:order-3 upto-900:col-span-2 upto-900:border-x-0 upto-900:border-t ${stale ? 'opacity-55' : ''}`}>
+        <div className={`px-4 pt-8 pb-4 gap-6 grid content-center border-x border-line bg-[color-mix(in_srgb,var(--canvas)_34%,transparent)] upto-900:order-3 upto-900:col-span-2 upto-900:border-x-0 upto-900:border-t ${stale ? 'opacity-55' : ''}`}>
           <Verdict label="Qualifying" g={c.qualifying} c={c}/>
           <Verdict label="Race pace" g={c.race} c={c}/>
           <div className="-mt-2 justify-self-center"><Method m={acrossGap} notes={timesOnly(c)}/></div>
@@ -116,7 +116,7 @@ function Eras({ g, kind, search, set }: { g: Graph; kind: Kind; search: URLSearc
   </div>
 }
 
-const Section = ({ title, text }: { title: string; text: string }) => <div className="gap-x-3.5 gap-y-1 mt-4 px-1 flex items-baseline flex-wrap">
+const Section = ({ title, text }: { title: string; text: string }) => <div className="gap-x-3 gap-y-1 mt-4 px-1 flex items-baseline flex-wrap">
   <h2 className="text-[30px] font-[740] tracking-[-.03em] upto-640:text-[25px]">{title}</h2><p className="text-muted text-[15px]">{text}</p></div>
 
 /** The two names with their seasons. */
@@ -148,15 +148,15 @@ function Who({ side, g, seasons, c, stale, onPick }: {
     return <Fact big={t?.rank != null ? ord(t.rank) : '–'} text={t?.rank != null ? `of ${t.of} ${text}` : `${text}: not measured`}/>
   }
   const running = Number(c.as_of_event.slice(0, 4)) === p.season
-  return <div className={`${SIDE[side]} px-8.5 pt-8.5 pb-7.5 gap-6.5 grid content-between min-w-0 upto-900:px-4 upto-900:py-5 ${end} ${b ? 'text-right' : ''} ${stale ? 'opacity-55' : ''}`}>
+  return <div className={`${SIDE[side]} px-8 pt-8 pb-8 gap-6 grid content-between min-w-0 upto-900:px-4 upto-900:py-4 ${end} ${b ? 'text-right' : ''} ${stale ? 'opacity-55' : ''}`}>
     <div className={`gap-2 grid min-w-0 ${end}`}>
       <span className="gap-2 flex items-center text-[13.5px] font-[650]"><i className="size-2.5 rounded-[3px] bg-(--c)"/>{p.team ? teamDisplayName(p.team.name, p.season) : 'No team'}</span>
       <div className={`swap-pick relative min-w-0 ${menu} [&&&_.round-trigger]:text-[clamp(22px,2.5vw,40px)] [&&&_.round-trigger]:leading-none [&&&_.round-trigger]:tracking-[-.04em] [&&&_.round-trigger]:items-end ${b ? '[&&&_.round-trigger]:flex-row-reverse' : ''} [&&&_.search-options]:text-left [&&&_.search-options]:upto-640:w-[min(340px,calc(100vw-64px))]`}>
         <SearchPicker label="Driver" caption={p.driver.name} show={<span className={b ? 'text-right' : 'text-left'}>{given}{given && <br/>}{family}</span>} value={p.driver.id} choices={choices}
           currentLabel="On the grid now" onChange={id => onPick(id)}/>
       </div>
-      <div className={`swap-pick relative mt-1.5 ${menu}`}>
-        <span className="swap-year [&&&_.round-trigger]:px-3.5 [&&&_.round-trigger]:py-1.75 [&&&_.round-trigger]:text-[14px]">
+      <div className={`swap-pick relative mt-2 ${menu}`}>
+        <span className="swap-year [&&&_.round-trigger]:px-3 [&&&_.round-trigger]:py-2 [&&&_.round-trigger]:text-[14px]">
           <ChampionshipPicker docked={false} label="Season" caption={`${p.season} season`} value={String(p.season)}
             options={[...(seasons.get(p.driver.id) ?? [])].reverse().map(y => ({ id: String(y), label: String(y) }))} onChange={k => onPick(p.driver.id, Number(k))}/></span>
       </div>
@@ -196,7 +196,7 @@ function Verdict({ label, g, c }: { label: string; g: CompareGap; c: DriverCompa
 
 function Heads({ c }: { c: DriverCompare }) {
   const n = names(c)
-  return <div className="mb-1.5 flex justify-between text-[13.5px] font-[680]">
+  return <div className="mb-2 flex justify-between text-[13.5px] font-[680]">
     <span className="flex items-center gap-2"><i className="size-2.5 rounded-circle bg-(--a)"/>{n.a}</span><span className="flex items-center gap-2">{n.b}<i className="size-2.5 rounded-circle bg-(--b)"/></span></div>
 }
 
@@ -205,11 +205,11 @@ type Half = { main: ReactNode; sub?: string; bar?: number | null; weak?: boolean
 
 function Row({ label, sub, a, b }: { label: string; sub?: string; a: Half; b: Half }) {
   const bar = (h: Half, side: Side) => h.bar === undefined ? <span/>
-    : h.bar === null ? <span className="h-3.5 rounded-[7px] bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--muted)_20%,transparent)_0_4px,transparent_4px_9px)]"/>
-    : <span className={`${SIDE[side]} h-3.5 rounded-[7px] flex overflow-hidden bg-[color-mix(in_srgb,var(--muted)_12%,transparent)] ${side === 'a' ? 'justify-end' : ''}`}>
-      <i className={`rounded-[7px] bg-(--c) transition-[width] duration-300 ${h.weak ? 'opacity-42' : ''}`} style={{ width: h.bar * 100 + '%' }}/></span>
+    : h.bar === null ? <span className="h-3.5 rounded-lg bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--muted)_20%,transparent)_0_4px,transparent_4px_9px)]"/>
+    : <span className={`${SIDE[side]} h-3.5 rounded-lg flex overflow-hidden bg-[color-mix(in_srgb,var(--muted)_12%,transparent)] ${side === 'a' ? 'justify-end' : ''}`}>
+      <i className={`rounded-lg bg-(--c) transition-[width] duration-300 ${h.weak ? 'opacity-42' : ''}`} style={{ width: h.bar * 100 + '%' }}/></span>
   const text = (h: Half, side: Side) => <span className={`text-[16px] font-[740] leading-tight tabular-nums upto-640:text-[14px] ${side === 'b' ? 'text-right' : ''}`}>{h.main}{h.sub && <small className="block text-muted text-[11.5px] font-normal">{h.sub}</small>}</span>
-  return <li className="py-2.5 gap-3 border-t border-line grid grid-cols-[84px_minmax(0,1fr)_132px_minmax(0,1fr)_84px] items-center upto-640:gap-2 upto-640:grid-cols-[54px_minmax(0,1fr)_100px_minmax(0,1fr)_54px]">
+  return <li className="py-2 gap-3 border-t border-line grid grid-cols-[84px_minmax(0,1fr)_132px_minmax(0,1fr)_84px] items-center upto-640:gap-2 upto-640:grid-cols-[54px_minmax(0,1fr)_100px_minmax(0,1fr)_54px]">
     {text(a, 'a')}{bar(a, 'a')}<span className="text-center text-[13.5px] font-[620] leading-tight">{label}{sub && <small className="block text-muted text-[11.5px] font-normal">{sub}</small>}</span>{bar(b, 'b')}{text(b, 'b')}</li>
 }
 
@@ -352,7 +352,7 @@ function RouteCard({ c, kind, setKind }: { c: DriverCompare; kind: Kind; setKind
               : `${surname(a.driver.name)}, ${a.season} to ${b.season}`}</small></li> })}
       </ol>
     </div></div>
-    <p className="px-4.5 py-3.5 gap-x-3.5 gap-y-1 mt-4 rounded-2xl border border-line flex items-center flex-wrap bg-surface-2 text-[14px]"><span className="text-muted">Added up:</span>
+    <p className="px-4 py-3 gap-x-3 gap-y-1 mt-4 rounded-2xl border border-line flex items-center flex-wrap bg-surface-2 text-[14px]"><span className="text-muted">Added up:</span>
       <b className="text-[18px] font-[740]">{n[side]} quicker by {pct(g.gap_pct!)}</b>
       <span className="text-muted">{close ? `Too close to call: the 80 % range runs from ${n.a} by ${pct(g.lo_pct!)} to ${n.b} by ${pct(g.hi_pct!)}.` : `80 % range: between ${pct(far[0])} and ${pct(far[1])}.`}</span></p>
     <p className={KEY}><span><i className="mr-1.75 w-5.5 h-1 rounded-sm inline-block align-middle bg-[#e0a21a]"/>teammates in the same car</span><span>dotted: one driver's own change between seasons</span></p>

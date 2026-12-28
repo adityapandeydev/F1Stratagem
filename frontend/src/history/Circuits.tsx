@@ -57,14 +57,14 @@ export function CircuitsIndex() {
       : state.status === 'error' ? <ErrorState message="The circuits could not be loaded." retry={() => location.reload()}/>
       : <Card className="champ-full upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap" eyebrow="Every circuit that held a championship race"
         title={`${rows.length} circuit${rows.length === 1 ? '' : 's'}`} table={sheet(rows, { Circuit: e => e.name, Place: e => e.locality, Country: e => e.country, Races: e => e.races, 'First season': e => e.first_season, 'Last season': e => e.last_season, 'Length (km)': e => e.length_km, Turns: e => e.turns, Layouts: e => e.layouts, 'Most wins': e => e.top_winner?.name, Wins: e => e.top_winner?.count })} actions={<>
-          <input className="px-3.5 rounded-[99px] border border-line w-[min(260px,60vw)] h-9.5 bg-surface text-ink text-[13.5px] [outline:none] transition-[border-color] duration-200 focus:border-[color-mix(in_srgb,var(--text)_35%,var(--line))] focus-visible:[outline:2px_solid_#aab3ff]" type="search" placeholder="Search circuit, place or code" aria-label="Search"
+          <input className="px-3 rounded-[99px] border border-line w-[min(260px,60vw)] h-9.5 bg-surface text-ink text-[13.5px] [outline:none] transition-[border-color] duration-200 focus:border-[color-mix(in_srgb,var(--text)_35%,var(--line))] focus-visible:[outline:2px_solid_#aab3ff]" type="search" placeholder="Search circuit, place or code" aria-label="Search"
             value={query} onChange={e => setQuery(e.target.value)}/>
           <Segments label="Order" options={['Races', 'A–Z', 'Latest'] as const} value={order} change={setOrder}/>
           <Segments label="Show" options={['All', 'Active'] as const} value={filter} change={setFilter}/>
         </>}>
-        <div className="gap-3.5 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">{rows.map((e, i) =>
-          <Link key={e.id} to={'/history/circuits/' + e.id} className="p-4 gap-1 rounded-[18px] border border-line grid bg-surface text-ink transition-[transform,border-color,background] duration-250 animate-[tile-in_.45s_calc(var(--j)_*_22ms)_both] hover:border-[color-mix(in_srgb,var(--text)_30%,var(--line))] hover:transform-[translateY(-3px)] [&&]:motion-reduce:animate-none" style={{ '--j': Math.min(i, 24) } as CSSProperties}>
-            <span className="flex justify-between items-center"><span className="px-1.75 py-0.5 rounded-md bg-ink text-canvas text-[11px] font-[760] tracking-[.04em]">{e.code}</span>{e.active && <span className="px-2 py-px rounded-[99px] border border-line text-[10.5px] font-bold text-muted">{data?.calendar_season}</span>}</span>
+        <div className="gap-3 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">{rows.map((e, i) =>
+          <Link key={e.id} to={'/history/circuits/' + e.id} className="p-4 gap-1 rounded-2xl border border-line grid bg-surface text-ink transition-[transform,border-color,background] duration-250 animate-[tile-in_.45s_calc(var(--j)_*_22ms)_both] hover:border-[color-mix(in_srgb,var(--text)_30%,var(--line))] hover:transform-[translateY(-3px)] [&&]:motion-reduce:animate-none" style={{ '--j': Math.min(i, 24) } as CSSProperties}>
+            <span className="flex justify-between items-center"><span className="px-2 py-0.5 rounded-md bg-ink text-canvas text-[11px] font-[760] tracking-[.04em]">{e.code}</span>{e.active && <span className="px-2 py-px rounded-[99px] border border-line text-[10.5px] font-bold text-muted">{data?.calendar_season}</span>}</span>
             <Drawing id={e.drawing}/>
             <strong className="text-[14.5px] leading-[1.25]">{e.name}</strong>
             <span className="text-muted text-[12px]">{[e.locality, e.country].filter(Boolean).join(', ')}</span>
@@ -92,7 +92,7 @@ export function CircuitPage() {
   if (state.status === 'error' && state.error.status === 404) return <NotFound/>
   return <main className={`seasons championship circuit-page ${seasonsClass}`} aria-labelledby="circuit-title">
     <header className="champ-heading">
-      <div><Link className="mb-2.5 inline-block text-muted text-[13px] font-semibold hover:text-ink" to="/history/circuits">← All circuits</Link>
+      <div><Link className="mb-2 inline-block text-muted text-[13px] font-semibold hover:text-ink" to="/history/circuits">← All circuits</Link>
         <p className="eyebrow">{c ? [c.code, c.locality, c.country].filter(Boolean).join(' · ') : 'Circuit'}</p>
         <h1 id="circuit-title" className="bg-transparent bg-none text-ink font-[760] tracking-[-.045em] leading-[.95]">{c?.name ?? '…'}</h1></div>
     </header>
@@ -130,7 +130,7 @@ function MapCard({ circuit, drawn, layout, setLayout }: { circuit: CircuitEntry;
       : state.status === 'error' ? <ErrorState message="The map could not be loaded." retry={() => location.reload()}/>
       : map && <div className="track-well circuit-well"><Track map={map} hills pit speed={map.kind !== 'outline'} label={`Map of ${circuit.name}`} zones={map.zones.filter(z => z.kind === zoneKind)}
           flags={hills && hills.range >= 1 ? [{ at: hills.top, label: 'highest point', tone: 'var(--track-line)' }] : undefined}/>
-        {map.kind !== 'outline' && <p className="px-5 pb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted"><span className="speed-key inline-flex items-center">80 <i/> 330 km/h</span>
+        {map.kind !== 'outline' && <p className="px-4 pb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted"><span className="speed-key inline-flex items-center">80 <i/> 330 km/h</span>
           {zoneKind && <span>thin line: {zoneKind === 'drs' ? 'DRS' : 'straight mode'} zones</span>}<span>dashed: pit lane</span>
           {hills && <span>{hills.range < 1 ? 'flat' : `${hills.range.toFixed(1)} m from lowest to highest point`}{hills.times > 1 ? `, drawn ${hills.times} times as high` : ''}</span>}</p>}
         <p className="track-source">{map.kind === 'outline' ? 'Outline only, from bacinger/f1-circuits (MIT): there is no timing data of this circuit, so no speed, turns or pit lane' : mapNote(map)}{map.pit ? '' : ` · ${map.pit_source}`}</p></div>}

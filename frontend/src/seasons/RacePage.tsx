@@ -12,7 +12,7 @@ import { eventKey, longDate, prefetch, qualifyingPath, resultsPath, seasonRaces,
 import type { RaceSummary } from '../api/types/season-races'
 import { tip } from '../ui/tip'
 
-const PICK = 'px-3.5 h-10 rounded-[13px] border border-line inline-flex items-center bg-surface text-ink text-[13px] font-[650] whitespace-nowrap transition-colors duration-200 hover:bg-surface-hover'
+const PICK = 'px-3 h-10 rounded-xl border border-line inline-flex items-center bg-surface text-ink text-[13px] font-[650] whitespace-nowrap transition-colors duration-200 hover:bg-surface-hover'
 
 type Session = 'Race' | 'Sprint' | 'Qualifying'
 

@@ -46,9 +46,9 @@ export function CircuitYears({ d, shown, show }: { d: HistoryCircuit; shown?: st
   return <Card className="champ-full" eyebrow={`${span(c.first_season!, c.last_season!)} · ${count(d.layouts.length, 'layout')}`} title="How the circuit changed, and who won on it"
     table={sheet(d.races, { Season: r => r.season, Race: r => r.name, Layout: r => layoutName(r.layout_id), Winner: r => r.winners.map(w => `${w.driver.given_name} ${w.driver.family_name}`).join(' / '), Team: r => [...new Set(r.winners.map(w => teamDisplayName(w.constructor.name, r.season)))].join(' / '), Pole: r => r.pole ? `${r.pole.driver.given_name} ${r.pole.driver.family_name}` : null })}
     actions={<Segments label="View" options={['Years', 'Table'] as const} value={view} change={setView}/>}>
-    <dl className="mb-7 gap-x-10 gap-y-4 flex flex-wrap upto-700:gap-x-7">{facts.map(([v, t]) => <div key={t} className="flex flex-col-reverse justify-end"><dt className="mt-1 text-[12.5px] text-muted">{t}</dt><dd className="text-[34px] font-extralight tracking-[-.045em] leading-none tabular-nums upto-700:text-[27px]">{v}</dd></div>)}</dl>
+    <dl className="mb-6 gap-x-10 gap-y-4 flex flex-wrap upto-700:gap-x-6">{facts.map(([v, t]) => <div key={t} className="flex flex-col-reverse justify-end"><dt className="mt-1 text-[12.5px] text-muted">{t}</dt><dd className="text-[34px] font-extralight tracking-[-.045em] leading-none tabular-nums upto-700:text-[27px]">{v}</dd></div>)}</dl>
     {view === 'Table' ? <Tables d={d}/> : phone ? <Blocks d={d} shown={shown} show={show}/> : <Strip d={d} shown={shown} show={show}/>}
-    {view === 'Years' && <p className="mt-3.5 gap-x-6 gap-y-1.5 flex flex-wrap text-[12.5px] text-muted"><span>a tile: the winner, in the colour of the team</span><span>● won from pole</span>{!phone && c.last_season! - c.first_season! >= d.races.length && <span>empty: no race here that year</span>}</p>}
+    {view === 'Years' && <p className="mt-3 gap-x-6 gap-y-2 flex flex-wrap text-[12.5px] text-muted"><span>a tile: the winner, in the colour of the team</span><span>● won from pole</span>{!phone && c.last_season! - c.first_season! >= d.races.length && <span>empty: no race here that year</span>}</p>}
     <Method m={circuitYears} lead={view === 'Years' ? `Click a winner to open the race${d.layouts.filter(l => l.map === 'telemetry').length > 1 ? '; click a layout with a map to see it above' : ''}.` : undefined}/>
   </Card>
 }
@@ -90,7 +90,7 @@ function Strip({ d, shown, show }: Parameters<typeof CircuitYears>[0]) {
 
 /** On a phone: a block per layout, the newest first, with its winners. */
 function Blocks({ d, shown, show }: Parameters<typeof CircuitYears>[0]) {
-  return <ol className="gap-5 grid">{[...d.layouts].reverse().map((l, i) => <li key={l.layout_id} className="gap-3 grid grid-cols-[92px_minmax(0,1fr)] border-t border-line pt-3">
+  return <ol className="gap-6 grid">{[...d.layouts].reverse().map((l, i) => <li key={l.layout_id} className="gap-3 grid grid-cols-[92px_minmax(0,1fr)] border-t border-line pt-3">
     <Layout l={l} on={shown ? l.layout_id === shown : i === 0} show={show}/>
     <span className="gap-1 flex flex-wrap content-start">{d.races.filter(r => r.layout_id === l.layout_id).map(r => <Link key={r.event_key} to={place(r)} style={paint(r)} {...about(r)}
       className="tint max-w-full px-2 py-1 rounded-lg bg-(color:--series) [color:var(--ink-dark)] light:[color:var(--ink-light)] no-underline text-[11.5px] font-bold truncate"><small className="mr-1.5 font-medium opacity-80 tabular-nums">{r.season}</small>{winners(r) || '–'}{fromPole(r) && ' ●'}</Link>)}</span></li>)}</ol>
@@ -109,7 +109,7 @@ function Tables({ d }: { d: HistoryCircuit }) {
       <thead><tr><th>Year</th><th>Race</th><th>Winner</th><th>Team</th><th>Pole</th></tr></thead>
       <tbody>{d.races.map((r, i) => <tr key={r.event_key} className="standing-row tint" style={{ ...colour(r.winners[0]?.constructor.name, r.season), '--row-delay': Math.min(i, 20) * 18 + 'ms' } as CSSProperties}>
         <td><Link to={place(r)}>{r.season}</Link></td><td>{r.name}</td>
-        <td><div className="gap-2.25 flex items-center font-[650]"><i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>{r.winners.length ? r.winners.map(w => `${w.driver.given_name} ${w.driver.family_name}`).join(' / ') : '–'}</div></td>
+        <td><div className="gap-2 flex items-center font-[650]"><i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>{r.winners.length ? r.winners.map(w => `${w.driver.given_name} ${w.driver.family_name}`).join(' / ') : '–'}</div></td>
         <td>{r.winners.length ? [...new Set(r.winners.map(w => teamDisplayName(w.constructor.name, r.season)))].join(' / ') : '–'}</td><td>{r.pole ? r.pole.driver.family_name : '–'}</td></tr>)}</tbody>
     </table></div></div>
 }

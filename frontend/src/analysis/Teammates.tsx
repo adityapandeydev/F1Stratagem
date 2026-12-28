@@ -33,7 +33,7 @@ export function TeammatesView({ year, asOf, round, races }: { year: number; asOf
     {!round && <>
     <div className="mt-(--section-gap) mb-2 gap-3 flex justify-between items-end flex-wrap">
         <div><p className="eyebrow">Duels</p><h2 className="text-[26px] font-bold tracking-[-.02em]">Round by round</h2></div>
-        <div className="pace-controls gap-x-4.5 gap-y-3 flex flex-wrap items-end">
+        <div className="pace-controls gap-x-4 gap-y-3 flex flex-wrap items-end">
           <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
           <label><span>Average</span><Segments label="Average" options={['Median', 'Mean'] as const} value={how} change={setHow}/></label>
           <label><span>Conditions</span><Segments label="Conditions" options={['All sessions', 'Dry only'] as const} value={cond} change={setCond}/></label>

@@ -28,14 +28,14 @@ export function EngineReliability() {
   ]
   return <Card className="champ-full" eyebrow="Reliability since 1950" title="How often cars broke down" table={sheet(d.seasons, { Season: s => s.season, 'Starts, all cars': s => s.count.starts, 'Breakdowns, all cars': s => s.count.broke, 'All cars (%)': s => share(s.count), [`Starts, ${m.engine.name}`]: s => own.get(s.season)?.starts, [`Breakdowns, ${m.engine.name}`]: s => own.get(s.season)?.broke, [`${m.engine.name} (%)`]: s => { const c = own.get(s.season); return c && share(c) } })}
     actions={<Segments label="Engine maker" options={d.makers.map(x => x.engine.name)} value={m.engine.name} change={setPicked}/>}>
-    <Legend className="mb-4.5"/>
+    <Legend className="mb-4"/>
     <h3 className={h3}>All cars<small className={h3Small}>share of starts that ended in a breakdown</small></h3>
     <Years seasons={d.seasons} of={s => s.count} max={max}/>
-    <h3 className={`${h3} mt-6.5`}>Cars with a {m.engine.name} engine<small className={h3Small}>the line is all cars that season</small></h3>
+    <h3 className={`${h3} mt-6`}>Cars with a {m.engine.name} engine<small className={h3Small}>the line is all cars that season</small></h3>
     <Years seasons={d.seasons} of={s => own.get(s.season)} max={max} marked/>
     <div className="ml-9.5 mt-2 relative h-4.5 text-muted text-[12px] upto-700:text-[10.5px]" aria-hidden="true">{d.seasons.map((s, i) => s.season % 10 === 0 &&
       <span key={s.season} className="absolute" style={{ left: `${i / d.seasons.length * 100}%` }}>{s.season}</span>)}</div>
-    <div className="mt-8 gap-12 grid grid-cols-2 upto-1000:grid-cols-[minmax(0,1fr)] upto-1000:gap-8.5">
+    <div className="mt-8 gap-12 grid grid-cols-2 upto-1000:grid-cols-[minmax(0,1fr)] upto-1000:gap-8">
       <Runs runs={d.runs}/>
       <Decades all={d.seasons} own={m.seasons} name={m.engine.name}/>
     </div>
@@ -64,9 +64,9 @@ function Runs({ runs }: { runs: EngineRun[] }) {
   return <section>
     <h3 className={h3}>Longest runs without an engine failure<small className={h3Small}>starts in a row, all its cars together</small></h3>
     <ol>{runs.map(r => <li key={r.engine.id} {...tip({ who: r.engine.name, text: `${r.from.name} ${r.from.season} to ${r.to.name} ${r.to.season}` })}
-      className="gap-x-3 gap-y-1 grid grid-cols-[minmax(0,112px)_minmax(0,1fr)_186px] items-center min-h-9 border-t border-t-line text-[13.5px] upto-700:grid-cols-[84px_minmax(0,1fr)] upto-700:py-1.75">
+      className="gap-x-3 gap-y-1 grid grid-cols-[minmax(0,112px)_minmax(0,1fr)_186px] items-center min-h-9 border-t border-t-line text-[13.5px] upto-700:grid-cols-[84px_minmax(0,1fr)] upto-700:py-2">
       <span className="font-[650] truncate">{r.engine.name}</span>
-      <span className="gap-2.25 flex items-center font-bold tabular-nums"><i className="h-2.5 rounded-r-sm bg-[color-mix(in_srgb,var(--muted)_55%,transparent)]" style={{ width: `${r.starts / runs[0].starts * 82}%` }}/>{r.starts}</span>
+      <span className="gap-2 flex items-center font-bold tabular-nums"><i className="h-2.5 rounded-r-sm bg-[color-mix(in_srgb,var(--muted)_55%,transparent)]" style={{ width: `${r.starts / runs[0].starts * 82}%` }}/>{r.starts}</span>
       <span className="text-right text-muted text-[12.5px] upto-700:col-span-2 upto-700:text-left">{race(r.from)} to {r.current ? 'now' : race(r.to)}</span></li>)}</ol>
   </section>
 }

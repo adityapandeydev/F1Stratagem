@@ -44,20 +44,20 @@ export function CornerRanks({ year }: { year: number }) {
     ...columns.flatMap((c): Note[] => { const out = rows.filter(r => !r.kinds[c.id])
       return c.turns > 0 && out.length ? [[`${KIND_NAMES[c.id]}: not ranked`, `${out.map(name).join(', ')}: fewer than ${d.min_turns} such turns or ${d.min_sessions} sessions measured.`]] : [] })]
   return <Card className="champ-full" eyebrow={`${year} season · qualifying`} title={TITLE} table={cornerRankTable(rows, year)}
-    actions={<div className="gap-2.5 flex flex-wrap"><Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/><Segments label="Unit" options={UNITS} value={unit} change={setUnit}/></div>}>
+    actions={<div className="gap-2 flex flex-wrap"><Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/><Segments label="Unit" options={UNITS} value={unit} change={setUnit}/></div>}>
     <p className="card-sub">How much slower than the best {who === 'Teams' ? 'car' : 'driver'} at the slowest point of such a corner, over the season. The shorter the bar, the better.</p>
     <div className="hidden upto-760:block mb-4"><Segments label="Corners" options={['Slow', 'Medium', 'Fast'] as const} value={kind} change={setKind}/></div>
-    <div className="mt-2 gap-11 grid grid-cols-3 upto-1100:gap-6 [&&]:upto-760:grid-cols-1">{columns.map(c => {
+    <div className="mt-2 gap-12 grid grid-cols-3 upto-1100:gap-6 [&&]:upto-760:grid-cols-1">{columns.map(c => {
       const last = Math.max(c.rows.at(-1)?.s.off_kmh ?? 0, 0.01)
       return <section key={c.id} className={`min-w-0 ${c.short === kind ? '' : 'upto-760:hidden'}`}>
         <h3 className="gap-2 text-[17px] font-bold flex items-center"><i className={'cp-key cp-k-' + c.id}/>{KIND_NAMES[c.id]}</h3>
-        <p className="mt-0.5 mb-3.5 text-[12.5px] text-muted">{c.speed} · {many(c.turns, 'turn')} in {many(c.sessions, 'session')}</p>
+        <p className="mt-0.5 mb-3 text-[12.5px] text-muted">{c.speed} · {many(c.turns, 'turn')} in {many(c.sessions, 'session')}</p>
         {!c.rows.length ? <Empty>No measured circuit has such corners.</Empty> : <ol className="gap-0.75 grid">{c.rows.map(({ r, s }, i) =>
           <li key={r.driver?.id ?? (r.team.id || r.team.name)} style={colour(r.team.name, year)} {...tip({ who: name(r), side: many(s.turns, 'turn'), big: i ? `−${s.off_kmh.toFixed(1)} km/h` : 'Best', say: i ? `${s.off_pct.toFixed(2)} % slower than the best` : 'the quickest at the slowest point', foot: many(s.sessions, 'session') })}
-            className={`tint px-3 gap-2.5 rounded-[9px] relative overflow-hidden grid grid-cols-[22px_minmax(0,1fr)_auto] items-center h-9 bg-surface-2 text-[13.5px] ${i ? '' : '[box-shadow:inset_0_0_0_2px_var(--fastest)]'}`}>
+            className={`tint px-3 gap-2 rounded-lg relative overflow-hidden grid grid-cols-[22px_minmax(0,1fr)_auto] items-center h-9 bg-surface-2 text-[13.5px] ${i ? '' : '[box-shadow:inset_0_0_0_2px_var(--fastest)]'}`}>
             <i aria-hidden="true" className="inset-y-0 left-0 absolute bg-(color:--series) opacity-25" style={{ width: `${s.off_kmh / last * 100}%` } as CSSProperties}/>
             <small className="relative text-muted text-[12px] tabular-nums">{i + 1}</small>
-            <span className="relative gap-2.25 flex items-center min-w-0 font-semibold"><i className="rounded-[2px] flex-none w-0.75 h-3.75 bg-(color:--series)"/><span className="truncate">{name(r)}{r.driver && <small className="ml-2 text-muted text-[11.5px] font-medium">{teamDisplayName(r.team.name, year)}</small>}</span></span>
+            <span className="relative gap-2 flex items-center min-w-0 font-semibold"><i className="rounded-[2px] flex-none w-0.75 h-3.75 bg-(color:--series)"/><span className="truncate">{name(r)}{r.driver && <small className="ml-2 text-muted text-[11.5px] font-medium">{teamDisplayName(r.team.name, year)}</small>}</span></span>
             <b className={`relative text-[13px] font-[650] tabular-nums ${i ? '' : 'text-(color:--fastest)'}`}>{!i ? 'Best' : kmh ? `−${s.off_kmh.toFixed(1)} km/h` : `−${s.off_pct.toFixed(2)} %`}</b></li>)}</ol>}
       </section> })}</div>
     <Method m={cornerRanks} c={{ turns: d.min_turns, sessions: d.min_sessions }} notes={notes}/>
