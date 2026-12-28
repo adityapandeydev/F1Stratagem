@@ -74,10 +74,12 @@ A penalty announced after the qualifying forecast is counted in the forecast aft
 stays as it was made. Every published forecast carries the time of the information it used.
 
 A session's data counts as known 30 minutes after a practice or qualifying ends and 60 minutes after a sprint or race.
+Both times are a judgement, because past data carry no time of publication.
 
 ## Which models serve which moment
 
-Every race forecast is the average, in equal parts, of two race models that run on the same pace.
+Every race forecast is the average, in equal parts, of two race models that run on the same pace. They make [different
+mistakes](prediction/race-forecast.md), which the average partly evens out.
 
 | Moment | Qualifying pace | Race: first model | Race: second model |
 |---|---|---|---|
@@ -93,7 +95,8 @@ race day values takes its place.
 
 Every session is forecast dry and in rain. The rain forecast on hand decides which one is expected and shown first; the
 other says what to expect if the weather turns out differently. How the versions differ is described in [the race
-forecast](prediction/race-forecast.md#dry-and-rain) and [the qualifying forecast](prediction/qualifying-forecast.md#rain).
+forecast](prediction/race-forecast.md#dry-and-rain) and [the qualifying
+forecast](prediction/qualifying-forecast.md#rain).
 
 ## What a forecast holds
 
@@ -109,20 +112,21 @@ has one winner, each driver's position chances sum to 1 and so do each position'
 
 With $c_{ip}$ the number of the $D$ simulations in which driver $i$ of $n$ finishes in position $p$, the forecast is
 
-$$
+```math
 P(i, p) = \frac{c_{ip} + 1/n}{D + 1}
-$$
+```
 
 The added share is one imaginary simulation with a random order. It keeps every result possible, whatever the number of
-simulations.
+simulations. Without it, a result that no simulation happened to give would have a chance of exactly 0, although it can
+happen. With 20,000 simulations it moves no chance by more than 0.005 percentage points.
 
 ## Rules the engine keeps
 
 - **Nothing from the future.** Every read passes a gate that knows the forecast's cutoff. Asking for a session that was
   not yet available is an error, not a warning. Settings for a season are fitted on data from before 1 January of that
   season.
-- **Known facts count in full.** A published penalty, withdrawal or starting grid is applied as the rules say, never by a
-  weight.
+- **Known facts count in full.** A published penalty, withdrawal or starting grid is applied as the rules say, never by
+  a weight.
 - **No favourites.** Every driver, team and season goes through the same formulas. No name appears in the model.
 - **Measured inputs only.** Car upgrades, news and betting odds are not inputs.
 - **Repeatable.** The random numbers come from the event, the session and the moment, so the same inputs give the same
@@ -147,16 +151,7 @@ simulations.
   simulator.
 - Before the weekend the typical lap comes from an earlier race at the circuit. A new layout uses its own only once
   qualifying has run.
-- Past data carries no publication time, so past forecasts are rebuilt with estimated times and may use results that were
-  corrected later.
+- Past data carries no publication time, so past forecasts are rebuilt with estimated times and may use results that
+  were corrected later.
 - From 2023 the timing feed gives most retirements no cause. The causes come from race reports reviewed by hand, and an
   unknown cause stays unknown.
-
-## Not built yet
-
-| Part | State |
-|---|---|
-| Connection to the website | The published documents exist; no page reads them |
-| Title chances after every race | The season simulator exists; no command runs it on a weekend |
-| Season on a fan's calendar | Needs the season simulator on any list of circuits and dates, see [Calendar](calendar.md) |
-| Driver swap: results, points and titles | Needs the weekend simulated again with the drivers' seats changed |

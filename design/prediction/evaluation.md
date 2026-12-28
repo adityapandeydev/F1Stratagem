@@ -15,7 +15,8 @@ flowchart LR
 ```
 
 Every forecast reads the archive through the [cutoff gate](../prediction-engine.md#rules-the-engine-keeps). Settings are
-fitted once per season on earlier seasons. 2018 is only used to learn from; forecasts start in 2019.
+fitted once per season on earlier seasons. 2018, the first season with session timing, is only used to learn from;
+forecasts start in 2019.
 
 The entrants are those known at the cutoff. A listed driver who withdrew is forecast but not scored. A substitute named
 later cannot be forecast.
@@ -25,12 +26,23 @@ later cannot be forecast.
 The main score is the **ranked probability score**. For a driver who finished in position $a$ of $n$, with $F(p)$ the
 forecast chance to finish in position $p$ or better:
 
-$$
+```math
 \text{RPS} = \frac{1}{n - 1} \sum_{p=1}^{n} \left( F(p) - [\,p \ge a\,] \right)^2
-$$
+```
 
 It is averaged over the drivers. Zero is perfect. It rewards being close: a forecast of fifth for a driver who finishes
 sixth costs little, a forecast of fifteenth costs a lot, and being sure and wrong costs most.
+
+- $[p \ge a]$ is 1 when position $p$ is the actual one or worse, else 0: what a perfect forecast would have said.
+- **Position or better**, because positions have an order. A score of single positions would call fifth and fifteenth
+  equally wrong for a driver who finishes sixth.
+- **The square** makes one large error cost more than several small ones, and makes the honest chance the best one to
+  give.
+- **$n - 1$**: everybody finishes in position $n$ or better, so the last term is always 0. Dividing by the others puts
+  every race between 0 and 1, however many cars start.
+
+In a field of 20, a forecast that is sure of one position and misses it by one place costs $1/19 = 0.053$; by ten places
+it costs $10/19 = 0.53$.
 
 | Score | Says |
 |---|---|
@@ -47,10 +59,11 @@ Qualifying forecasts are scored on the qualifying order, never on the starting g
 
 Two models are compared race by race, because some races are hard for every model. The interval around the average
 difference comes from drawing the races again with replacement, single races and blocks of four in a row, since
-neighbouring races share the state of the cars.
+neighbouring races share the state of the cars. The length of four is a judgement.
 
 Race forecasts also contain simulation noise. A comparison therefore uses the average of three sets of random numbers,
-and both models get the same ones.
+and both models get the same ones. With one set, the random numbers alone can move a comparison by 0.00013, more than
+some real improvements.
 
 ## Calibration
 
