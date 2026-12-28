@@ -20,7 +20,6 @@
 .Story .sp-mid { padding: 56px 0 40px; }
 .sp-foot { display: flex; justify-content: space-between; align-items: center; gap: 30px; padding-top: 22px; border-top: 1px solid var(--line); font-size: calc(var(--f) * .96); color: var(--muted); }
 .Wide .sp-foot { font-size: 18px; }
-.sp-foot b { color: var(--text); font-weight: 650; white-space: nowrap; }
 .Story .sp-foot { font-size: 28px; flex-direction: column; align-items: flex-start; gap: 12px; padding-top: 34px; }
 /* what the pictures are made of */
 .sp-title { font-size: var(--h); font-weight: 760; letter-spacing: -.045em; line-height: 1; text-wrap: balance; }

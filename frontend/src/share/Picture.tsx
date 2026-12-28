@@ -13,10 +13,7 @@ export type Picture = {
   draw: (shape: Shape, page: string) => ReactElement
 }
 
-/** The address a picture sends people back to. */
-const here = () => location.host + location.pathname.replace(/\/$/, '')
-
-/** The frame of every shared picture: who made it and when on top, what it says and the way back at the bottom. `team`: the
+/** The frame of every shared picture: who made it and when on top, what it says at the bottom. `team`: the
  *  colour of `colour()` it is lit with, instead of the site's. */
 export function Frame({ shape, team, when, line, mid, style, side, children }: {
   shape: Shape; team?: CSSProperties; when: ReactNode[]; line: ReactNode; children: ReactNode; mid?: string; style?: CSSProperties; side?: boolean }) {
@@ -24,7 +21,7 @@ export function Frame({ shape, team, when, line, mid, style, side, children }: {
     <div className="sp-head"><span className="sp-brand"><SignatureMark/><Wordmark/></span>
       <span className="sp-when">{when.filter(Boolean).map((w, i) => <span key={i}>{w}</span>)}</span></div>
     <div className={`sp-mid ${mid ?? ''}`} data-side={side ? '' : undefined} style={style}>{children}</div>
-    <div className="sp-foot"><span>{line}</span><b>{here()}</b></div>
+    <div className="sp-foot"><span>{line}</span></div>
   </div>
 }
 
