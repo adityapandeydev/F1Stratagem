@@ -161,6 +161,7 @@ cd frontend; bun run build                  # type check and production build
 | [Driver swap](design/analysis/driver-swap.md) | A driver in another car: pace, and the season simulated lap by lap |
 | [Champions and eras](design/analysis/champions.md) | Champions' cars, fastest drivers, careers, teammate pairs, closest grids |
 | [Rookies](design/analysis/rookies.md) | Every first season since 1980 |
+| [Dominant cars](design/analysis/dominant-cars.md) | The best car of every season since 1950 and how far ahead it was |
 | [Driver ratings](design/analysis/driver-ratings.md) | Six categories against what the car allowed |
 | [All-time rating](design/analysis/all-time-rating.md) | One rating for a whole career, race by race since 1950 |
 | [Laps, tyres and race events](design/analysis/laps-and-races.md) | Clean laps, traffic, consistency, tyre wear, stops, passes |
