@@ -127,15 +127,15 @@ pub fn unmeasured_code(text: &str) -> &'static str {
 }
 
 /// Why a driver is not strongly linked: (driver, in main grid, bridge side, skill SD, relative SD) -> "driver=..; check=..; ..".
-fn link_failures(links: &[(String, bool, bool, f64, Option<f64>)]) -> String {
+fn link_failures(links: &[(String, bool, bool, f64, Option<f64>)], limit: f64) -> String {
     let mut out = Vec::new();
     for (d, main, bridge, sd, rel) in links {
         if !main {
             out.push(format!("driver={d}; check=main_grid"));
-        } else if *sd > 0.25 {
-            out.push(format!("driver={d}; check=skill_sd; value={sd:.3}; limit=0.25"));
-        } else if *bridge && !rel.is_some_and(|r| r <= 0.25) {
-            out.push(format!("driver={d}; check=bridge_side; relative_sd={}; limit=0.25", rel.map(|r| format!("{r:.3}")).unwrap_or("none".into())));
+        } else if *sd > limit {
+            out.push(format!("driver={d}; check=skill_sd; value={sd:.3}; limit={limit}"));
+        } else if *bridge && !rel.is_some_and(|r| r <= limit) {
+            out.push(format!("driver={d}; check=bridge_side; relative_sd={}; limit={limit}", rel.map(|r| format!("{r:.3}")).unwrap_or("none".into())));
         }
     }
     out.join(" | ")
@@ -400,8 +400,8 @@ fn reasons<C: postgres::GenericClient>(c: &mut C, o: &Outputs, d: &mut SeasonDat
             .unwrap_or_else(|| if r.input == "race" { "race".into() } else { String::new() });
         if !r.published {
             let detail = match r.measure {
-                M3 => link_failures(links16.get(&(r.event.clone(), r.team.clone())).map(|v| v.as_slice()).unwrap_or(&[])),
-                M4 => link_failures(links17.get(&(r.event.clone(), session.clone(), r.team.clone())).map(|v| v.as_slice()).unwrap_or(&[])),
+                M3 => link_failures(links16.get(&(r.event.clone(), r.team.clone())).map(|v| v.as_slice()).unwrap_or(&[]), crate::car_race::STRONG_SD),
+                M4 => link_failures(links17.get(&(r.event.clone(), session.clone(), r.team.clone())).map(|v| v.as_slice()).unwrap_or(&[]), crate::car_quali::strong_sd(&r.event)),
                 _ => {
                     let k = (r.event.clone(), r.team.clone());
                     let fail: Vec<&str> = [("race", d.s16.get(&k).copied()), ("qualifying", d.s17.get(&k).copied())]

@@ -24,7 +24,11 @@ use nalgebra::{DMatrix, DVector};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub const DRAWS: usize = 4000;
-pub const STRONG_SD: f64 = 0.25;
+/// How unsure a one-lap skill may be for a published car, in % (the race keeps its own limit). Tighter before 2008: at 0.35 only about
+/// half the cars of those seasons would show, often without the quickest one, and the list would mislead.
+pub fn strong_sd(event: &str) -> f64 {
+    if event[..4].parse::<i32>().is_ok_and(|y| y < 2008) { 0.25 } else { 0.35 }
+}
 pub const MIN_WET: i32 = 3;
 
 pub type SessKey = (String, String);
@@ -438,8 +442,9 @@ pub fn session(
     let bridged: Vec<usize> = (0..n).filter(|&i| on_bridge(&used[i].driver) && in_main(&used[i].driver)).collect();
     let others: Vec<&str> = refs.iter().map(|&i| names[i]).collect();
     let rel: HashMap<usize, f64> = if others.is_empty() { HashMap::new() } else { bridged.iter().map(|&i| (i, skill.against(Kind::Lap, names[i], &others))).collect() };
+    let limit = strong_sd(&ev);
     let strong: Vec<bool> = (0..n)
-        .map(|i| in_main(&used[i].driver) && q_sd[i] <= STRONG_SD && (!on_bridge(&used[i].driver) || rel.get(&i).is_some_and(|&r| r <= STRONG_SD)))
+        .map(|i| in_main(&used[i].driver) && q_sd[i] <= limit && (!on_bridge(&used[i].driver) || rel.get(&i).is_some_and(|&r| r <= limit)))
         .collect();
     let sparse_wet: Vec<bool> = names.iter().map(|d| wseg && skill.comparisons(Kind::Lap, d).1 < MIN_WET).collect();
     for (i, l) in used.iter().enumerate() {

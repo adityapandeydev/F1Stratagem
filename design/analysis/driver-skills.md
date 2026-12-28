@@ -220,7 +220,8 @@ gained on the first lap, pit-lane starts left out), overtaking (passes per race)
   drivers: it is worked out again with that assumption switched off.
 - **Never compared.** A driver without a teammate gap before the weekend has no skill to show. The calculation expects the average driver less what a
   new driver has still to learn.
-- **For a car-only figure** a skill may be unsure by at most 0.25 % ([why](car-only-race-pace.md#which-teams-are-published)).
+- **For a car-only figure** a skill may be unsure by at most 0.25 % in the race ([why](car-only-race-pace.md#which-teams-are-published)) and 0.35 % on one
+  lap from 2008 ([why](qualifying-pace.md#car-only-qualifying-pace)).
 
 ## Teammate gaps
 

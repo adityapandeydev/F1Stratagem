@@ -90,7 +90,10 @@ range come from 4,000 joint draws keyed by the session.
 0.45 % and 1.40 % are how far one qualifying gap between teammates usually lies from what their skills say; in the wet, with the track
 changing by the minute, it is three times as much. Half the variance belongs to each driver.
 
-Publication follows the same strong-link rule as [car-only race pace](car-only-race-pace.md#which-teams-are-published). From 1996 to 2007 no
-qualifying skill is known to within its 0.25 %, because the usual gap between teammates was wider then, so the cars of those seasons show the reason
-instead of a figure. Dry sessions count in the
-season tables.
+Publication follows the strong-link rule of [car-only race pace](car-only-race-pace.md#which-teams-are-published) with a limit of 0.35 % in place of
+0.25 %. A one-lap skill is less sure than a race skill, because a weekend gives one lap to compare and not a whole race. The value is a judgement: at 0.35 %
+nearly every car of 2024 to 2026 has a figure, and the wider doubt shows in its 80 % range.
+
+Before 2008 the limit is 0.25 %, and no car passes it: teammates were usually further apart then, so no one-lap skill is that sure. At 0.35 % only part of
+the field would show, and the quickest car of a day would often be missing, so the order of the others would mislead. The cars of those seasons show the
+reason instead of a figure. Dry sessions count in the season tables.

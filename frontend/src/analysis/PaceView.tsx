@@ -114,6 +114,8 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
         <label><span>Colours show</span><Segments label="Colours show" options={['Gap to the fastest', 'Against their own average'] as const} value={shows} change={setShows}/></label>
       </div>
       {(round ? event : season).status === 'loading' || events.status === 'loading' ? <Loading shape="matrix"/> : events.status === 'error' ? <Empty>No {noun} pace measured for {year}.</Empty>
+        : !board.length ? <Empty>{view === 'Car only' && session === 'qualifying' && year < 2008
+          ? 'Not shown before 2008: the drivers’ skill on one lap is not known surely enough to take it out of the car’s pace.' : `No ${view === 'Car only' ? 'car-only ' : ''}${noun} pace to show for ${year}.`}</Empty>
         : <PaceBoard rows={board} events={events.data.events} unit={unit} year={year} codes={codes} selected={key} shows={shows} head={head}/>}
       <Method m={session === 'race' ? (view === 'Car only' ? paceCarRace : paceTeamRace) : (view === 'Car only' ? paceCarQuali : paceTeamQuali)} lead={events.status === 'ok' && <BoardKey shows={shows} uncounted={events.data.events.some(e => e.rows.some(r => !r.counted && r.gap_pct != null))}/>} notes={notes}/>
       {tools}
