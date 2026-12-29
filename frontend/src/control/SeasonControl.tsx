@@ -41,6 +41,7 @@ export function SeasonControl({ run, say }: {
     onClick={() => start(c)}>{c.state === 'failed' ? 'Try again' : 'Start now'}</button>
   const over = data?.finished_season ?? 0
   const yearly: [string, string, string, string][] = [
+    ['Yearly values', `What changes from year to year, measured for ${over + 1}.`, 'predictor.yearly-values', String(over + 1)],
     ['Season fit', `Everything the forecasts of ${over + 1} need. Hours.`, 'predictor.season-fit', String(over + 1)],
     ['Race settings for driver swaps', `How the races of ${over} ran, then its driver swaps. Hours.`, 'predictor.race-settings', String(over)],
     ['Fan calendars', `The race model of ${over + 1}.`, 'predictor.calendar-prepare', String(over + 1)],

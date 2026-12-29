@@ -170,8 +170,9 @@ func (s *Service) Checks(ctx context.Context, season int, now time.Time) ([]Chec
 	return out, nil
 }
 
-// StartCheck asks for a check's jobs, each after the one before it: the races again, everything made from them, the races of fan
-// calendars, the record. It says false when they are going already.
+// StartCheck asks for a check's jobs, each after the one before it: the races again, the forecasts of races whose result changed
+// scored again, everything made from the results, the races of fan calendars, the record. Nothing waits for the scores: they change
+// no figure of the others. It says false when the jobs are going already.
 func (s *Service) StartCheck(ctx context.Context, c Check, now time.Time) (bool, error) {
 	if c.Through == "" {
 		return false, web.Errorf(http.StatusConflict, "too_early", "the %s check of %d has no races to cover yet", map[string]string{Summer: "summer", YearEnd: "year-end"}[c.Kind], c.Season)
@@ -210,6 +211,7 @@ func (s *Service) StartCheck(ctx context.Context, c Check, now time.Time) (bool,
 	}
 	steps := []jobs.Request{
 		{Command: "f1data.season-sweep", Args: map[string]string{"season": season}},
+		{Command: "predictor.score", Args: map[string]string{"event": c.Through}},
 		{Command: "analysis.generate"},
 		{Command: "predictor.calendar", Args: map[string]string{"event": c.Through}},
 		{Command: "analysis.record-check", Args: map[string]string{"season": season, "kind": c.Kind}},
@@ -217,15 +219,18 @@ func (s *Service) StartCheck(ctx context.Context, c Check, now time.Time) (bool,
 	if swept {
 		steps = steps[1:]
 	}
-	ids := []int64{}
+	ids, before := []int64{}, []int64{}
 	for _, r := range steps {
-		r.RequestedBy, r.DependsOn = tag, slices.Clone(ids)
+		r.RequestedBy, r.DependsOn = tag, slices.Clone(before)
 		job, _, e := s.jobs.Enqueue(ctx, r)
 		if e != nil {
 			err = e
 			break
 		}
 		ids = append(ids, job.ID)
+		if r.Command != "predictor.score" {
+			before = append(before, job.ID)
+		}
 	}
 	if err != nil {
 		for _, id := range ids {

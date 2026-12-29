@@ -279,6 +279,7 @@ through a shell.
 | `predictor.score` | `predictor weekend score EVENT`, then `predictor.titles` | 1 | 8 h |
 | `predictor.titles` | `predictor weekend titles`, then `forecasts.publish` | 2 | 1 h |
 | `predictor.calendar` | `predictor calendar simulate EVENT`, then `calendar.import` | 2 | 2 h |
+| `predictor.yearly-values` | `predictor yearly-values SEASON` | 1 | 24 h |
 | `predictor.season-fit` | `predictor weekend prepare-season SEASON` | 1 | 24 h |
 | `predictor.race-settings` | `predictor race-settings SEASON`, then `analysis.generate kind=swap.season` | 1 | 12 h |
 | `predictor.calendar-prepare` | `predictor calendar prepare SEASON` | 1 | 12 h |
@@ -332,8 +333,9 @@ A result can change weeks after its race. From 2027 on, every race of the season
 | Summer | 00:00 UTC of the day in the middle of the summer break, the longest gap between two races in July and August | Every race before the break |
 | Year end | 31 December, 00:00 UTC | The whole season |
 
-Each check is four jobs, each waiting for the one before it: `f1data.season-sweep`, `analysis.generate`, `predictor.calendar` with the
-last race, `analysis.record-check`. The record comes last, so a season never counts as checked while its figures are still the old ones.
+Each check is five jobs. `f1data.season-sweep` comes first. `predictor.score` with the last race then scores every forecast again whose
+race has a new result. `analysis.generate`, `predictor.calendar` with the last race and `analysis.record-check` wait for the sweep and
+for each other, not for the scores, which change none of their figures. The record comes last, so a season never counts as checked while its figures are still the old ones.
 
 - With `WEEKEND_JOBS=yes` they start by themselves. An administrator can start them at any time (`POST /admin/season-checks`).
 - A check whose day passed while the computer was off is made up: the summer check until six days before the next race, when the jobs of
@@ -342,9 +344,9 @@ last race, `analysis.record-check`. The record comes last, so a season never cou
 
 ### Between two seasons
 
-After the year-end check three commands prepare the new season, in this order: `predictor.season-fit` with the new season,
-`predictor.race-settings` with the finished one, `predictor.calendar-prepare` with the new one. Each takes hours and is started by an
-administrator, never by the timetable.
+After the year-end check four commands prepare the new season, in this order: `predictor.yearly-values` and `predictor.season-fit` with
+the new season, `predictor.race-settings` with the finished one, `predictor.calendar-prepare` with the new one. They take hours and are
+started by an administrator, never by the timetable. The season fit refuses to start without the yearly values.
 
 ### The runner
 

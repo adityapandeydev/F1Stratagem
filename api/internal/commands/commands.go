@@ -542,6 +542,7 @@ func Yearly() []Command {
 	settings := yearly("predictor.race-settings", "How a finished season's races run, then its driver swaps.", "the finished season", 12*time.Hour, "race-settings")
 	settings.Then = []FollowUp{{Command: "analysis.generate", Args: map[string]string{"kind": "swap.season"}}}
 	return []Command{
+		yearly("predictor.yearly-values", "Measure and store the values a new season needs, on the seasons before it.", "the new season", 24*time.Hour, "yearly-values"),
 		yearly("predictor.season-fit", "Fit everything a new season's forecasts need (hours; stopped, it goes on where it was).", "the new season", 24*time.Hour, "weekend", "prepare-season"),
 		settings,
 		yearly("predictor.calendar-prepare", "Fit the race model of a new season's fan calendars.", "the new season", 12*time.Hour, "calendar", "prepare"),

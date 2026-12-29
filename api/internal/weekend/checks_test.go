@@ -103,7 +103,7 @@ func TestChecksStart(t *testing.T) {
 	tick(due.Add(-time.Minute))
 	tick(due, "2027 summer check")
 	first := queued()
-	if want := []string{"f1data.season-sweep 0", "analysis.generate 1", "predictor.calendar 2", "analysis.record-check 3"}; !slices.Equal(names(first), want) {
+	if want := []string{"f1data.season-sweep 0", "predictor.score 1", "analysis.generate 1", "predictor.calendar 2", "analysis.record-check 3"}; !slices.Equal(names(first), want) {
 		t.Fatal(names(first))
 	}
 	tick(due.Add(time.Minute)) // its jobs wait: not started twice
@@ -111,11 +111,11 @@ func TestChecksStart(t *testing.T) {
 
 	// the analysis failed: the sweep is not made again, what waited for the failed job is taken back
 	exec(`update ops.jobs set status = 'succeeded', finished_at = $2 where id = $1`, first[0].ID, due.Add(3*time.Hour))
-	exec(`update ops.jobs set status = 'failed', finished_at = $2 where id = $1`, first[1].ID, due.Add(4*time.Hour))
+	exec(`update ops.jobs set status = 'failed', finished_at = $2 where id = $1`, first[2].ID, due.Add(4*time.Hour))
 	tick(due.Add(5 * time.Hour)) // not at once
 	tick(due.Add(checkAgain), "2027 summer check")
 	second := queued()
-	if want := []string{"analysis.generate 0", "predictor.calendar 1", "analysis.record-check 2"}; !slices.Equal(names(second), want) {
+	if want := []string{"predictor.score 0", "analysis.generate 0", "predictor.calendar 1", "analysis.record-check 2"}; !slices.Equal(names(second), want) {
 		t.Fatal(names(second))
 	}
 
@@ -130,7 +130,7 @@ func TestChecksStart(t *testing.T) {
 	// the end of the year, also when the computer was off on the day
 	tick(time.Date(2027, 12, 30, 23, 0, 0, 0, time.UTC))
 	tick(time.Date(2028, 1, 3, 9, 0, 0, 0, time.UTC), "2027 year_end check")
-	if q := queued(); len(q) != 4 || q[0].Command != "f1data.season-sweep" {
+	if q := queued(); len(q) != 5 || q[0].Command != "f1data.season-sweep" {
 		t.Fatalf("the sweep of the summer does not count for the end of the year: %+v", q)
 	}
 }

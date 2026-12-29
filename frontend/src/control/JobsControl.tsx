@@ -18,6 +18,7 @@ const label: Record<string, string> = {
   'analysis.standings-check': 'Standings check',
   'analysis.record-check': 'Season check recorded',
   'f1data.season-sweep': 'Season again',
+  'predictor.yearly-values': 'Yearly values',
   'predictor.season-fit': 'Season fit',
   'predictor.race-settings': 'Race settings for swaps',
   'predictor.calendar-prepare': 'Fan calendars, new season',
