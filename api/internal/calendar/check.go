@@ -17,10 +17,11 @@ import (
 )
 
 // Sources of the check: the official schedule feed (Jolpica, which carries our circuit
-// ids and every session time) and bacinger/f1-circuits (MIT) for circuit locations;
-// and the weather forecast (Open-Meteo, CC BY 4.0; free for non-commercial use).
+// ids and every session time), OpenF1 for a season that is not in it yet, and
+// bacinger/f1-circuits (MIT) for circuit locations; and the weather forecast (Open-Meteo, CC BY 4.0; free for non-commercial use).
 type Sources struct {
 	Schedule string // e.g. https://api.jolpi.ca/ergast/f1
+	OpenF1   string // e.g. https://api.openf1.org/v1
 	Bacinger string // e.g. https://raw.githubusercontent.com/bacinger/f1-circuits/master
 	Forecast string // e.g. https://api.open-meteo.com/v1/forecast
 	Client   *http.Client
@@ -29,6 +30,7 @@ type Sources struct {
 func DefaultSources() Sources {
 	return Sources{
 		Schedule: "https://api.jolpi.ca/ergast/f1",
+		OpenF1:   "https://api.openf1.org/v1",
 		Bacinger: "https://raw.githubusercontent.com/bacinger/f1-circuits/master",
 		Forecast: "https://api.open-meteo.com/v1/forecast",
 		Client:   &http.Client{Timeout: 30 * time.Second},
@@ -65,7 +67,7 @@ func (c *Calendar) get(ctx context.Context, url string, v any) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "f1stratagem-calendar-check")
+	req.Header.Set("User-Agent", "calendar-check")
 	res, err := c.src.Client.Do(req)
 	if err != nil {
 		return err
@@ -268,7 +270,7 @@ func (c *Calendar) pastSeasons(ctx context.Context, current int) (int, error) {
 	return seasons, err
 }
 
-// schedule imports a season from the official schedule feed.
+// schedule imports a season from the official schedule feed, or from OpenF1 while the feed does not have it.
 func (c *Calendar) schedule(ctx context.Context, season int) (string, error) {
 	var feed struct {
 		MRData struct {
@@ -285,6 +287,14 @@ func (c *Calendar) schedule(ctx context.Context, season int) (string, error) {
 			return "", err
 		}
 		sched = append(sched, w)
+	}
+	source := "schedule"
+	if len(sched) == 0 {
+		var err error
+		if sched, err = c.openF1(ctx, season); err != nil {
+			return fmt.Sprintf("%d: not on the schedule yet; OpenF1: %v", season, err), nil
+		}
+		source = "openf1"
 	}
 	if len(sched) == 0 {
 		return fmt.Sprintf("%d: not on the schedule yet", season), nil
@@ -328,8 +338,8 @@ func (c *Calendar) schedule(ctx context.Context, season int) (string, error) {
 			matched[have[j].ID] = true
 			if _, err := tx.Exec(ctx, `
 				update ref.calendar_events set round = $2, name = $3, race_date = $4, sessions = $5, on_schedule = true,
-				  source = 'schedule', updated_at = now() where id = $1`,
-				have[j].ID, w.Round, w.Name, w.RaceDate, sessions); err != nil {
+				  source = $6, updated_at = now() where id = $1`,
+				have[j].ID, w.Round, w.Name, w.RaceDate, sessions, source); err != nil {
 				return "", err
 			}
 			continue
@@ -341,8 +351,8 @@ func (c *Calendar) schedule(ctx context.Context, season int) (string, error) {
 		}
 		if _, err := tx.Exec(ctx, `
 			insert into ref.calendar_events (season, round, name, circuit_id, race_date, sessions, origin, source)
-			values ($1, $2, $3, $4, $5, $6, $7, 'schedule')`,
-			season, w.Round, w.Name, w.CircuitID, w.RaceDate, sessions, origin); err != nil {
+			values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			season, w.Round, w.Name, w.CircuitID, w.RaceDate, sessions, origin, source); err != nil {
 			return "", err
 		}
 	}
@@ -378,6 +388,9 @@ func (c *Calendar) schedule(ctx context.Context, season int) (string, error) {
 		return "", err
 	}
 	note := fmt.Sprintf("%d: %d on the schedule", season, len(sched))
+	if source == "openf1" {
+		note += " of OpenF1"
+	}
 	if first {
 		note += " (first import)"
 	}

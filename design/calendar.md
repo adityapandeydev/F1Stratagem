@@ -9,9 +9,13 @@ which fans make their own seasons. Code: `api/internal/calendar`, `frontend/src/
 |---|---|
 | Past | The published results: each weekend that ran |
 | Current and next | The official schedule (Jolpica), with every session time |
+| Next, while Jolpica does not have it | OpenF1; Jolpica's weekends replace these at the first check that finds them |
 
 The first import of a season is its **planned** calendar. The API checks the schedule at every start and then weekly; later
 checks move weekends and add the ones that joined. A weekend that moves by up to 21 days is recognised as the same weekend.
+
+OpenF1 has one offset from UTC for a whole weekend, the race day's. Where the clocks change during the weekend its earlier sessions are an
+hour out (Melbourne 2027). Its local times are right, so they are read in the circuit's own time zone.
 
 Every weekend is `run`, `upcoming` or `cancelled`. A weekend counts as cancelled once its data will never come:
 
