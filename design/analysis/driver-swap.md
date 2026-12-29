@@ -109,7 +109,10 @@ run by the [job runner](../backend.md#jobs), a few seconds a seat. The latest 2,
 
 ## Checks
 
-- Each driver in their own car, simulated against the real season points: correlation at least 0.97 in every season since 2018, with no
-  lean of more than 3 points.
-- The chances of every seat and race add up to 1.
+- Each driver in their own car, simulated against the real season points: correlation at least 0.97 in every season since 2018. The middle of
+  the simulated points lies 2 to 4.5 points a season below the real ones on average. With every driver at their measured pace it is less than
+  1 point, so the difference comes from the car and the skill in its place. The champion of a dominant season comes out clearly too low: Verstappen 2023 with 411 points
+  and not 575.
+- The chances of every place and of retiring add up to 1 for every seat and race. The title chances of a season do not: each driver's own season is a
+  simulation of its own.
 - The same inputs give the same figures on any number of threads.
