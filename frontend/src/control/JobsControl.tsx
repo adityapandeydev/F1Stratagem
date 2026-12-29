@@ -25,6 +25,7 @@ const label: Record<string, string> = {
   'forecasts.publish': 'Forecasts to the site',
   'calendar.import': 'Fan calendars to the site',
 }
+const nameOf = (j: Job) => j.args?.kind === 'swap.season' ? 'Driver swaps of the season' : label[j.command] ?? j.command
 const tone = (s: string) => s === 'succeeded' ? 'on' : s === 'failed' || s === 'cancelled' ? 'bad' : s === 'running' ? 'run' : 'warn'
 const when = (s: string | null) => s ? new Date(s).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–'
 /** How long a job ran, or has run so far. */
@@ -63,7 +64,7 @@ function JobRow({ j, open, toggle }: { j: Job; open: boolean; toggle: () => void
   const [stopping, setStopping] = useState(false), stop = () => { control.cancel(j.id).catch(() => {}) }
   const t = tone(j.status), p = j.progress, args = Object.entries(j.args ?? {}).map(([k, v]) => `${k} ${v}`).join(', ')
   return <li className="py-2.5 gap-x-5 gap-y-1.5 border-t border-t-line grid items-center grid-cols-[minmax(0,1.3fr)_110px_minmax(0,1.5fr)_110px_90px_auto] upto-900:grid-cols-[minmax(0,1fr)_auto]">
-    <div className="min-w-0"><b className="block text-[13.5px] font-semibold">{label[j.command] ?? j.command}</b>
+    <div className="min-w-0"><b className="block text-[13.5px] font-semibold">{nameOf(j)}</b>
       <small className="block text-muted text-[12px] [overflow-wrap:anywhere]">#{j.id}{args && ' · ' + args}</small></div>
     <span className={'ctl-tag justify-self-start upto-900:justify-self-end ' + t}><i className={'ctl-dot [&.bad]:bg-[#ef4444] [&&]:[&.run]:bg-[#6366f1] ' + t}/>{statusName(j.status)}</span>
     <div className="min-w-0 upto-900:col-span-full">{p && p.total > 0 && j.status === 'running'
@@ -74,7 +75,7 @@ function JobRow({ j, open, toggle }: { j: Job; open: boolean; toggle: () => void
     <small className="min-[901px]:hidden text-muted text-[12px] tabular-nums">{when(j.started_at ?? j.requested_at)}{j.started_at && ` · ${took(j)}`}</small>
     <span className="gap-2 flex justify-end min-w-34">
       {(j.status === 'queued' || j.status === 'running') && <button type="button" className={smallBtn} onClick={() => j.status === 'running' ? setStopping(true) : stop()}>Cancel</button>}
-      {stopping && <Confirm title={`Stop ${label[j.command] ?? j.command}?`} text={`It has run for ${took(j)}. Stopped, it has to be started again.`} yes="Stop it" onYes={stop} onClose={() => setStopping(false)}/>}
+      {stopping && <Confirm title={`Stop ${nameOf(j)}?`} text={`It has run for ${took(j)}. Stopped, it has to be started again.`} yes="Stop it" onYes={stop} onClose={() => setStopping(false)}/>}
       <button type="button" className={smallBtn} aria-expanded={open} onClick={toggle}>{open ? 'Close' : 'Log'}</button></span>
     {open && <Log id={j.id}/>}
   </li>
