@@ -4,6 +4,7 @@
                                  [--no-previous] [--refresh-results] [--holdback-minutes N]
                                  [--fia-categories CAT ...] [--report PATH]
     f1data race check 2027-05 [--like DATA_ROOT]     what the weekend still lacks (race_check.py)
+    f1data race sweep 2027                           every race of the season so far again (sweep.py)
 
 One command per race for the operator and the backend's job runner. It runs, in order,
 the same source commands an operator would type, for the event and (by default) the
@@ -27,9 +28,9 @@ sources that only come by whole season while a round of it is sealed (Jolpica, F
 Every step runs even when an earlier one failed; the command exits non-zero if any
 step failed, naming it, and running it again resumes (verified files are skipped).
 The steps run in this process, one after another, so stopping the command stops every
-write. `--refresh-results` first fetches the event's classified sessions (qualifying,
-sprint, race) again past the HTTP cache, for a provider's corrected classification;
-a changed session is replaced and its earlier content kept as a snapshot.
+write. `--refresh-results` first fetches the classified sessions (qualifying, sprint,
+race) of the event and of the one before it again past the HTTP cache, for a provider's
+corrected classification; a changed session is replaced and its earlier content kept as a snapshot.
 
 `--fia-categories` limits the FIA download to those document categories (the prediction
 engine's first, fast fetch takes only what its forecasts read). `--report PATH` writes a
@@ -62,13 +63,13 @@ DETAIL_CHARS = 1500             # the end of a step's output kept in the report
 def register(commands, common):
     parser = commands.add_parser("race", parents=[common], help="download everything for one race weekend, or check it",
                                  description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["download", "check"])
-    parser.add_argument("event", help="season and round, e.g. 2027-05")
+    parser.add_argument("command", choices=["download", "check", "sweep"])
+    parser.add_argument("event", help="season and round, e.g. 2027-05; sweep: the season")
     parser.add_argument("--sources", nargs="+", choices=SOURCES, default=list(SOURCES),
                         help="limit the download to these sources (the reference is rebuilt either way)")
     parser.add_argument("--no-previous", action="store_true", help="only this event, not the one before it")
     parser.add_argument("--refresh-results", action="store_true",
-                        help="fetch this event's classified sessions again first (a corrected classification)")
+                        help="fetch the classified sessions of the selected events again first (a corrected classification)")
     parser.add_argument("--holdback-minutes", type=int, default=HOLDBACK_MINUTES,
                         help=f"fetch a session this long after its scheduled start (default {HOLDBACK_MINUTES})")
     from .fia import CATEGORIES
@@ -128,16 +129,16 @@ def documents_from(schedule, round_number):
     return (first - pd.Timedelta(days=DOCUMENTS_FROM_DAYS)).isoformat()
 
 
-def steps(selected, current, sources, refresh_ids, holdback, docs_from, today=None, fia_categories=None):
+def steps(selected, sources, refresh_ids, holdback, docs_from, today=None, fia_categories=None):
     """The (name, f1data arguments) of a download, in order. `selected` is the weekend
-    selection file of every selected event, `current` the one of the event alone."""
+    selection file of every selected event."""
     from .jolpica import season_final
     season = str(selected["weekends"][0]["year"])
     rounds = [str(w["round"]) for w in selected["weekends"]]
     names = [w["event_name"] for w in selected["weekends"]]
     out = []
     if "fastf1" in sources:
-        out += [(f"fastf1 refresh {session_id}", ["fastf1", "ingest", "--weekends", str(current["path"]),
+        out += [(f"fastf1 refresh {session_id}", ["fastf1", "ingest", "--weekends", str(selected["path"]),
                                                    "--session-id", session_id, "--refresh"])
                 for session_id in refresh_ids]
         out.append(("fastf1 sessions", ["fastf1", "ingest", "--weekends", str(selected["path"]), "--telemetry",
@@ -206,6 +207,31 @@ def write_report(path, record):
     os.replace(temporary, path)
 
 
+def run_plan(plan, root, runner, record=None, report=None, after=None):
+    """Runs the (name, f1data arguments) steps one after another, also after one that failed; `report` is rewritten
+    with `record` around every step and `after(name, ok)` called behind it. The names of the failed steps."""
+    failed = []
+    record = {**(record or {}), "planned": [name for name, _ in plan], "steps": [], "running": None, "finished": False}
+    for number, (name, argv) in enumerate(plan, 1):
+        record["running"] = name
+        write_report(report, record)
+        print(f"step {number} of {len(plan)}: {name}", flush=True)
+        started = time.monotonic()
+        tail = [""]
+        with contextlib.redirect_stdout(_Tail(sys.stdout, tail)), contextlib.redirect_stderr(_Tail(sys.stderr, tail)):
+            ok = runner(argv, root)
+        seconds = round(time.monotonic() - started)
+        print(f"step {number} of {len(plan)}: {name} {'done' if ok else 'FAILED'} in {seconds} s", flush=True)
+        record["steps"].append({"step": name, "ok": bool(ok), "seconds": seconds, "detail": tail[0]})
+        if not ok:
+            failed.append(name)
+        if after is not None:
+            after(name, bool(ok))
+    record.update({"running": None, "finished": True, "failed": failed})
+    write_report(report, record)
+    return failed
+
+
 def sealed_refusal(root, selection, sources):
     """Why a download would bring sealed rounds into this data root; None when it would not."""
     from . import sealed
@@ -223,6 +249,9 @@ def run(args, runner=run_step):
     if args.command == "check":
         from . import race_check
         return race_check.run(args)
+    if args.command == "sweep":
+        from . import sweep
+        return sweep.run(args)
     if args.holdback_minutes < 0:
         args.parser.error("--holdback-minutes must not be negative")
     try:
@@ -243,36 +272,18 @@ def run(args, runner=run_step):
     refusal = sealed_refusal(root, selection, args.sources)
     if refusal:
         args.parser.error(refusal)
-    refresh_ids = classified_sessions(schedule, season, round_number) if args.refresh_results else []
+    refresh_ids = [i for w in selection for i in classified_sessions(schedule, season, w["round"])] if args.refresh_results else []
     with tempfile.TemporaryDirectory(prefix="f1data-race-") as scratch:
         selected = {"path": Path(scratch) / "weekends.json", "weekends": selection}
-        current = {"path": Path(scratch) / "event.json", "weekends": selection[-1:]}
-        for item in (selected, current):
-            item["path"].write_text(json.dumps({"schema_version": 1, "weekends": item["weekends"]}), encoding="utf-8")
-        plan = steps(selected, current, set(args.sources), refresh_ids, args.holdback_minutes,
+        selected["path"].write_text(json.dumps({"schema_version": 1, "weekends": selection}), encoding="utf-8")
+        plan = steps(selected, set(args.sources), refresh_ids, args.holdback_minutes,
                      documents_from(schedule, round_number), fia_categories=args.fia_categories)
         events = ", ".join(f"{w['year']}-{w['round']:02d} {w['event_name']}" for w in selection)
         print(f"race download {args.event}: {events}; sources {', '.join(s for s in SOURCES if s in args.sources)}; "
               f"archive {root}", flush=True)
-        failed = []
         record = {"event": args.event, "events": [f"{w['year']}-{w['round']:02d}" for w in selection],
-                  "sources": [s for s in SOURCES if s in args.sources], "planned": [name for name, _ in plan],
-                  "steps": [], "running": None, "finished": False}
-        for number, (name, argv) in enumerate(plan, 1):
-            record["running"] = name
-            write_report(args.report, record)
-            print(f"step {number} of {len(plan)}: {name}", flush=True)
-            started = time.monotonic()
-            tail = [""]
-            with contextlib.redirect_stdout(_Tail(sys.stdout, tail)), contextlib.redirect_stderr(_Tail(sys.stderr, tail)):
-                ok = runner(argv, root)
-            seconds = round(time.monotonic() - started)
-            print(f"step {number} of {len(plan)}: {name} {'done' if ok else 'FAILED'} in {seconds} s", flush=True)
-            record["steps"].append({"step": name, "ok": bool(ok), "seconds": seconds, "detail": tail[0]})
-            if not ok:
-                failed.append(name)
-        record.update({"running": None, "finished": True, "failed": failed})
-        write_report(args.report, record)
+                  "sources": [s for s in SOURCES if s in args.sources]}
+        failed = run_plan(plan, root, runner, record, args.report)
     if failed:
         print(f"race download {args.event}: {len(failed)} of {len(plan)} steps failed ({', '.join(failed)}); "
               "run it again to resume", flush=True)

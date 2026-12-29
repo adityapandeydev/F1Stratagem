@@ -799,8 +799,11 @@ def run(args):
     refreshed = {}
     if args.refresh:
         for item in [i for i in selected if verified(root / "sessions" / str(i["year"]) / i["session_id"], False)]:
+            if args.wait_on_rate_limit and (wait := ratelimit.seconds_until_budget()):
+                print(f"RATE LIMIT before {item['session_id']}; waiting {round(wait / 60)} min", flush=True)
+                time.sleep(wait)
             refreshed[item["session_id"]] = refresh(item, root, args.attempts)
-        ratelimit.save(root)
+            ratelimit.save(root)
         print(json.dumps({"refreshed": refreshed}, indent=2), flush=True)
         selected = [i for i in selected if i["session_id"] not in refreshed]
         if not selected:

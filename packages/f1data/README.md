@@ -58,6 +58,7 @@ request per 10 s). A full FastF1 download takes one to two days.
 | `f1data labels import --workbook FILE` | Merge the reviewed rows into `config/race-incident-labels.json` |
 | `f1data race download EVENT` | Everything for one race weekend (and the one before it): FastF1 sessions, Jolpica, Open-Meteo, the rain forecast, FIA documents, the reference, F1DB, tyre compounds, race lengths |
 | `f1data race check EVENT` | What the weekend still lacks compared with the last races, and what a person has to fill in |
+| `f1data race sweep SEASON` | Every race of a season so far, fetched again: results that changed weeks after their race |
 | `f1data verify` | Checksum audit of every source; exits non-zero on any mismatch, missing or unlisted file |
 
 `f1data fastf1 ingest` takes `--years` (whole seasons) or `--weekends FILE` (a
@@ -68,7 +69,7 @@ selection like `src/f1data/config/pilot-weekends.json`).
 ```powershell
 f1data race download 2027-05                       # every source, this event and the one before it
 f1data race download 2027-05 --sources fia         # only the FIA documents (and the reference)
-f1data race download 2027-05 --refresh-results     # a corrected classification: fetch Q/sprint/race again first
+f1data race download 2027-05 --refresh-results     # corrected classifications: fetch Q/sprint/race of both again first
 f1data race check 2027-05                          # what is still missing, by name
 ```
 
@@ -81,6 +82,22 @@ extraction, `reference build`, F1DB's newest release, and the facts kept with th
 exits non-zero naming the failed steps, and running it again resumes. The steps run in
 one process, so stopping it stops every write. The backend runs it as the job
 `f1data.race-download`, followed by the analysis.
+
+## The season again
+
+```powershell
+f1data race sweep 2027
+```
+
+A result can change weeks after its race. This command fetches every session run so far again, past the HTTP cache, and
+then the season's results, laps, weather and FIA documents. A session that differs replaces the stored one, whose
+content stays as a snapshot. At the end it names the sessions that changed. `data/sweeps/2027.json` keeps the same list.
+
+- Run it in the middle of the summer break and on 31 December. From 1 January Jolpica's results and the FIA's index of
+  the old season stay as stored.
+- FastF1 allows a limited number of requests an hour. The command waits when they are used up, so a full season takes
+  hours.
+- Stopped or failed, it is run again and goes on where it was, for two days.
 
 ## Configuration
 

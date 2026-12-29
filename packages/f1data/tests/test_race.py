@@ -95,7 +95,7 @@ def test_every_source_in_order(root, capsys):
 def test_a_finished_season_downloads_no_laps():
     selected = {"path": "w.json", "weekends": [{"year": 2025, "round": 24, "event_name": "Abu Dhabi Grand Prix"}]}
     for today, laps in ((datetime.date(2025, 12, 8), True), (datetime.date(2026, 1, 2), False)):
-        plan = dict(race.steps(selected, selected, {"jolpica"}, [], 180, "x", today=today))
+        plan = dict(race.steps(selected, {"jolpica"}, [], 180, "x", today=today))
         assert ("--laps" in plan["jolpica"]) is laps and plan["jolpica"][-2:] == ["--rounds", "24"]
 
 
@@ -115,11 +115,14 @@ def test_sources_previous_and_refresh(root):
     _, calls = run_download(root, "2027-02", "--sources", "fastf1", "--refresh-results", "--holdback-minutes", "120")
     refreshes = [(argv, sel) for argv, sel in calls if "--refresh" in argv]
     assert [argv[argv.index("--session-id") + 1] for argv, _ in refreshes] == \
-        ["2027-02-2", "2027-02-3", "2027-02-4", "2027-02-5"]
-    assert all(sel["weekends"] == [{"year": 2027, "round": 2, "event_name": "Grand Prix 2"}] for _, sel in refreshes)
+        ["2027-01-4", "2027-01-5", "2027-02-2", "2027-02-3", "2027-02-4", "2027-02-5"]      # the race before it too
+    assert all([w["round"] for w in sel["weekends"]] == [1, 2] for _, sel in refreshes)
     ingest = [argv for argv, _ in calls if "--telemetry" in argv][0]
     assert ingest[ingest.index("--holdback-minutes") + 1] == "120"
     assert calls[-1][0] == ["reference", "build"]
+    _, calls = run_download(root, "2027-02", "--sources", "fastf1", "--refresh-results", "--no-previous")
+    assert [argv[argv.index("--session-id") + 1] for argv, _ in calls if "--refresh" in argv] == \
+        ["2027-02-2", "2027-02-3", "2027-02-4", "2027-02-5"]
 
 
 def test_bad_requests_are_refused_before_any_step(root):
@@ -219,3 +222,44 @@ def test_an_empty_schedule_is_never_stored(root, monkeypatch, capsys):
     assert status == 1 and calls == [] and "no schedule of 2027" in capsys.readouterr().out
     monkeypatch.setattr(fastf1, "get_event_schedule", lambda *a, **k: schedule_frame())
     assert run_download(root, "2027-02")[0] == 0 and len(pd.read_parquet(path)) == 4
+
+
+def test_a_sweep_fetches_every_race_again_and_resumes(root, capsys):
+    from f1data import sweep
+    calls, fail = [], {"2027-02"}
+
+    def store(session, at):
+        folder = root / "sessions" / "2027" / session
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "manifest.json").write_text(json.dumps({"collected_at_utc": at}), encoding="utf-8")
+
+    def runner(argv, data_root):
+        calls.append(argv)
+        if argv[0] == "fastf1":
+            weekend = json.loads(open(argv[argv.index("--weekends") + 1], encoding="utf-8").read())["weekends"][0]
+            key = f"2027-{weekend['round']:02d}"
+            if key in fail:
+                return False
+            if key == "2027-02":
+                store("2027-02-5", "later")              # its result was corrected
+        return True
+
+    def sweep_at(when):
+        calls.clear()
+        args = cli.build_parser().parse_args(["race", "sweep", "2027", "--data-root", str(root)])
+        args.data_root = args.data_root.resolve()
+        return sweep.run(args, runner=runner, now=pd.Timestamp(when, tz="UTC")), [c for c in calls if c[0] == "fastf1"]
+
+    store("2027-01-5", "first"), store("2027-02-5", "first")
+    assert sweep_at("2027-03-01") == (0, []) and not calls                       # no race yet
+    status, fetched = sweep_at("2027-03-17")                                     # round 3 is still to come
+    assert status == 1 and len(fetched) == 2 and all("--refresh" in c for c in fetched)
+    assert [c[:2] for c in calls[2:4]] == [["jolpica", "download"], ["openmeteo", "download"]] and "--rounds" not in calls[2]
+    fail.clear()
+    status, fetched = sweep_at("2027-03-18")                                     # only what is left
+    state = json.loads((root / "sweeps" / "2027.json").read_text(encoding="utf-8"))
+    assert status == 0 and len(fetched) == 1 and state["changed"] == ["2027-02-5"] and state["through"] == "2027-02"
+    assert "changed: 2027-02-5" in capsys.readouterr().out
+    assert len(sweep_at("2027-08-01")[1]) == 3 and "no session changed" not in capsys.readouterr().out.split("complete")[1]
+    with pytest.raises(SystemExit):
+        run_download(root, "2027-3")
