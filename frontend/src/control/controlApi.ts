@@ -80,6 +80,7 @@ export type Job = {
 export type SeasonCheck = { season: number; kind: 'summer' | 'year_end'; due: string; closes: string; through: string; recorded_at: string | null
   state: 'waiting' | 'running' | 'failed' | 'done' }
 export type SeasonChecks = { checks: SeasonCheck[]; automatic: boolean; finished_season: number }
+export const statusName = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export type Runner = { name: string; commands: string[]; started_at: string; last_seen_at: string }
 
 export const control = {
@@ -110,5 +111,5 @@ export const control = {
   checks: (signal?: AbortSignal) => get<SeasonChecks>('/api/v1/admin/season-checks', signal),
   startCheck: (season: number, kind: string) => send<SeasonChecks>('POST', '/api/v1/admin/season-checks', { season, kind }),
   cancel: (id: number) => send<Job>('POST', `/api/v1/admin/jobs/${id}/cancel`),
-  log: (id: number, signal?: AbortSignal) => get<{ lines: { stream: string; line: string }[] }>(`/api/v1/admin/jobs/${id}/log?limit=400`, signal),
+  log: (id: number, after: number) => get<{ lines: { seq: number; stream: string; line: string }[] }>(`/api/v1/admin/jobs/${id}/log?limit=1000&after=${after}`),
 }

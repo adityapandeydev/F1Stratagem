@@ -3,6 +3,7 @@ import { useApi } from '../api/useApi'
 import { ApiError } from '../api/client'
 import type { ControlRatingsRace, ControlDrive } from '../api/types/control-ratings-race'
 import type { ControlRatingsSeason, ControlRaceRow } from '../api/types/control-ratings-season'
+import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Card } from '../ui/Card'
 import { ErrorState, Loading } from '../ui/States'
 import { teamColourByName } from '../theme/teamColours'
@@ -12,7 +13,6 @@ import { tip } from '../ui/tip'
 const ctlError = 'text-[color:var(--error,#f87171)] text-[13px]'
 const ctlEmpty = 'py-6 text-center text-muted'
 const ctlLegendSpan = 'gap-2 inline-flex items-center'
-const ctlTableWrap = 'px-(--card-pad) mx-[calc(var(--card-pad)_*_-1)] overflow-x-auto'
 const ctlTable = 'w-full border-collapse text-[13.5px] tabular-nums'
 const ctlDriver = 'gap-2 inline-flex items-center font-semibold'
 const ctlDriverI = 'rounded-[2px] flex-none w-0.75 h-4'
@@ -54,21 +54,20 @@ export function RatingsControl() {
   if (seasons.status === 'loading') return <Loading/>
   if (seasons.status === 'error') return <ErrorState message="The ratings could not be loaded." retry={() => location.reload()}/>
   const auto = seasons.data.auto_published_through
-  return <div className="gap-6 grid grid-cols-[300px_minmax(0,1fr)] items-start [&&]:upto-1400:grid-cols-[1fr]">
-    <aside className="ctl-rail top-4 gap-3.5 sticky grid">
+  return <div className="gap-6 grid grid-cols-[300px_minmax(0,1fr)] items-start [&&]:upto-1400:grid-cols-[minmax(0,1fr)]">
+    <aside className="ctl-rail gap-3.5 grid">
       <Card>
         <div className="px-1.5 gap-2 flex items-center justify-between">
           <p className="eyebrow">Season</p>
-          <div className="small p-0.75 gap-0.5 rounded-pill border border-line inline-flex bg-surface" role="group" aria-label="Season">
-            {seasons.data.seasons.map(s => <button className="px-3 py-1 rounded-pill text-muted text-[12.5px] font-semibold whitespace-nowrap hover:text-ink aria-pressed:bg-transparent aria-pressed:bg-(image:--tab-ink) aria-pressed:[box-shadow:var(--tab-ink-shadow,none)] [&&]:aria-pressed:text-tab-ink-text" key={s} type="button" aria-pressed={s === y} onClick={() => { setSeason(s); setRound(null) }}>{s}</button>)}
-          </div>
+          <span className="ctl-pick is-season"><ChampionshipPicker docked={false} label="Season" caption={String(y ?? '–')} value={String(y)}
+            options={seasons.data.seasons.map(s => ({ id: String(s), label: String(s) }))} onChange={k => { setSeason(Number(k)); setRound(null) }}/></span>
         </div>
         {y != null && <p className="ctl-hint" style={{ marginTop: 10 }}>{y <= auto
           ? 'Published. A review shows on the site at once, also in the season.'
           : 'A race reaches the site once you approve it, or by itself five days after the race.'}</p>}
         {data.status === 'loading' ? <Loading/> : data.status === 'error' ? <p className={`ctl-error ${ctlError}`}>Could not load the races.</p>
           : !races.length ? <p className={ctlEmpty}>No race of {y} is rated yet.</p>
-          : <ul className="mt-1 overflow-y-auto max-h-[calc(100vh_-_230px)] [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] upto-1400:gap-x-2 upto-1400:gap-y-0.5 upto-1400:grid upto-1400:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]">{races.map(x => { const st = raceState(x)
+          : <ul className="mt-1 upto-1400:gap-x-2 upto-1400:gap-y-0.5 upto-1400:grid upto-1400:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">{races.map(x => { const st = raceState(x)
             return <li key={x.round}><button className="px-2.5 gap-2 rounded-lg w-full h-(--row) grid grid-cols-[34px_minmax(0,1fr)_auto] items-center text-ink text-left relative hover:bg-[color:var(--surface-hover,var(--surface))] [&&]:aria-current:bg-[color:var(--surface-2,var(--surface))] aria-current:before:left-0 aria-current:before:inset-y-2.5 aria-current:before:rounded-[2px] aria-current:before:w-0.75 aria-current:before:absolute aria-current:before:bg-ink aria-current:before:content-['']" type="button" aria-current={view === 'race' && x.round === r} onClick={() => { setRound(x.round); setView('race') }}
               {...tip({ who: x.name, side: st.text, rows: [x.reviews > 0 && ['Reviews', x.reviews] as const, x.to_review > 0 && ['To explain', x.to_review] as const].filter(r => !!r) })}>
               <span className="text-muted text-[12px] font-bold tabular-nums">R{x.round}</span><span className="truncate text-[13.5px]">{x.name.replace(' Grand Prix', '')}</span>
@@ -78,7 +77,7 @@ export function RatingsControl() {
           <span className={ctlLegendSpan}><b className="px-1 rounded-pill border border-line inline-grid items-center justify-items-center min-w-4.5 h-4 text-ink text-[10.5px] font-bold">1</b>reviewed</span></div>
       </Card>
     </aside>
-    <section>
+    <section className="min-w-0">
       {view === 'season' || r == null || y == null
         ? <SeasonCard data={data.status === 'ok' ? data.data : null} season={y} onBack={r != null ? () => setView('race') : undefined}/>
         : <RaceReview key={`${y}-${r}`} season={y} round={r} onSeason={() => setView('season')} onChange={() => setBump(b => b + 1)}/>}
@@ -91,16 +90,16 @@ function SeasonCard({ data, season, onBack }: { data: ControlRatingsSeason | nul
   return <Card eyebrow={`Season ${season ?? ''}`} title="The season as the site shows it"
     actions={onBack && <button type="button" className="ctl-btn" onClick={onBack}>Back to the race</button>}>
     {!data ? <Loading/> : !rows.length ? <p className={ctlEmpty}>Nothing published for this season yet.</p>
-      : <div className={ctlTableWrap}><table className={`ctl-table ${ctlTable}`}>
+      : <table className={`ctl-table is-drives ${ctlTable}`}>
         <thead><tr><th className="num">#</th><th>Driver</th><th className="num">Races</th><th className="num">Rating</th>{cats.map(([k, l]) => <th key={k} className="num">{l}</th>)}</tr></thead>
         <tbody>{rows.map((d, i) => <tr key={d.driver.id}>
           <td className="num text-muted">{i + 1}</td>
           <td><span className={ctlDriver}><i className={ctlDriverI} style={{ background: teamColourByName(d.team.name, data.season, 'dark') }}/>{d.driver.name}</span></td>
           <td className="num">{d.races}</td>
           <td className="num"><b className="text-[15px]">{d.scores.overall.toFixed(2)}</b></td>
-          {cats.map(([k]) => <td key={k} className="num">{fmt(d.scores[k as keyof typeof d.scores] as number | null)}</td>)}
+          {cats.map(([k, l]) => <td key={k} data-label={l} className="num">{fmt(d.scores[k as keyof typeof d.scores] as number | null)}</td>)}
         </tr>)}</tbody>
-      </table></div>}
+      </table>}
   </Card>
 }
 
@@ -156,12 +155,12 @@ function RaceReview({ season, round, onSeason, onChange }: { season: number; rou
       <div className={ctlTile}><b className={ctlTileB}>{r.published ? 'Yes' : 'No'}</b><span className="text-muted text-[12px]">on the site</span></div>
     </div>
     {error && <p className={`ctl-error ${ctlError}`} role="alert" style={{ marginBottom: 12 }}>{error}</p>}
-    <div className={ctlTableWrap}><table className={`ctl-table ${ctlTable}`}>
+    <table className={`ctl-table is-drives ${ctlTable}`}>
       <thead><tr><th>Driver</th><th className="num">Rating</th>{cats.map(([k, l]) => <th key={k} className="num" {...tip(longName[k])}>{l}</th>)}<th/></tr></thead>
       <tbody>{data.drivers.map(x => <DriveRow key={x.driver.id} x={x} season={season} rules={data.rules} open={open === x.driver.id} busy={busy}
         toggle={() => setOpen(open === x.driver.id ? null : x.driver.id)}
         save={(category, reason, score, n) => act(() => control.review(season, round, x.driver.id, category, reason, score, n))}/>)}</tbody>
-    </table></div>
+    </table>
     <p className="ctl-hint" style={{ marginTop: 16 }}>You say why a score does not tell about the driver; what that does is fixed, so the same reason always gives the same rating, and the
       race and the season are worked out again at once. A score by hand is the exception and needs its reason in words. Without a review a missing qualifying time counts as
       the average drive. Reviewed values are marked <i className={ctlFix}/>.</p>
@@ -200,8 +199,8 @@ function DriveRow({ x, season, rules, open, busy, toggle, save }: {
         {waiting && <small className="px-1.5 py-px rounded-pill border border-[#f5a524] text-[11px] font-bold text-[#f5a524]">why no time?</small>}</span></td>
       <td className="num"><b className="text-[15px]">{x.rated ? fmt(x.overall, 2) : '–'}</b>{of('overall') && <i className={ctlFix}/>}
         {x.reviews.length > 0 && <small className="block text-muted text-[11px] leading-[1.2]">computed {fmt(x.computed.overall, 2)}</small>}</td>
-      {cats.map(([k]) => { const c = shown(k)
-        return <td key={k} className="num" {...tip(c?.review ? { who: reasonName(c.review.reason), text: c.review.note } : c?.detail)}>{fmt(c?.score)}{c?.review && <i className={ctlFix}/>}</td> })}
+      {cats.map(([k, l]) => { const c = shown(k)
+        return <td key={k} data-label={l} className="num" {...tip(c?.review ? { who: reasonName(c.review.reason), text: c.review.note } : c?.detail)}>{fmt(c?.score)}{c?.review && <i className={ctlFix}/>}</td> })}
       <td className="w-[1%] text-right"><button type="button" className={'ctl-btn small px-3 py-0 rounded-lg text-[12.5px] h-7.5 [&.ghost]:bg-transparent' + (open ? '' : ' ghost')} onClick={toggle}>{open ? 'Close' : 'Review'}</button></td>
     </tr>
     {open && <tr className="ctl-editor"><td colSpan={3 + cats.length}>

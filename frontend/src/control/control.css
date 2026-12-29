@@ -35,7 +35,7 @@
 .ctl-approve .ctl-input { width: 230px; }
 
 /* tables */
-.ctl-table th { padding: 0 10px 10px; text-align: left; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+.ctl-table th { padding: 10px; text-align: left; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
   border-bottom: 1px solid var(--line); white-space: nowrap; }
 .ctl-table td { height: var(--row); padding: 0 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .ctl-table tbody tr:last-child td { border-bottom: 0; }
@@ -43,10 +43,34 @@
 .ctl-table tr.off td { color: var(--muted); }
 .ctl-table tr.editing td { border-bottom-color: transparent; background: var(--surface); }
 
+/* on a phone a drive is two lines: the driver with the rating, and the six scores with their names */
+@media (max-width: 700px) {
+  .ctl-table.is-drives, .is-drives tbody { display: block; }
+  .is-drives thead { display: none; }
+  .is-drives tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .is-drives tr:last-child { border-bottom: 0; }
+  .is-drives td { height: auto; padding: 0; border: 0; white-space: normal; background: none; }
+  .is-drives td:has(.font-semibold) { grid-column: span 3; }
+  .is-drives td:has(> .ctl-btn) { grid-column: span 2; width: auto; }
+  .is-drives td[data-label] { order: 1; text-align: left; }
+  .is-drives td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 10.5px; }
+  .ctl-table.is-drives tr.editing td { background: none; }
+  .is-drives .ctl-editor td { grid-column: 1 / -1; }
+  .ctl-approve { flex-wrap: wrap; }
+}
+
 /* the inline editor, aligned under the row */
 .ctl-editor td { padding: 4px 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); white-space: normal; }
 
-/* operations: actions + jobs */
-.ctl-action .card-head { margin-bottom: 0; }
-.ctl-row .ctl-input { width: 120px; }
+/* the season and weekend pickers: the site's own, the list under its button */
+.ctl-pick .round-picker { position: relative; }
+.ctl-pick .round-trigger { white-space: nowrap; }
+.ctl-pick .round-options { z-index: 20; width: 250px; max-height: 380px; grid-template-columns: 1fr; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.is-season .round-options { width: 210px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.is-season .round-options button { justify-content: center; font-variant-numeric: tabular-nums; }
+
+/* operations: the cards of things to start */
+.ctl-actions .card-head { align-items: center; margin-bottom: 14px; }
+.ctl-actions { display: flex; flex-direction: column; padding-bottom: 10px !important; }
+.ctl-actions > ul { display: grid; flex: 1; }
 }
