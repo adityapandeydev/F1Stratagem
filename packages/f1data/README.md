@@ -3,8 +3,8 @@
 Builds, verifies and reads the F1Stratagem data archive: FastF1 sessions
 (2018+), Jolpica results history (1950+), Open-Meteo weather and FIA documents.
 It is the only code that writes the archive's source data; the analysis service
-and the prediction engine read it. The one other writer is the prediction engine,
-which appends to `data/forecasts/` and nothing else. Design: [design/data-archive.md](../../design/data-archive.md).
+and the prediction engine read it. The one other writer is the prediction engine, which
+writes only to `data/forecasts/`, `data/simulations/` and `data/yearly-values/`. Design: [design/data-archive.md](../../design/data-archive.md).
 
 ## Install
 

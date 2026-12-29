@@ -33,6 +33,7 @@ def _root(tmp_path, name, rounds):
 @pytest.fixture
 def facts(monkeypatch):
     monkeypatch.setattr(race_check, "FACTS", {})
+    monkeypatch.setattr(race_check, "specs", lambda: {(2027, "C1"): "2027-C1"})
 
 
 FULL = (range(1, 6), {"results", "pitstops"})
@@ -46,6 +47,14 @@ def test_a_race_lacks_what_the_last_races_of_its_kind_hold(tmp_path, facts):
     rounds[7] = ((1, 2, 3, 5), {"results", "pitstops"})
     result = race_check.check(_root(tmp_path, "b", rounds), 2027, 7, tmp_path / "b")
     assert result["missing"] == ["FastF1: Qualifying", "FastF1: Qualifying, laps", "FastF1: Qualifying, telemetry"]
+
+
+def test_a_season_whose_tyres_are_not_described_is_named(tmp_path, facts, monkeypatch):
+    root = _root(tmp_path, "a", {r: FULL for r in (1, 3, 4, 5, 6, 7)})
+    assert race_check.check(root, 2027, 7, root)["by_hand"] == []
+    monkeypatch.setattr(race_check, "specs", lambda: {(2026, "C1"): "2026-C1"})
+    assert race_check.check(root, 2027, 7, root)["by_hand"] == [
+        "which tyre each compound of 2027 is: rows in config/tyres/compound-specs.csv"]
 
 
 def test_a_race_fetched_before_its_classification_was_out_is_named(tmp_path, facts):
