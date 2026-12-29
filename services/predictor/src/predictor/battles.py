@@ -55,33 +55,25 @@ def session_opportunities(session_id, lt):
     """The opportunities of one race (columns session, sector, lap, leader, follower, gap_in, reversed)."""
     lt = lt.sort_values(["driver", "lap"])
     lt["prev_end"] = lt.groupby("driver").time_end.shift(1)
-    rec = lt.set_index(["driver", "lap"])
     cols = {0: "prev_end", 1: "s1", 2: "s2", 3: "time_end"}
     rows = []
     for k_in in (0, 1, 2):
         k_out = k_in + 1
-        x = lt[["driver", "lap", cols[k_in], cols[k_out], "green", "pit"]].rename(
-            columns={cols[k_in]: "t_in", cols[k_out]: "t_out"})
-        known = x[x.t_in.notna()].sort_values("t_in").reset_index(drop=True)
-        missing = x[x.t_in.isna() & x.lap.ge(2)]
-        for i in range(len(known) - 1):
-            ahead, behind = known.iloc[i], known.iloc[i + 1]
-            gap = behind.t_in - ahead.t_in
-            if not (0 < gap <= BATTLE_GAP) or ahead.lap != behind.lap or ahead.lap < 2 or ahead.driver == behind.driver:
-                continue
-            if not (ahead.green and behind.green) or ahead.pit or behind.pit or pd.isna(ahead.t_out) or pd.isna(behind.t_out):
-                continue
-            unknown = False
-            for m in missing.itertuples():
-                r = rec.loc[(m.driver, m.lap)]
-                lo = r.prev_end if pd.notna(r.prev_end) else r.time_start
-                if pd.notna(lo) and pd.notna(r.time_end) and lo <= behind.t_in and r.time_end >= ahead.t_in:
-                    unknown = True
-                    break
-            if unknown or behind.t_out == ahead.t_out:
-                continue
-            rows.append({"session": session_id, "sector": k_out, "lap": int(ahead.lap), "leader": ahead.driver,
-                         "follower": behind.driver, "gap_in": gap, "reversed": bool(behind.t_out < ahead.t_out)})
+        t_in = lt[cols[k_in]]
+        # the car-laps without an entry time: from when until when each was on track
+        missing = lt[t_in.isna() & lt.lap.ge(2)]
+        since, until = missing.prev_end.fillna(missing.time_start).to_numpy(float), missing.time_end.to_numpy(float)
+        known = lt[t_in.notna()].sort_values(cols[k_in])
+        entry, leaves = known[cols[k_in]].to_numpy(float), known[cols[k_out]].to_numpy(float)
+        driver, lap = known.driver.to_numpy(), known.lap.to_numpy()
+        racing = known.green.to_numpy(bool) & ~known.pit.to_numpy(bool) & ~np.isnan(leaves)
+        gap = np.diff(entry)
+        pairs = np.flatnonzero((gap > 0) & (gap <= BATTLE_GAP) & (lap[1:] == lap[:-1]) & (lap[:-1] >= 2) & (driver[1:] != driver[:-1])
+                               & racing[1:] & racing[:-1] & (leaves[1:] != leaves[:-1]))
+        for i in pairs:                                  # i ahead, i + 1 behind
+            if not ((since <= entry[i + 1]) & (until >= entry[i])).any():
+                rows.append({"session": session_id, "sector": k_out, "lap": int(lap[i]), "leader": driver[i],
+                             "follower": driver[i + 1], "gap_in": gap[i], "reversed": bool(leaves[i + 1] < leaves[i])})
     return pd.DataFrame(rows, columns=["session", "sector", "lap", "leader", "follower", "gap_in", "reversed"])
 
 
