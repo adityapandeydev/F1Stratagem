@@ -2,8 +2,9 @@
 
 Because every quantity comes from the same draws, the forecast is consistent by
 construction: each entrant's position distribution sums to 1, each position is
-filled exactly once per draw, outcome probabilities sum to 1 and win <= podium
-<= top 10. `check()` asserts these properties.
+filled exactly once per draw, outcome probabilities sum to 1, win <= podium
+<= top 10, and win <= points <= the paying places. `check()` asserts these properties, also of a
+forecast that was changed after its draws.
 
 Finite simulations can give an outcome zero probability. One prior pseudo-draw of
 a uniformly random, fully classified order is added to every forecast, so no
@@ -69,6 +70,11 @@ class Forecast:
         return self.position_probs[:, :k].sum(axis=1)
 
     @property
+    def points_probs(self):
+        """Each entrant's chance to score."""
+        return self.outcome_probs[:, [OUTCOMES.index("win"), OUTCOMES.index("other_points")]].sum(axis=1)
+
+    @property
     def expected_position(self):
         return self.position_probs @ np.arange(1, self.position_probs.shape[1] + 1)
 
@@ -95,3 +101,8 @@ class Forecast:
             win = self.outcome_probs[:, OUTCOMES.index("win")]
             if np.any(win > self.top(1) + tolerance):
                 raise ValueError("win probability exceeds P1 probability")
+            if np.any(self.outcome_probs < -tolerance):
+                raise ValueError("outcome probabilities must not be negative")
+            paying = min(points_positions(int(self.event_key[:4]), self.session_type), p.shape[1])
+            if np.any(self.points_probs > self.top(paying) + tolerance):       # so together at most `paying`
+                raise ValueError("points probability exceeds that of a paying position")

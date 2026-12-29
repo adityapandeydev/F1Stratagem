@@ -401,6 +401,20 @@ def test_a_cached_fit_forecasts_exactly_as_a_fresh_fit(tmp_path, monkeypatch, op
             assert np.array_equal(x, y) and np.array_equal(x, z)
 
 
+def test_the_fit_cache_reads_each_archive_season_once(tmp_path, monkeypatch):
+    """The same season of another archive is another entry, and a repeated look computes nothing."""
+    from predictor import fitcache
+    read = []
+    monkeypatch.setattr(fitcache, "data_fingerprint", lambda root, season: read.append((root.name, season)) or f"{root.name}-{season}")
+    cache, model = fitcache.FitCache(tmp_path / "fits"), PaceModel("pace:test")
+    for _ in range(3):
+        cache.prime(tmp_path / "a", [2021, 2022])
+    assert read == [("a", 2021), ("a", 2022)]
+    keys = {name: cache.key(model, 2022, Hyper(), tmp_path / name) for name in ("a", "b") if not cache.prime(tmp_path / name, [2022])}
+    assert keys["a"] != keys["b"] and read[2:] == [("b", 2022)]
+    assert cache.key(model, 2022, Hyper(), tmp_path / "x" / ".." / "a") == keys["a"]
+
+
 def test_fit_cache_key_follows_model_start_and_data(tmp_path):
     from predictor.fitcache import FitCache
     root = tmp_path / "archive"

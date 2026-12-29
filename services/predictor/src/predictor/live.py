@@ -174,53 +174,89 @@ def cutoff(archive, plan, event_key, session_type, label, without=()):
     raise ValueError(label)
 
 
-def _sessions_of(archive, driver_id, time, event_key=None):
-    """The driver's entrant rows of sessions available by `time` (of `event_key` only, when given), oldest first."""
-    seen = archive.entrants[archive.entrants.driver_id == driver_id].drop(columns=["event_key"], errors="ignore")
-    seen = seen.merge(archive.sessions[["session_id", "event_key", "available_at_utc"]], on="session_id")
-    seen = seen[(seen.available_at_utc <= time) & ((seen.event_key == event_key) if event_key else True)]
-    return seen.sort_values("available_at_utc")
-
-
-def _seat(archive, driver_id, time, event_key=None):
-    """(number, team, lineage) of the driver's latest session available by `time` (of
-    `event_key` only, when given)."""
-    seen = _sessions_of(archive, driver_id, time, event_key)
-    if seen.empty:
+def _entry_list_at(archive, event_key, cutoff_time):
+    """{driver ID: number printed on the list} of the race drivers of the event's latest
+    entry list published at or before the cutoff; None without one or when a name on
+    it is unresolved."""
+    lists = getattr(archive, "entry_lists", None)
+    if lists is None:
         return None
-    last = seen.iloc[-1]
-    return last.driver_number, last.team_id, last.lineage_id
+    published = lists[(lists.event_key == event_key) & (lists.published_utc <= cutoff_time)]
+    if published.empty:
+        return None
+    latest = published[published.doc_number == published.sort_values(["published_utc", "doc_number"]).doc_number.iloc[-1]]
+    race = latest[latest.role == "race"]
+    if race.driver_id.isna().any() or len(race) < 10:
+        return None
+    numbers = race.raw_number if "raw_number" in race else pd.Series([None] * len(race), index=race.index)
+    return dict(zip(race.driver_id, numbers))
 
 
-def _number(archive, driver_id, time, event_key=None):
-    """The driver's latest USABLE car number (a whole number) by `time` (of `event_key` only, when given), looked
-    up apart from the seat: a newer session row without a number must not hide an older valid one. None
-    without one."""
-    seen = _sessions_of(archive, driver_id, time, event_key)
-    numbers = pd.to_numeric(seen.driver_number, errors="coerce")
-    ok = numbers.notna() & np.isfinite(numbers.fillna(0)) & (numbers.fillna(0) % 1 == 0)
-    return str(int(numbers[ok].iloc[-1])) if ok.any() else None
+def _entered(archive, time):
+    """Every entrant row of the sessions available by `time`, oldest first (joined once per archive)."""
+    held = archive.__dict__.get("_entered")
+    if held is None or held[0] is not archive.entrants or held[1] is not archive.sessions:
+        rows = archive.entrants.drop(columns=["event_key"], errors="ignore")
+        rows = rows.merge(archive.sessions[["session_id", "event_key", "available_at_utc"]], on="session_id")
+        held = archive.entrants, archive.sessions, rows.sort_values("available_at_utc", kind="stable")
+        archive._entered = held
+    rows = held[2]
+    return rows[rows.available_at_utc <= time]
 
 
-def _team_of(archive, team_name, time):
-    """(team, lineage) of the entry list's team text: the entrant team name (as the
-    archive spells it, latest per team) found earliest in the text, the longer on a tie.
-    The text runs team, chassis, power unit ("TGR Haas F1 Team Haas Ferrari"); a name
-    only in the closing words is the power unit's. (None, None) without a match."""
+def _seat(seen):
+    """(number, team, lineage) of the latest of a driver's rows, None without one."""
+    return (seen[-1].driver_number, seen[-1].team_id, seen[-1].lineage_id) if seen else None
+
+
+def _number(seen):
+    """The latest USABLE car number (a whole number) of a driver's rows, looked up apart from the seat:
+    a newer session row without a number must not hide an older valid one. None without one."""
+    for row in reversed(seen):
+        number = pd.to_numeric(row.driver_number, errors="coerce")
+        if pd.notna(number) and np.isfinite(number) and number % 1 == 0:
+            return str(int(number))
+    return None
+
+
+def _printed_number(seen, season, printed):
+    """The car number an entry list prints, None without one. The extractor can read the sign of a
+    footnote behind it as one more digit (63 with footnote 1: "631"): a driver whose rows have 63
+    this season still has 63, and no car number has three digits."""
+    if printed is None or pd.isna(printed) or not str(printed).isdigit():
+        return None
+    number = str(int(printed))
+    driven = {str(row.driver_number) for row in seen if row.event_key[:4] == str(season)}
+    if number not in driven and number[:-1] in driven or len(number) > 2:
+        return number[:-1]
+    return number
+
+
+def _team_names(archive, rows, season):
+    """What a team can be called on an entry list, [(name, team, lineage)]: first the names of the
+    entrants (FastF1, as raced; `rows` of `_entered`, latest per team), then the season's constructor
+    names (Jolpica, shorter: "Red Bull" inside "Red Bull Toro Rosso Honda"), which count only when none
+    of the first matches, for a team renamed over the winter ("Aston Martin" before any Aston Martin
+    entrant)."""
+    latest = rows.drop_duplicates("team_id", keep="last")
+    teams = _season_teams(archive.root, season)
+    return (list(zip(latest.team_name, latest.team_id, latest.lineage_id)),
+            list(zip(teams.name, teams.constructor_id, teams.lineage_id)))
+
+
+def _team_of(team_name, names):
+    """(team, lineage) of the entry list's team text: the name (`_team_names`) found earliest in the
+    text, the longer on a tie, then the team seen last. The text runs team, chassis, power unit ("TGR
+    Haas F1 Team Haas Ferrari"); a name only in the closing words is the power unit's. (None, None)
+    without a match."""
     if pd.isna(team_name):
         return None, None
     text = str(team_name).lower()
-    rows = archive.entrants.merge(archive.sessions[["session_id", "available_at_utc"]], on="session_id")
-    rows = rows[rows.available_at_utc <= time].sort_values("available_at_utc").drop_duplicates("team_id", keep="last")
-    # entrant names (FastF1, as raced) first; the season's constructor names (Jolpica,
-    # shorter: "Red Bull" inside "Red Bull Toro Rosso Honda") only when none matches,
-    # for a team renamed over the winter ("Aston Martin" before any Aston Martin entrant)
-    for names in ([(r.team_name, r.team_id, r.lineage_id) for r in rows.itertuples()],
-                  [(r.name, r.constructor_id, r.lineage_id) for r in _season_teams(archive.root, time.year).itertuples()]):
-        found = [(at, -len(str(n)), team, lineage) for n, team, lineage in names if pd.notna(n)
+    for known in names:
+        found = [(at, -len(str(n)), -order, team, lineage) for order, (n, team, lineage) in enumerate(known) if pd.notna(n)
                  for at in [_first_not_last(text, str(n).lower())] if at is not None]
         if found:
-            _, _, team, lineage = min(found, key=lambda hit: hit[:2])
+            *_, team, lineage = min(found, key=lambda hit: hit[:3])
             return team, lineage
     return None, None
 
@@ -248,24 +284,31 @@ def _season_teams(root, season):
 
 def roster(archive, event_key, time):
     """(rows of driver_number, driver_id, team_id, lineage_id; source) known at `time`."""
-    from .evaluation import _entry_list_at
     entered = _entry_list_at(archive, event_key, time)
     rows = []
     if entered is not None:
         lists = archive.entry_lists
         teams = lists[(lists.event_key == event_key) & (lists.published_utc <= time)].drop_duplicates(
             "driver_id", keep="last").set_index("driver_id").team
+        every = _entered(archive, time)
+        names = _team_names(archive, every, time.year)
+        rows_of = {}
+        for row in every.loc[every.driver_id.isin(list(entered)),
+                             ["driver_id", "driver_number", "team_id", "lineage_id", "event_key"]].itertuples():
+            rows_of.setdefault(row.driver_id, []).append(row)
         for driver, printed in entered.items():
+            seen = rows_of.get(driver, [])
+            today = [row for row in seen if row.event_key == event_key]
             # the car: the driver's seat at this event if he has run, else the entry list's
             # team, else his latest seat. The number: this event's, else the one printed on
             # the list, else his latest seat's
-            seat, here = _seat(archive, driver, time), _seat(archive, driver, time, event_key)
-            team, lineage = here[1:] if here else _team_of(archive, teams.get(driver), time)
+            seat, here = _seat(seen), _seat(today)
+            team, lineage = here[1:] if here else _team_of(teams.get(driver), names)
             if pd.isna(team) and seat:
                 team, lineage = seat[1], seat[2]
-            printed = None if printed is None or pd.isna(printed) or not str(printed).isdigit() else str(int(printed))
+            printed = _printed_number(seen, int(event_key[:4]), printed)
             # the number apart from the seat: this event's latest usable one, the printed one, the latest usable one
-            number = _number(archive, driver, time, event_key) or printed or _number(archive, driver, time)
+            number = _number(today) or printed or _number(seen)
             if number is None:
                 # a forecast without an entrant spreads every chance over the wrong field: no roster (and no
                 # forecast, its reason shown) rather than a silent gap

@@ -15,14 +15,15 @@ walk-forward fits at every race (retirements), and forecasts. A pack is refused 
 the predictor's code or the pre-season data differ from those it was built with.
 
 Issuances. Every forecast names the input state it read: a hash of
-its cutoff, roster, grid, the session snapshots in view, the reference tables and the
-inputs still missing. A capture forecasts the current state of every open route if it
+its cutoff, roster, grid, the session snapshots in view, the reference tables, the
+inputs still missing, the race day values learned from finished races, and the code and
+season pack it runs on. A capture forecasts the current state of every open route if it
 has not been forecast yet, so new information (the entry list, a session that was
 missing, the final grid or a revised one) makes a new issuance and an interrupted one is
 completed under the same identity. An entry issued before its window closes is "live"
 (nothing missing) or "incomplete" (an input due by the cutoff is not in the archive);
 after it, "late". A route's official forecast of a weekend is its latest issuance whose
-every slot (condition, seed batch) is live: all on the same inputs. The race after the
+every slot (condition, seed batch) is live and made on the same inputs, code and pack. The race after the
 grid waits for the final grid. After the window, a capture writes a late issuance only
 when there is no official one.
 
@@ -39,7 +40,7 @@ import pickle
 import subprocess
 import sys
 import time
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import numpy as np
@@ -67,7 +68,7 @@ CAPTURE_HOLDBACK_MINUTES = 120        # a session is fetched two hours after its
 RESULTS_HOLDBACK_MINUTES = 180        # a race, three hours after its start
 DOCUMENTS_FROM_DAYS = 4               # an event's FIA documents: from 4 days before its first session
 ISSUANCE_INPUTS = ("roster_source", "roster", "band_rank", "grid", "sessions", "reference_tables",
-                   "expected_condition", "expected_since")
+                   "expected_condition", "expected_since", "race_day", "model")
 
 
 # ----------------------------------------------------------------------------- roots and clock
@@ -543,17 +544,22 @@ def windows(archive, plan, event_key, now):
     return out
 
 
+def snapshot_identity(root, session_id):
+    """The f1data snapshot identity of a stored session: a hash of its core files' hashes."""
+    from f1data.sessions import CORE_FILES
+    manifest = Path(root) / "sessions" / session_id[:4] / session_id / "manifest.json"
+    files = json.loads(manifest.read_text(encoding="utf-8")).get("files", {}) if manifest.is_file() else {}
+    return hashlib.sha256(json.dumps({n: files[n]["sha256"] for n in sorted(CORE_FILES) if n in files},
+                                     sort_keys=True).encode()).hexdigest()
+
+
 def _session_refs(archive, season, time):
     """[{session_id, snapshot}] of the season's sessions a view at `time` reads: the
     f1data snapshot identity of each (content-addressed, data/snapshots)."""
-    from f1data.sessions import CORE_FILES
     rows = []
     for session_id in archive.sessions[(archive.sessions.season == season)
                                        & (archive.sessions.available_at_utc <= time)].session_id:
-        manifest = archive.root / "sessions" / str(season) / session_id / "manifest.json"
-        files = json.loads(manifest.read_text(encoding="utf-8")).get("files", {}) if manifest.is_file() else {}
-        identity = hashlib.sha256(json.dumps({n: files[n]["sha256"] for n in sorted(CORE_FILES) if n in files},
-                                             sort_keys=True).encode()).hexdigest()
+        identity = snapshot_identity(archive.root, session_id)
         rows.append({"session_id": session_id, "snapshot": identity,
                      "snapshot_stored": (archive.root / "snapshots" / session_id / identity[:20]).is_dir()})
     return rows
@@ -573,7 +579,7 @@ def _grid_inputs(view, example):
 
 def issuance(cut, missing, inputs):
     """The identity of an input state (16 hex digits of a SHA-256): the cutoff and its
-    anchor, the inputs due by the cutoff and missing, and what the forecast read."""
+    anchor, the inputs due by the cutoff and missing, what the forecast read and what it ran on."""
     body = {"cutoff_time_utc": cut.time.isoformat(), "anchor_session": cut.anchor_session,
             "missing_inputs": list(missing), **{k: inputs[k] for k in ISSUANCE_INPUTS if k in inputs}}
     return sha256_bytes(canonical(body).encode())[:16]
@@ -583,6 +589,22 @@ def weather(plan, data_root, event_key, session_type, now):
     """The rain expected in the event's session by the forecast on hand at `now` (conditions.rain)."""
     row = plan[(plan.event_key == event_key) & (plan.session_type == session_type)]
     return conditions.rain(data_root, event_key, session_type, row.scheduled_start_utc.iloc[0], now)
+
+
+def race_day_values(event_key, cut, data_root):
+    """The race day values a race forecast at `cut` runs with: moved by the finished races after
+    qualifying (KnownGridMixture.learns), the season's own at every other moment."""
+    from .race_day import race_day
+    from .race_learning import race_day_for
+    day = race_day_for(event_key, cut.time, data_root) if cut.label == "last" else race_day(int(event_key[:4]))
+    return None if day is None else asdict(day)
+
+
+def running_on(data_root, season, session_type, label):
+    """The code and the season pack files a route's forecasts run on."""
+    files = (SeasonPack(data_root, season).manifest() or {}).get("files", {})
+    names = [SeasonPack.file_name(session_type, routes.pack_label(session_type, label), b) for b in routes.SEED_BATCHES]
+    return {"code": package_fingerprint(), "pack": [files.get(n, {}).get("sha256") for n in names]}
 
 
 def route_state(archive, plan, data_root, event_key, session_type, cut, reference, now):
@@ -604,7 +626,9 @@ def route_state(archive, plan, data_root, event_key, session_type, cut, referenc
               "band_rank": [int(b) for b in first.band_rank],
               "grid": _grid_inputs(view, first) if session_type == "R" else None,
               "sessions": _session_refs(archive, season, cut.time), "reference_tables": reference,
-              "expected_condition": expected["expected"], "expected_since": expected["since"], "weather": expected}
+              "expected_condition": expected["expected"], "expected_since": expected["since"], "weather": expected,
+              "race_day": race_day_values(event_key, cut, data_root) if session_type == "R" else None,
+              "model": running_on(data_root, season, session_type, cut.label)}
     return examples, sources, missing, shared, issuance(cut, missing, shared)
 
 
@@ -616,10 +640,16 @@ def issuances(entries):
     return out
 
 
+def made_alike(entries):
+    """Whether the entries ran on the same code, season pack and race day values."""
+    ran = lambda e: [(e.get("provenance") or {}).get(k) for k in ("package_fingerprint", "pack_model_code", "season_pack")]
+    return len({canonical([ran(e), e.get("race_day")]) for e in entries}) <= 1
+
+
 def official_issuance(entries, session_type, label):
     """The issuance of the route's official forecast among `entries` (one event): the latest one
-    whose every slot is in the ledger and live (issued in time, nothing missing), so all on the
-    same inputs; None when there is none (a missed weekend for the route). An issuance ranks by
+    whose every slot is in the ledger and live (issued in time, nothing missing) and whose forecasts
+    ran on the same code, pack and values (`made_alike`), so all on the same inputs; None when there is none (a missed weekend for the route). An issuance ranks by
     the time its slots became complete (the latest of their first live entries), never by a later
     entry that completed nothing: a partial capture never makes an older issuance official again."""
     required = {(s.condition, s.model, s.batch) for s in routes.slots(session_type, label)}
@@ -627,6 +657,8 @@ def official_issuance(entries, session_type, label):
     for ident, group in issuances([e for e in entries if (e["session_type"], e["cutoff_label"])
                                    == (session_type, label)]).items():
         first_live = {}
+        if not made_alike([e for e in group if e["kind"] == "live"]):
+            continue
         for e in group:
             if e["kind"] == "live":
                 slot, at = (e["condition"], e["model"], e["batch"]), pd.Timestamp(e["issued_at_utc"])
@@ -754,6 +786,9 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
                     forecast = model.predict(view, example)
                 if forecast is None:
                     raise RuntimeError(f"{slot.model} gave no forecast for {event_key} {route}")
+                learned = (forecast.metadata or {}).get("race_day")
+                if label == "last" and session_type == "R" and learned is not None and learned != shared["race_day"]:
+                    raise RuntimeError(f"{event_key} {route}: the race day values changed while it was forecast; capture again")
                 issued = clock(data_root, now)
                 kind = "late" if issued >= window["closes"] else "incomplete" if missing else "live"
                 entry = {
@@ -864,7 +899,7 @@ def retry_steps(attempt):
     return [f"{s['step']}: {s['detail'][-300:].strip()}" for s in attempt.get("fetch", []) if not s["ok"]]
 
 
-def learn(data_root, event_key, archive, attempt, log=print):
+def learn(data_root, event_key, archive, attempt, log=print, now=None):
     """Measure the event's race, and any earlier race of the season not measured yet, for
     the race day values of later forecasts (race_learning). A failure is recorded and never
     stops the scores: the values then stay as the measured races leave them until
@@ -891,6 +926,8 @@ def learn(data_root, event_key, archive, attempt, log=print):
                                        & (archive.sessions.session_type == "R")].session_id.iloc[0]
             row = race_learning.measure(model.models["last"], archive.view(example.cutoff_time), example,
                                         archive._table(session, "laps"))
+            row = replace(row, available_utc=example.target_available_at.isoformat(), measured_utc=clock(data_root, now).isoformat(),
+                          result_version=snapshot_identity(data_root, session), code=package_fingerprint(models_only=True))
             if race_learning.store(data_root, row):
                 done.append(row.event_key)
                 log(f"measured {row.event_key}: {row.stops} stops, {row.cars} cars with a race pace")
@@ -902,8 +939,8 @@ def learn(data_root, event_key, archive, attempt, log=print):
 
 
 def score(data_root, event_key, now=None, fetch=True, log=print):
-    """Score every ledger forecast of the event whose result is in the archive, then the
-    season report. Each score names its result version (the stored aligned target);
+    """Score every ledger forecast of the event whose result is in the archive (both versions: the
+    report tells them apart), then the season report. Each score names its result version (the stored aligned target);
     every run records the version it observes for each session (results/), so the
     current scores are those of the version observed last, even one seen before (a
     correction reverted). A failed fetch step (a result refresh above all) still scores
@@ -949,8 +986,6 @@ def score(data_root, event_key, now=None, fetch=True, log=print):
             log(f"RESULT REFRESH FAILED for {session_type}: scored the archived classification "
                 f"({version[:12]}); a provider correction may be missing")
         for entry in (e for e in entries if e["session_type"] == session_type):
-            if entry["condition"] != realised:
-                continue                       # the condition that did not happen is not scored
             key = tuple(entry.get(k) for k in SCORE_KEY) + (version,)
             if key in done:
                 continue
@@ -962,7 +997,7 @@ def score(data_root, event_key, now=None, fetch=True, log=print):
                            for k, v in score_forecast(forecast, example).items()}})
             ledger.log("scores", season, row)
             attempt["scored"] += 1
-    attempt["learned"] = learn(data_root, event_key, archive, attempt, log)
+    attempt["learned"] = learn(data_root, event_key, archive, attempt, log, now)
     attempt["finished_utc"] = clock(data_root, now).isoformat()
     ledger.log("attempts", season, attempt)
     report(data_root, season, now)
@@ -1045,7 +1080,12 @@ def report(data_root, season, now=None):
     """reports/<season>.csv and .md: one row per route the season's weekends owe by now (the
     schedule, the ledger and the scores): the mean RPS and outcome log loss of its official
     issuance over the seed batches, or why it has none ('missed: no official capture',
-    'awaiting result', 'captured, scores missing', 'incomplete: ...')."""
+    'awaiting result', 'captured, scores missing', 'incomplete: ...').
+
+    `rps`: the version for the conditions the session ran in. `expected_rps`: the version that was
+    expected, so the one shown first; it is the worse of the two when the rain forecast was wrong
+    (`expected` against `realised`). `plain_rps`: in a dry race whose forecast was made surer
+    (conditions.version), the forecast before that."""
     now = clock(data_root, now)
     frame = season_scores(data_root, season)
     out = forecasts_root(data_root) / "reports"
@@ -1063,15 +1103,24 @@ def report(data_root, season, now=None):
             if not frame.empty else frame
         row = {"event_key": event, "route": f"{st} {label}", "official_issuance": official,
                "issuances_scored": int(g.issuance.nunique()) if len(g) and "issuance" in g else 0,
-               "batches_scored": [], **{metric: np.nan for metric in METRICS}}
+               "batches_scored": [], **{metric: np.nan for metric in METRICS},
+               "expected": None, "realised": None, "expected_rps": np.nan, "plain_rps": np.nan}
         g = g[g.issuance == official] if len(g) else g
+        made = [e for e in events if e.get("issuance") == official and (e["session_type"], e["cutoff_label"]) == (st, label)]
         if official is None:
             row["status"] = "missed: no official capture" if closes is not None or not events else \
                 "no official capture yet"
         elif not len(g):
             row["status"] = "captured, scores missing" if (event, st) in observed else "awaiting result"
         else:
-            means, batches, problems = _batch_means(g)
+            of = lambda condition: _batch_means(g[g.condition == condition])                    # noqa: E731
+            realised = g.realised_condition.iloc[-1]
+            row.update(realised=realised, expected=(made[0].get("inputs") or {}).get("expected_condition"))
+            means, batches, problems = of(realised)
+            if row["expected"]:
+                row["expected_rps"] = of(row["expected"])[0]["rps"]
+            if realised == "dry" and any(e.get("dry_strength") for e in made):
+                row["plain_rps"] = of("wet")[0]["rps"]
             row.update(means, batches_scored=batches,
                        status="incomplete: " + "; ".join(problems) if problems else "complete")
         rows.append(row)
@@ -1081,7 +1130,16 @@ def report(data_root, season, now=None):
     for route, g in table.groupby("route"):
         done = g[g.status == "complete"]
         lines += [f"## {route}", f"{len(done)} of {len(g)} weekends complete" + (
-            f"; mean RPS {done.rps.mean():.4f}" if len(done) else ""), "", g.to_string(index=False), ""]
+            f"; mean RPS {done.rps.mean():.4f}" if len(done) else "")]
+        shown = done[done.expected_rps.notna()]
+        if len(shown):
+            lines += [f"As shown first: mean RPS {shown.expected_rps.mean():.4f}; the conditions were as expected in "
+                      f"{int((shown.expected == shown.realised).sum())} of {len(shown)}"]
+        surer = done[done.plain_rps.notna()]
+        if len(surer):
+            lines += [f"Dry races made surer: mean RPS {surer.rps.mean():.4f}, before that {surer.plain_rps.mean():.4f} "
+                      f"({len(surer)} races)"]
+        lines += ["", g.to_string(index=False), ""]
     (out / f"{season}.md").write_text("\n".join(lines), encoding="utf-8")
     return table
 

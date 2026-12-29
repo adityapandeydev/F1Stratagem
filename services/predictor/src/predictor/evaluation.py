@@ -35,7 +35,8 @@ from .targets import HOLDOUT_SEASONS, OUTCOMES, RETIREMENTS, session_target
 
 EPS = 1e-12  # safety only; forecasts carry a prior pseudo-draw, so no probability is zero
 BANDS = ((1, 5, "front"), (6, 12, "midfield"), (13, 99, "back"))
-ID_COLUMNS = ("event_key", "season", "model", "served_by")   # served_by: a router's champion of the race
+FROM_RESULT = "result"       # Example.roster_source where the entrants could not be known at the cutoff
+ID_COLUMNS = ("event_key", "season", "model", "served_by", "roster")   # served_by: a router's champion of the race
 
 
 def score(forecast, example):
@@ -102,24 +103,35 @@ def select_cutoff(archive, event_key, cutoff_label, target_start):
     return next((c for c in before if c.label == cutoff_label), None)
 
 
+def _classified(archive, event_key, session_type, allow_holdout):
+    """(the session's classification, the condition it ran in), read once per archive: it is the same at
+    every cutoff. (None, None) without one."""
+    from .laps import wet_session
+    read, key = archive.__dict__.setdefault("_classified", {}), (event_key, session_type, allow_holdout)
+    if key not in read:
+        target = session_target(archive, event_key, session_type, allow_holdout=allow_holdout)
+        read[key] = (None, None) if target is None or target.empty else (
+            target, "wet" if wet_session(archive._table(target.session_id.iloc[0], "laps")) else "dry")
+    target, condition = read[key]
+    return None if target is None else target.copy(), condition
+
+
 def prepare(archive, session_type, cutoff_label, seasons, allow_holdout=False):
     """Examples (target and cutoff) for every championship event in `seasons`."""
     examples = []
     events = archive.events[~archive.events.is_testing & archive.events.season.isin(seasons)]
     for event_key in events.sort_values(["season", "round"]).event_key:
-        target = session_target(archive, event_key, session_type, allow_holdout=allow_holdout)
-        if target is None or target.empty:
+        # the condition the forecast is asked for: in evaluation the one the session ran in,
+        # so a dry and a wet forecast are each scored on their own condition
+        target, condition = _classified(archive, event_key, session_type, allow_holdout)
+        if target is None:
             continue
         target_session = archive.sessions[archive.sessions.session_id == target.session_id.iloc[0]].iloc[0]
         cutoff = select_cutoff(archive, event_key, cutoff_label, target_session.scheduled_start_utc)
         if cutoff is None:
             continue
         target = target.sort_values("driver_number", key=lambda s: s.astype(int)).reset_index(drop=True)
-        target = _roster_at_cutoff(archive, event_key, cutoff.time, target)
-        from .laps import wet_session
-        # the condition the forecast is asked for: in evaluation the one the session ran in,
-        # so a dry and a wet forecast are each scored on their own condition
-        condition = "wet" if wet_session(archive._table(target_session.session_id, "laps")) else "dry"
+        target, source = _roster_at_cutoff(archive, event_key, cutoff.time, target)
         example = Example(
             event_key=event_key, season=int(event_key[:4]), session_type=session_type, cutoff_label=cutoff_label,
             cutoff_time=cutoff.time, target_available_at=target_session.available_at_utc,
@@ -128,165 +140,38 @@ def prepare(archive, session_type, cutoff_label, seasons, allow_holdout=False):
             outcomes=[None if pd.isna(o) else o for o in target.outcome],
             excluded=target.excluded.to_numpy(dtype=bool), band_rank=np.array([]),
             cutoff_session=cutoff.anchor_session, team_ids=target.team_id.tolist(),
-            lineage_ids=target.lineage_id.tolist() if "lineage_id" in target else [], condition=condition)
+            lineage_ids=target.lineage_id.tolist() if "lineage_id" in target else [], condition=condition,
+            roster_source=source)
         example.band_rank = dense_ranks(rank_championship(archive.view(cutoff), example))
         examples.append(example)
     return examples
 
 
 def _roster_at_cutoff(archive, event_key, cutoff_time, target):
-    """The drivers a forecast is made for, as known at the cutoff, aligned with their
-    actual results.
+    """(the drivers a forecast is made for, aligned with their actual results; where they come from).
 
-    The roster is the event's latest FIA entry list published before the cutoff (its
-    race drivers): a target driver it does not list is a late substitute and is not
-    forecast, and a listed driver without a classification withdrew and is forecast
-    but not scored. Without such a list (or with a name it could not resolve) the
-    target's entrants stand in for it, corrected by `_substitutions_seen`.
+    The roster is the live forecast's own (`live.roster`): the event's entry list, else the latest
+    session. A target driver it does not have is a late substitute and is not forecast; a driver of
+    the roster without a classification withdrew and is forecast but not scored. Where the live
+    forecast could not have been made (a season opener without an entry list), the result's entrants
+    stand in for it and the source is FROM_RESULT: such a forecast knows who took part.
 
     Actual classification positions are kept as they are (absolute positions are what
     a forecast is scored against)."""
+    from .live import roster
     target = target.assign(driver_number=target.driver_number.astype(str))
-    entered = _entry_list_at(archive, event_key, cutoff_time)
-    if entered is None:
-        rows = _substitutions_seen(archive, event_key, cutoff_time, target)
+    try:
+        entered, source = roster(archive, event_key, cutoff_time)
+    except LookupError:
+        rows, source = target, FROM_RESULT
     else:
-        rows = [row._asdict() for row in target.itertuples(index=False) if row.driver_id in entered]
-        missing = set(entered) - set(target.driver_id)
-        for driver in sorted(missing):
-            seat = _latest_seat(archive, driver, cutoff_time, entered[driver])
-            if seat is not None:
-                rows.append({**{c: None for c in target.columns}, "session_id": target.session_id.iloc[0],
-                             "driver_number": seat[0], "driver_id": driver, "lineage_id": seat[1],
-                             "position": np.nan, "outcome": None, "excluded": True})
-    roster = pd.DataFrame(rows, columns=target.columns)
-    # A substitute may be absent from the result. Recover the listed driver's
-    # team from the same released entrant history used for the live seat.
-    if "team_id" in roster and entered is not None:
-        from .live import _seat
-        for i in roster.index[roster.team_id.isna()]:
-            driver = roster.at[i, "driver_id"]
-            seat = _seat(archive, driver, cutoff_time, event_key) or _seat(archive, driver, cutoff_time)
-            if seat and pd.notna(seat[1]):
-                roster.at[i, "team_id"] = seat[1]
-    roster = roster.sort_values("driver_number", key=lambda s: s.astype(int)).reset_index(drop=True)
-    roster["excluded"] = roster.excluded.fillna(False).astype(bool) | roster.position.isna()
-    roster["position"] = roster.position.fillna(0).astype(int)        # 0: not scored (excluded)
-    return roster
-
-
-def _entry_list_at(archive, event_key, cutoff_time):
-    """{driver ID: number printed on the list} of the race drivers of the event's latest
-    entry list published at or before the cutoff; None without one or when a name on
-    it is unresolved."""
-    lists = getattr(archive, "entry_lists", None)
-    if lists is None:
-        return None
-    published = lists[(lists.event_key == event_key) & (lists.published_utc <= cutoff_time)]
-    if published.empty:
-        return None
-    latest = published[published.doc_number == published.sort_values(["published_utc", "doc_number"]).doc_number.iloc[-1]]
-    race = latest[latest.role == "race"]
-    if race.driver_id.isna().any() or len(race) < 10:
-        return None
-    numbers = race.raw_number if "raw_number" in race else pd.Series([None] * len(race), index=race.index)
-    return dict(zip(race.driver_id, numbers))
-
-
-def _latest_seat(archive, driver_id, cutoff_time, printed=None):
-    """(driver number, lineage) of a listed driver as known at the cutoff: his latest
-    archived session available by then; the number printed on the entry list when he
-    has none, lineage unknown. The extractor leaves footnote superscripts out of the
-    printed number."""
-    seen = archive.entrants[archive.entrants.driver_id == driver_id].drop(columns=["event_key"], errors="ignore").merge(
-        archive.sessions[["session_id", "available_at_utc"]], on="session_id")
-    seen = seen[seen.available_at_utc <= cutoff_time].sort_values("available_at_utc")
-    if not seen.empty:
-        last = seen.iloc[-1]
-        return str(last.driver_number), last.lineage_id
-    if printed is None or pd.isna(printed):
-        return None
-    return str(printed), None
-
-
-def _substitutions_seen(archive, event_key, cutoff_time, target):
-    """Rows of the target's entrants, a car's entered driver replaced by its regular
-    driver when the substitution is visible at the cutoff: the entered driver has run
-    no session of the event yet and a regular of the car (`_regular_drivers`) ran its
-    latest session instead (Stroll at the 2020 Eifel GP, before Hulkenberg was called
-    in). Practice-only reserves are never regulars, and a driver who missed practice
-    stays entered."""
-    sessions = archive.sessions
-    run = sessions[(sessions.event_key == event_key) & (sessions.available_at_utc <= cutoff_time)]
-    if "lineage_id" not in target:
-        return [row._asdict() for row in target.itertuples(index=False)]
-    if run.empty:
-        return _regulars_before_the_weekend(archive, event_key, cutoff_time, target)
-    entrants = archive.entrants
-    ran = set(entrants[entrants.session_id.isin(run.session_id)].driver_id.dropna())
-    latest = run.sort_values("available_at_utc").iloc[-1]
-    in_latest = entrants[entrants.session_id == latest.session_id]
-    regulars = _regular_drivers(archive, event_key)
-    rows = []
-    for row in target.itertuples(index=False):
-        replacement = None
-        if row.driver_id not in ran and pd.notna(row.lineage_id):
-            stand = in_latest[(in_latest.lineage_id == row.lineage_id) & ~in_latest.driver_id.isin(set(target.driver_id))]
-            regular = stand[stand.driver_id.isin(regulars.get(row.lineage_id, set()))]
-            if not regular.empty:
-                replacement = regular.iloc[0]
-        if replacement is None:
-            rows.append(row._asdict())
-        else:
-            rows.append({**row._asdict(), "driver_number": str(replacement.driver_number),
-                         "driver_id": replacement.driver_id, "position": np.nan, "outcome": None, "excluded": True})
-    return rows
-
-
-def _regulars_before_the_weekend(archive, event_key, cutoff_time, target):
-    """Before any session of the event, without an entry list: a target driver who is
-    not a regular of his car is a substitute announced later (Bearman for Sainz,
-    Saudi Arabia 2024), so the car's regular is forecast instead, excluded from
-    scoring."""
-    regulars = _regular_drivers(archive, event_key)
-    entered = set(target.driver_id)
-    rows = []
-    for row in target.itertuples(index=False):
-        car = regulars.get(row.lineage_id, set()) if pd.notna(row.lineage_id) else set()
-        missing = sorted(car - entered)
-        seat = _latest_seat(archive, missing[0], cutoff_time) if car and row.driver_id not in car and missing else None
-        if seat is None:
-            rows.append(row._asdict())
-        else:
-            entered.add(missing[0])
-            rows.append({**row._asdict(), "driver_number": seat[0], "driver_id": missing[0], "position": np.nan,
-                         "outcome": None, "excluded": True})
-    return rows
-
-
-REGULAR_SESSIONS = ("FP2", "FP3", "Q", "SQ", "S", "R")     # first practice is where reserves drive
-
-
-def _regular_drivers(archive, event_key):
-    """lineage -> its regular drivers: those who drove it in second or third practice
-    or a competitive session at the car's most recent earlier event of the season
-    (reserves drive first practice only). Looking back to the car's latest event, not
-    a fixed one, follows a replacement from its first full weekend on."""
-    events = archive.events[~archive.events.is_testing].sort_values(["season", "round"]).reset_index(drop=True)
-    keys = list(events.event_key)
-    if event_key not in keys:
-        return {}
-    here = keys.index(event_key)
-    season = events.season.iloc[here]
-    earlier = [keys[i] for i in range(here - 1, -1, -1) if events.season.iloc[i] == season]
-    sessions = archive.sessions[archive.sessions.event_key.isin(earlier)
-                                & archive.sessions.session_type.isin(REGULAR_SESSIONS)][["session_id", "event_key"]]
-    entrants = archive.entrants.drop(columns=["event_key"], errors="ignore").merge(sessions, on="session_id")
-    regulars = {}
-    for event in earlier:                                 # most recent first
-        for lineage, drivers in entrants[entrants.event_key == event].groupby("lineage_id").driver_id:
-            regulars.setdefault(lineage, set(drivers.dropna()))
-    return regulars
+        known = [c for c in ("driver_number", "team_id", "lineage_id") if c in target]
+        rows = entered.merge(target.drop(columns=known), on="driver_id", how="left").reindex(columns=target.columns)
+        rows["session_id"] = target.session_id.iloc[0]
+    rows = rows.sort_values("driver_number", key=lambda s: s.astype(int)).reset_index(drop=True)
+    rows["excluded"] = rows.excluded.astype("boolean").fillna(False).astype(bool) | rows.position.isna()
+    rows["position"] = rows.position.fillna(0).astype(int)        # 0: not scored (excluded)
+    return rows, source
 
 
 def walk_forward(examples, models, archive, train_examples=(), fit_cache=None, keep_forecasts=False):
@@ -316,6 +201,7 @@ def walk_forward(examples, models, archive, train_examples=(), fit_cache=None, k
             for one in [forecast, *forecast.metadata.pop("components", [])]:
                 record_settings(settings, one, example)
                 rows.append({"event_key": example.event_key, "season": example.season, "model": one.model,
+                             "roster": example.roster_source,
                              **({"served_by": one.metadata["served_by"]} if "served_by" in one.metadata else {}),
                              **score(one, example)})
                 if keep_forecasts:
@@ -348,6 +234,17 @@ def common_events(scores):
     models = scores.model.nunique()
     counts = scores.groupby("event_key").model.nunique()
     return scores[scores.event_key.isin(counts[counts == models].index)]
+
+
+def by_roster(scores):
+    """Mean scores by model of the events whose entrants were known at the cutoff ("as_of") and of those
+    taken from the result ("from_result"), which a live forecast could not have had."""
+    common = common_events(scores)
+    known = np.where(common.roster == FROM_RESULT, "from_result", "as_of")
+    metrics = [c for c in common.columns if c not in ID_COLUMNS]
+    out = common.groupby(["model", known])[metrics].mean()
+    out.insert(0, "events", common.groupby(["model", known]).event_key.nunique())
+    return out.rename_axis(["model", "entrants"])
 
 
 def summarise(scores):
@@ -489,6 +386,7 @@ def run(session_type, cutoff_label, seasons, models, warmup=(2018,), allow_holdo
     manifest = {
         "session_type": session_type, "cutoff": cutoff_label, "seasons": list(seasons), "warmup": list(warmup),
         "models": list(models), "events": len(examples), "git_revision": revision,
+        "entrants_from_result": [e.event_key for e in examples if e.roster_source == FROM_RESULT],
         "fit_cache": None if fit_cache is None else str(fit_cache.folder),
         "reference_manifest": json.loads((archive.root / "reference" / "manifest.json").read_text(encoding="utf-8"))
         .get("built_at_utc"), "allow_holdout": allow_holdout,
@@ -502,6 +400,7 @@ def run(session_type, cutoff_label, seasons, models, warmup=(2018,), allow_holdo
         scores.to_csv(out / "scores.csv", index=False)
         overall.to_csv(out / "overall.csv")
         by_season.to_csv(out / "by_season.csv")
+        by_roster(scores).to_csv(out / "by_roster.csv")
         comparison.to_csv(out / "comparison.csv", index=False)
         stages.to_csv(out / "stages.csv", index=False)
         (out / "settings.json").write_text(json.dumps(scores.attrs.get("settings", {}), indent=2, default=float),

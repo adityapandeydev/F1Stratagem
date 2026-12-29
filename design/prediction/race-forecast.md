@@ -75,7 +75,7 @@ The second model from qualifying on orders the cars by one score, lower first:
 | $\beta$ | Extra for starting in the first three places |
 | $\sigma \cdot n_i$ | Race-day noise beyond the pace model's |
 
-$[\text{start}_i \le 3]$ is 1 for the first three places and 0 behind them; that the extra ends there is a judgement.
+The bracket is 1 for the first three starting places and 0 behind them; that the extra ends there is a judgement.
 $n_i$ is a random number with mean 0 and spread 1 from the normal distribution. Everything is in % of a lap, so a grid
 place and a difference in pace can be added.
 
@@ -150,7 +150,8 @@ with $a$ and $b$ fitted per season on the races before it (2026: $-0.153$ and $0
 $\text{logit}(P) = \ln \frac{P}{1 - P}$ is the logarithm of the odds; moved on this scale, a chance always stays between
 0 and 1. 10.5 is the middle of 20 starting places and 10 makes $b$ the change over ten places: from the front to the
 back half the odds rise by $e^{0.400} = 1.5$ times. The chance to win and the split between mechanical failures and
-incidents stay as they were.
+incidents stay as they were. The positions do not move here, and points follow the position, so the chance to score
+stays as well: what the retirements gain or lose is taken from or given to finishing outside the points.
 
 ## Dry and rain
 
@@ -162,8 +163,9 @@ simulations say:
 P^{\text{dry}}(i, p) \propto P(i, p)^{1.35}
 ```
 
-scaled until every driver's chances and every position's chances sum to 1 again. Retirement chances stay. In the first
-11 races of a season with new technical regulations the two versions are the same, and so are they before qualifying.
+scaled until every driver's chances and every position's chances sum to 1 again. Retirement chances stay, unless a
+favourite's chance to win leaves no room for them. The chances to score follow the new positions, and nobody's is larger
+than the chance to finish in the top ten, so together they never pass ten cars. In the first 11 races of a season with new technical regulations the two versions are the same, and so are they before qualifying.
 
 - **A power** makes likely results more likely and unlikely ones less, and keeps their order. Of two results with
   chances of 2 to 1 it makes $2^{1.35} = 2.5$ to 1.

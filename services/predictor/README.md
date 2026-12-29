@@ -101,7 +101,8 @@ predictor calibrate --run <run saved with --save-forecasts> --models race_champi
   `after_grid`.
 - `--seasons` defaults to 2019 to 2023.
 - `--seed-batch` chooses a set of random numbers; `compare-batches` compares models on the average of several.
-- A run is written to `services/predictor/data/runs/`: scores per event, summary, comparison with the reference, settings
+- A run is written to `services/predictor/data/runs/`: scores per event, summary, comparison with the reference, races whose
+  entrants were only known from the result, settings
   and a manifest with the code and data it used.
 
 What the scores mean is described in [Evaluation](../../design/prediction/evaluation.md).

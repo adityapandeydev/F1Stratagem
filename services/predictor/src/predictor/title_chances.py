@@ -10,6 +10,9 @@ third of the retirements. The entrants of the next event race every event left; 
 who is not one of them keeps the points. Dates and sprints are those of the stored schedule. A
 constructor's deduction decided by the FIA counts once it is in `championship.CONSTRUCTOR_DEDUCTIONS`.
 
+In 2019 to 2024 the fastest lap gave a point: a finished race has the one its result shows, a
+simulated race gives it to one car by how often each finishing place had it before (`season.fastest_lap_table`).
+
 `next_race` says how each possible winner of the next Grand Prix changes the title: the drivers'
 chances in the simulated seasons that driver won it in, for winners of at least MIN_SEASONS of them.
 
@@ -25,11 +28,11 @@ import pandas as pd
 from . import calendar_races as C
 from . import live, track
 from .archive import Cutoff
-from .championship import recorded_share, standings
+from .championship import FASTEST_LAP_SEASONS, points as points_for, recorded_share, standings
 from .race_runner import refuse_sealed
 from .rules import points_table
-from .season import SPRINT_RETIREMENT_SHARE, Scaled, teams_at
-from .season_table import empty_standings, final_tables, race_points
+from .season import SPRINT_RETIREMENT_SHARE, Scaled, fastest_lap_table, teams_at
+from .season_table import _past, empty_standings, final_tables, race_points
 
 SCHEMA = "f1stratagem.import.title-chances.v1"
 DRAWS, SEED = 10000, 1
@@ -53,11 +56,13 @@ def results(archive, season, before):
         known = table.DriverNumber.isin(cars.index)
         table = table[known]
         cars = cars.loc[table.DriverNumber]
+        place = pd.to_numeric(table.ClassifiedPosition, errors="coerce").to_numpy(float)
+        share = recorded_share(season, int(s.round), s.session_type)
+        extra = table.Points.fillna(0).to_numpy(float) - points_for(season, s.session_type, place, share=share)
         rows.append(pd.DataFrame({
             "season": season, "round": int(s.round), "session_type": s.session_type, "event_key": s.event_key,
             "driver": cars.driver_id.to_numpy(), "team": cars.lineage_id.map(seats).to_numpy(),
-            "position": pd.to_numeric(table.ClassifiedPosition, errors="coerce").to_numpy(float),
-            "fastest": False, "share": recorded_share(season, int(s.round), s.session_type)}))
+            "position": place, "fastest": (extra == 1) & (season in FASTEST_LAP_SEASONS), "share": share}))
     if not rows:
         return None, None
     return pd.concat(rows, ignore_index=True), sessions.available_at_utc.max()
@@ -86,8 +91,18 @@ def sprint(races, venue, seed, weekend):
     return np.where(outcomes <= C.CLASSIFIED, final, 0)
 
 
-def play(races, left, climate, carried, teams):
-    """(final tables, the places of the first Grand Prix) of the events `left`."""
+def fastest_cars(places, by_place, rng):
+    """draws x entrants: the car with the fastest lap of each simulated race, drawn with the chances of
+    the finishing places (`by_place`); no car where one that retired had it."""
+    chances = by_place[places]
+    upto = np.cumsum(chances / np.maximum(chances.sum(axis=1, keepdims=True), 1), axis=1)
+    drawn = rng.random((len(places), 1))
+    return (drawn < upto) & (drawn >= upto - np.diff(upto, axis=1, prepend=0))
+
+
+def play(races, left, climate, carried, teams, fastest_by_place=None):
+    """(final tables, the places of the first Grand Prix) of the events `left`. `fastest_by_place`:
+    the chance of the fastest lap per finishing place, in a season that gives a point for it."""
     example, draws = races.example, races.draws
     season, size = example.season, len(example.driver_ids)
     points, counts = np.zeros((draws, size)), np.zeros((draws, size, size + 1))
@@ -105,8 +120,11 @@ def play(races, left, climate, carried, teams):
         sessions = [("R", places)]
         if event.sprint:
             sessions.append(("S", sprint(races, venue, races.race_seed(venue, number), number)))
+        fastest = np.zeros(places.shape, bool)
+        if fastest_by_place is not None:
+            fastest = fastest_cars(places, fastest_by_place, np.random.default_rng([races.race_seed(venue, number), 12]))
         for kind, finish in sessions:
-            points += race_points(season, kind, finish, finish > 0, np.zeros(finish.shape, bool))[0]
+            points += race_points(season, kind, finish, finish > 0, fastest)[0]
         counts[row, column, places] += 1
     return final_tables(points, counts, list(example.driver_ids), carried, teams), first
 
@@ -115,15 +133,35 @@ def _most(season, left):
     """The most points one driver, and one team, can still score."""
     best = {kind: points_table(season, kind) for kind in ("R", "S")}
     kinds = ["R"] * len(left) + ["S"] * int(left.sprint.sum())
-    return sum(best[k][0] for k in kinds), sum(best[k][0] + best[k][1] for k in kinds)
+    fastest = len(left) if season in FASTEST_LAP_SEASONS else 0
+    return sum(best[k][0] for k in kinds) + fastest, sum(best[k][0] + best[k][1] for k in kinds) + fastest
 
 
-def _side(names, now, points, rank, most):
+def can_win(names, table, most, races, cars):
+    """Who can still become champion: with every point and every Grand Prix left (`most`, `races`) while
+    the others score nothing more. Level on points, the finishes decide as in the final table (more
+    wins, then more second places, ...); `cars`: the places one entry can take in a race (1 for a
+    driver, 2 for a team). `table`: the standings now."""
+    now = table.points.reindex(names).fillna(0.0).to_numpy(float)
+    seen = table.attrs["finishes"].position
+    done = _past(table, names, int(np.nan_to_num(seen.max(), nan=0)) if len(seen) else 0)[:, 1:]
+    done = np.pad(done, ((0, 0), (0, max(cars - done.shape[1], 0))))
+    best = done.copy()
+    best[:, :cars] += races
+    if not most:
+        order = table["rank"].reindex(names)
+        return (order == order.min()).to_numpy(bool)
+    level = lambda i, j: now[i] + most == now[j] and tuple(best[i]) >= tuple(done[j])  # noqa: E731
+    return np.array([all(now[i] + most > now[j] or level(i, j) for j in range(len(names)) if j != i)
+                     for i in range(len(names))])
+
+
+def _side(names, now, points, rank, able):
     """One row per driver or constructor, the likeliest champion first."""
     now = now.points.reindex(names).fillna(0.0).to_numpy(float)
     low, high = np.percentile(points, [10, 90], axis=0)
     rows = [{"id": name, "points": float(now[i]), "title_chance": float((rank[:, i] == 1).mean()),
-             "can_win": bool(now[i] + most >= now.max()), "final_points": float(points[:, i].mean()),
+             "can_win": bool(able[i]), "final_points": float(points[:, i].mean()),
              "final_points_low": float(low[i]), "final_points_high": float(high[i]),
              "place_chances": [float(x) for x in (rank[:, i, None] == np.arange(1, len(names) + 1)).mean(axis=0)]}
             for i, name in enumerate(names)]
@@ -148,8 +186,10 @@ def document(season, as_of_event, left, table, first, carried, teams, draws, inf
     """The title chances as the website imports them (contracts/import/v1, title-chances)."""
     drivers_now, teams_now = carried
     one, two = _most(season, left)
-    drivers = _side(table["drivers"], drivers_now, table["points"], table["rank"], one)
-    constructors = _side(table["constructors"], teams_now, table["constructor_points"], table["constructor_rank"], two)
+    drivers = _side(table["drivers"], drivers_now, table["points"], table["rank"],
+                    can_win(table["drivers"], drivers_now, one, len(left), 1))
+    constructors = _side(table["constructors"], teams_now, table["constructor_points"], table["constructor_rank"],
+                         can_win(table["constructors"], teams_now, two, len(left), 2))
     return {"schema": SCHEMA, "season": season, "as_of_event": as_of_event,
             "next_event": None if left.empty else left.event_key.iloc[0],
             "events_left": [{"event_key": e.event_key, "sprint": bool(e.sprint)} for e in left.itertuples()],
@@ -186,7 +226,11 @@ def chances(archive, season, next_event, draws=DRAWS, seed=SEED):
     days = [(t - time).total_seconds() / 86400 for t in left.time]
     races = C.CalendarRaces(model.components, view, example, days, draws, seed)
     climate = {(r["circuit_id"], r["weekend"]): r["rain_day_chance"] for r in C.read_inputs(archive.root)[1]["rows"]}
-    table, first = play(races, left, climate, None if entries is None else carried, teams)
+    fastest = None
+    if season in FASTEST_LAP_SEASONS:
+        past = pd.read_parquet(Path(archive.root) / "external" / "jolpica" / "tables" / "results.parquet")
+        fastest = fastest_lap_table(past.assign(season=past.season.astype(int)), season)
+    table, first = play(races, left, climate, None if entries is None else carried, teams, fastest)
     here = hashlib.sha256((C.code() + _source()).encode()).hexdigest()
     return document(season, as_of, left, table, first, carried, teams, draws,
                     view.sessions.available_at_utc.max(), {"code": here, "model": digest}, seed)

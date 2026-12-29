@@ -29,6 +29,7 @@ class _Model:
 
     def run(self, race, grid, setting, context, seed):
         self.seen.append(race[:, -1].tolist())
+        self.seed = seed
         return np.argsort(np.argsort(self.sign * race, axis=1), axis=1) + 1
 
     @staticmethod
@@ -54,6 +55,7 @@ def test_each_model_runs_half_of_the_draws_and_the_same_seed_gives_the_same_race
     runner = RaceRunner(models)
     places, outcomes = runner.run(_prepared(models), race, np.arange(1, 13), seed=4)
     first, second = models[0].seen[0], models[1].seen[0]
+    assert models[0].seed == 4 != models[1].seed              # random numbers of its own for each model
     assert len(first) == 51 and len(second) == 50 and not set(first) & set(second)
     assert (places[np.isin(race[:, -1], first), 0] == 1).all() and (places[np.isin(race[:, -1], second), 0] == 12).all()
     again = runner.run(_prepared(models), race, np.arange(1, 13), seed=4)

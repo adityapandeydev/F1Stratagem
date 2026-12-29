@@ -44,7 +44,8 @@ away and make the favourite look far too safe.
 
 An event is a race of the [calendar simulation](../calendar.md) at its real circuit and date: qualifying runs through
 the [knockout](qualifying-forecast.md#the-knockout), and the race through the two models of the live forecast before a
-weekend, half of the seasons each, as that forecast is the average of the two. A sprint has a grid of its own, races
+weekend, half of the seasons each, as that forecast is the average of the two. Each model draws random numbers of its
+own, so that no two simulated seasons share the luck of a race. A sprint has a grid of its own, races
 alone over a third of the distance and has a third of the race's retirement chances: a sprint is about 100 km long and a
 race about 305, and that the chance follows the distance is a judgement. A retired car scores nothing.
 
@@ -56,12 +57,18 @@ constructors (RPS, lower is better), and 82 % of the drivers' final points lie i
 | Rule | Applied |
 |---|---|
 | Points per position | By season, for Grands Prix and sprints |
-| Fastest lap | One point for a driver in the top ten, 2019 to 2024 |
+| Fastest lap | One point for a driver in the top ten, 2019 to 2024. A simulated race gives it to one car, by how often each finishing position had it in the seasons before |
 | Shortened races | A past race scores the share it was given; a simulated race scores in full |
 | Deductions | From the constructor's total, once the FIA's decision is published |
 | Equal points | More wins, then more second places, and so on, over Grands Prix only |
 
 Replaying past seasons with these rules gives the official standings after every round.
+
+## Who can still win
+
+A driver or team can still win the title if it can pass everyone else with every point left while they score nothing
+more. If that only makes it level on points, the rule for equal points decides, with every remaining Grand Prix won (and
+for a team the second place as well). After the last race that leaves only the champion.
 
 ## Who races
 

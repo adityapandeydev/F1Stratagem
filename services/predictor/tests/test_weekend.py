@@ -56,7 +56,7 @@ def _scores(tmp_path, skip=(), outcome=1.0):
         ledger.append(entry)
         if s.condition == "dry" and s.batch not in skip:        # the race was dry
             ledger.log("scores", 2027, {**{k: v for k, v in entry.items() if k in weekend.SCORE_KEY},
-                                        "result_version": "A", "rps": 0.1 + 0.001 * (s.batch - 4),
+                                        "result_version": "A", "realised_condition": "dry", "rps": 0.1 + 0.001 * (s.batch - 4),
                                         "outcome_log_loss": outcome, "scored_utc": "2027-05-03T18:00:00+00:00"})
 
 
@@ -73,6 +73,25 @@ def test_the_report_has_the_mean_score_of_the_seed_batches_or_what_is_missing(tm
     _scores(tmp_path / "no_outcome", outcome=None)
     row, = weekend.report(tmp_path / "no_outcome", 2027).itertuples()
     assert row.status == "incomplete: outcome_log_loss not finite in batches [3, 4, 5]" and row.rps == pytest.approx(0.1)
+
+
+def test_the_report_tells_the_forecast_shown_first_from_the_one_for_the_weather_that_came(tmp_path):
+    """Rain was expected and the race stayed dry: the dry version is the accuracy in the conditions
+    that happened, the wet one what readers saw, and also the dry race before it was made surer."""
+    ledger = Ledger(tmp_path / "forecasts")
+    for s in routes.slots("R", "last"):
+        entry = _entry(batch=s.batch, cutoff_label="last", condition=s.condition, model=s.model, plan=routes.PLAN,
+                       inputs={"expected_condition": "wet"}, dry_strength=0.35 if s.condition == "dry" else 0.0)
+        ledger.append(entry)
+        ledger.log("scores", 2027, {**{k: v for k, v in entry.items() if k in weekend.SCORE_KEY}, "result_version": "A",
+                                    "realised_condition": "dry", "rps": 0.10 if s.condition == "dry" else 0.12,
+                                    "outcome_log_loss": 1.0})
+    row, = weekend.report(tmp_path, 2027).itertuples()
+    assert (row.status, row.expected, row.realised) == ("complete", "wet", "dry")
+    assert (row.rps, row.expected_rps, row.plain_rps) == pytest.approx((0.10, 0.12, 0.12))
+    text = (tmp_path / "forecasts" / "reports" / "2027.md").read_text(encoding="utf-8")
+    assert "mean RPS 0.1000" in text and "As shown first: mean RPS 0.1200; the conditions were as expected in 0 of 1" in text
+    assert "made surer: mean RPS 0.1000, before that 0.1200 (1 races)" in text
 
 
 def test_a_score_counts_only_with_the_exact_batches_and_finite_values():
@@ -372,6 +391,15 @@ def test_the_official_forecast_is_the_latest_issuance_with_every_slot_live():
     assert weekend.official_issuance(_route("Q", "last", kind="late"), "Q", "last") is None
 
 
+def test_forecasts_made_on_other_code_a_new_pack_or_other_race_day_values_are_never_one_official_forecast():
+    ran = {"package_fingerprint": "p", "pack_model_code": "m", "season_pack": "s"}
+    whole = [{**e, "provenance": ran, "race_day": {"wear_scale": 1.9}} for e in _route("R", "last")]
+    assert weekend.official_issuance(whole, "R", "last") == whole[0]["issuance"]
+    for change in ({"race_day": {"wear_scale": 1.8}}, {"race_day": None}, {"provenance": {**ran, "package_fingerprint": "q"}},
+                   {"provenance": {**ran, "season_pack": "t"}}):
+        assert weekend.official_issuance([{**whole[0], **change}, *whole[1:]], "R", "last") is None
+
+
 def test_a_capture_names_what_is_due_and_late_and_repeats_no_missed_forecast(tmp_path, monkeypatch):
     """A session that ran late leaves its route open and unforecast: the capture says so while there is time."""
     from predictor.ledger import Ledger
@@ -415,6 +443,11 @@ def test_an_issuance_names_what_was_read():
     assert weekend.issuance(cut, [], {**inputs, "grid": {"published_grid": {"doc_number": 41}}}) != same
     assert weekend.issuance(cut, ["2027-05-2"], inputs) != same
     assert weekend.issuance(cut, [], {**inputs, "sessions": [{"session_id": "2027-05-4", "snapshot": "b"}]}) != same
+    # and what it ran on: the values learned from finished races, the code and the season pack
+    known = {**inputs, "race_day": {"wear_scale": 1.9}, "model": {"code": "c", "pack": ["x"]}}
+    assert weekend.issuance(cut, [], known) != same
+    for change in ({"race_day": {"wear_scale": 1.8}}, {"model": {"code": "d", "pack": ["x"]}}, {"model": {"code": "c", "pack": ["y"]}}):
+        assert weekend.issuance(cut, [], {**known, **change}) != weekend.issuance(cut, [], known)
 
 
 def test_the_race_after_the_grid_waits_for_the_final_grid(monkeypatch):
@@ -453,16 +486,35 @@ def _listed(numbers, seats):
 
 
 def test_a_listed_car_number_is_read_as_printed_and_a_shared_number_stops_the_capture():
-    """A change from 3 to 33 is 33 (the extractor leaves footnote
-    superscripts out); two drivers on one number are refused before forecasting."""
+    """A change from 3 to 33 over the winter is 33 (within a season a driver keeps the number); two
+    drivers on one number are refused before forecasting."""
     numbers = [str(n) for n in range(1, 11)]
     seats = [None] * 10
     numbers[2], seats[2] = "33", "3"
-    frame, source = live.roster(_listed(numbers, seats), "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
+    archive = _listed(numbers, seats)
+    archive.sessions["event_key"] = "2026-24"
+    frame, source = live.roster(archive, "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
     assert source == "entry_list" and frame.set_index("driver_id").driver_number["d2"] == "33"
     numbers[4] = "33"
+    archive = _listed(numbers, seats)
+    archive.sessions["event_key"] = "2026-24"
     with pytest.raises(LookupError, match="shared"):
-        live.roster(_listed(numbers, seats), "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
+        live.roster(archive, "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
+
+
+def test_the_sign_of_a_footnote_is_not_part_of_a_car_number():
+    """"631" is 63 with footnote 1, and "31" is 3 for the driver who drives with 3 this season, so 31 stays free
+    for its own driver. A new driver's number has at most two digits."""
+    numbers = [str(n) for n in range(41, 51)]
+    seats = [None] * 10
+    numbers[:4], seats[:3] = ["631", "31", "31", "871"], ["63", "3", "31"]
+    frame, _ = live.roster(_listed(numbers, seats), "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
+    assert frame.set_index("driver_id").driver_number[["d0", "d1", "d2", "d3"]].tolist() == ["63", "3", "31", "87"]
+
+
+def test_of_two_teams_with_one_name_the_later_one_is_meant():
+    names = ([("Racing Point", "force_india", "x"), ("Racing Point", "racing_point", "x")], [])
+    assert live._team_of("SportPesa Racing Point F1 Team Racing Point BWT Mercedes", names) == ("racing_point", "x")
 
 
 def test_a_listed_driver_without_any_car_number_stops_the_roster_with_the_driver_named():
@@ -494,7 +546,7 @@ def test_a_newer_session_without_a_number_does_not_hide_an_older_valid_number():
         "lineage_id": ["team"], "team_name": ["Team"]})], ignore_index=True)
     frame, _ = live.roster(archive, "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
     assert frame.set_index("driver_id").driver_number["d6"] == "77"
-    archive.entrants.loc[archive.entrants.driver_id == "d6", "driver_number"] = None
+    archive.entrants = archive.entrants.assign(driver_number=archive.entrants.driver_number.where(archive.entrants.driver_id != "d6"))
     with pytest.raises(LookupError, match="driver d6 has no car number"):
         live.roster(archive, "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
 
@@ -571,25 +623,25 @@ def _scorable(tmp_path, monkeypatch):
 
 def test_the_current_scores_follow_the_result_observed_last_even_a_reinstated_one(tmp_path, monkeypatch):
     """After A -> B -> A the current result is A, though its rows are already scored; a revised
-    condition leaves the rows of one condition current."""
+    condition leaves the rows of one result current."""
     state = _scorable(tmp_path, monkeypatch)
     quiet = lambda *a: None
     current = lambda: weekend.season_scores(tmp_path, 2027)
     weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)
     first = set(current().result_version)
-    assert len(current()) == 3 and set(current().condition) == {"dry"}
+    assert len(current()) == 6 and set(current().realised_condition) == {"dry"}         # both versions are scored
     state["target"] = state["B"]
     weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)
-    assert len(current()) == 3 and set(current().result_version) != first
+    assert len(current()) == 6 and set(current().result_version) != first
     state["target"] = state["A"]
     assert weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)["scored"] == 0      # A's rows are there
-    assert set(current().result_version) == first and len(current()) == 3
+    assert set(current().result_version) == first and len(current()) == 6
     state["wet"] = True
     weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)
-    assert len(current()) == 3 and set(current().condition) == {"wet"}
+    assert len(current()) == 6 and set(current().realised_condition) == {"wet"}
     report = pd.read_csv(tmp_path / "forecasts" / "reports" / "2027.csv")
     assert len(report) == 1 and report.rps.notna().all()
-    assert len(Ledger(tmp_path / "forecasts").read("scores", 2027)) == 9
+    assert len(Ledger(tmp_path / "forecasts").read("scores", 2027)) == 18
 
 
 def test_a_failed_result_refresh_scores_the_archive_and_asks_for_a_retry(tmp_path, monkeypatch):
@@ -606,7 +658,7 @@ def test_a_failed_result_refresh_scores_the_archive_and_asks_for_a_retry(tmp_pat
                     {"step": "reference build", "ok": True, "seconds": 30, "detail": ""}]
     monkeypatch.setattr(weekend, "LiveFetch", Failing)
     attempt = weekend.score(tmp_path, "2027-05", log=lambda *a: None)
-    assert attempt["scored"] == 3                                  # the archived result is still scored
+    assert attempt["scored"] == 6                                  # the archived result is still scored
     assert weekend.retry_steps(attempt) == ["fastf1 refresh Q: HTTP 503 from the provider"]
     observed = weekend.observed_results(tmp_path, 2027)[("2027-05", "Q")]
     assert observed["refresh_failed"] and observed["fetch_failed"] == ["fastf1 refresh Q"]

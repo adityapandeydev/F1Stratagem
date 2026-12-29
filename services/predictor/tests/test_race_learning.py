@@ -10,8 +10,14 @@ from predictor import race_learning as learning
 from predictor.race_day import race_day
 
 
+def after(event_key):
+    """A time by which every race up to the one before `event_key` is known, and no later one."""
+    return pd.Timestamp(f"{event_key[:4]}-01-01", tz="UTC") + pd.Timedelta(days=int(event_key[5:]) - 1)
+
+
 def rows(count, gain=1.0, error=1.0, first=2022):
-    return pd.DataFrame([learning.Measured(f"{first + i // 20}-{i % 20 + 1:02d}", 5, gain, 0.4, 0.8, 1.6, 20, error)
+    return pd.DataFrame([learning.Measured(f"{first + i // 20}-{i % 20 + 1:02d}", 5, gain, 0.4, 0.8, 1.6, 20, error,
+                                           after(f"{first + i // 20}-{i % 20 + 1:02d}").isoformat())
                          for i in range(count)])
 
 
@@ -36,17 +42,38 @@ def test_recent_races_count_more():
     assert learning.spread_ratio(rows(60)) == pytest.approx(1.0)
 
 
-def test_a_forecast_reads_only_the_races_before_it(monkeypatch):
+def test_a_forecast_reads_only_the_races_known_at_its_cutoff(monkeypatch):
     table = rows(60, 0.8, first=2023)
-    monkeypatch.setattr(learning, "measurements", lambda root: table)
+    monkeypatch.setattr(learning, "every_measurement", lambda root: table)
+    at = lambda event: learning.race_day_for(event, after(event) - pd.Timedelta(hours=1))
     start = race_day(2025)
-    before = learning.race_day_for("2025-11")
+    before = at("2025-11")
     assert before.wear_scale == pytest.approx(1.0) and before.exit_shift == start.exit_shift
     table.loc[table.event_key >= "2025-11", ["gain", "pace_error"]] = 1.6, 4.0
-    assert learning.race_day_for("2025-11") == before
-    assert learning.race_day_for("2025-12").wear_scale > before.wear_scale
-    assert learning.race_day_for("2023-05") == race_day(2023)                 # too few races: the season's values
-    assert learning.race_day_for("2019-05") is None
+    assert at("2025-11") == before
+    assert at("2025-12").wear_scale > before.wear_scale
+    assert at("2023-05") == race_day(2023)                 # too few races: the season's values
+    assert at("2019-05") is None
+    # the time decides, not the number: a race run late is not read by a round run before it
+    table.loc[table.event_key == "2025-05", "available_utc"] = "2026-01-01T00:00:00+00:00"
+    table.loc[table.event_key == "2025-05", "gain"] = 9.0
+    assert at("2025-11") == before or at("2025-11").wear_scale == pytest.approx(before.wear_scale)
+
+
+def test_a_corrected_race_changes_only_the_forecasts_made_after_the_correction(tmp_path, monkeypatch):
+    monkeypatch.setattr(learning, "SHIPPED", tmp_path / "none.csv")
+    monkeypatch.setattr(learning, "MIN_RACES", 1)
+    known, corrected, later = (pd.Timestamp(f"2027-03-{d}", tz="UTC") for d in (10, 15, 20))
+    row = learning.Measured("2027-01", 5, 0.8, 0.4, 0.8, 1.6, 20, 1.0, known.isoformat(), known.isoformat(), "result-1", "code")
+    assert learning.store(tmp_path, row)
+    assert not learning.store(tmp_path, replace(row, measured_utc=corrected.isoformat(), code="other"))     # measured the same
+    first = learning.race_day_for("2027-02", known, tmp_path)
+    assert learning.store(tmp_path, replace(row, gain=1.6, measured_utc=corrected.isoformat(), result_version="result-2"))
+    assert learning.race_day_for("2027-02", known, tmp_path) == first                 # made again: the same as then
+    assert learning.race_day_for("2027-02", later, tmp_path).wear_scale > first.wear_scale
+    assert learning.race_day_for("2027-01", later, tmp_path) == race_day(2027)         # never the race itself
+    stored = learning.every_measurement(tmp_path)
+    assert stored.result_version.tolist() == ["result-1", "result-2"] and learning.measurements(tmp_path).gain.tolist() == [1.6]
 
 
 def test_measurements_are_stored_once_and_the_last_one_counts(tmp_path, monkeypatch):
@@ -79,6 +106,8 @@ def test_the_shipped_table_is_whole():
     assert table.event_key.is_unique and table.event_key.max() == "2026-23"
     assert len(table[table.event_key < "2026"]) == 131 and learning.wear_scale(table) is not None
     assert learning.spread_ratio(table) is not None
+    known = pd.to_datetime(table.available_utc, utc=True)
+    assert known.is_monotonic_increasing and (known.dt.year.astype(str) == table.event_key.str[:4]).all()
 
 
 def test_scoring_a_weekend_measures_its_race_and_any_race_missed_before(tmp_path, monkeypatch):

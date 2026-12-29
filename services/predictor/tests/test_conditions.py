@@ -41,6 +41,48 @@ def test_the_dry_version_of_a_race_is_surer_and_keeps_its_retirements(label):
     assert conditions.version(race, "wet") is race and conditions.version(race, None) is race
 
 
+def _with(places, retired, table=(25, 18, 15, 12, 10, 8, 6, 4, 2, 1)):
+    """A race forecast from chances of the places and of retiring, points following the places."""
+    top = places[:, :10].sum(axis=1)
+    outcomes = np.column_stack([places[:, 0], top - places[:, 0], 1 - top - retired, retired / 2, retired / 2])
+    n = len(places)
+    out = Forecast("2027-05", "R", "last", "", [str(i) for i in range(n)], [str(i) for i in range(n)], places, outcomes,
+                   places[:, :10] @ np.array(table, dtype=float), "m", 1000, 0)
+    out.check()
+    return out
+
+
+def test_withdrawn_cars_stay_withdrawn_in_the_dry_version():
+    """One car or several with a retirement chance of almost 1: it is not cut to a half."""
+    for out in (1, 3):
+        n = 20
+        places = np.full((n, n), 1e-5)
+        places[:n - out, :n - out], places[n - out:, n - out:] = 1 / (n - out), 1 / out
+        places = conditions.sharpened(places, 0.0)
+        retired = np.where(np.arange(n) >= n - out, 1 - 2 * places[:, :10].sum(axis=1), 0.1)
+        dry = conditions.version(_with(places, retired), "dry")
+        assert retired[-1] > 0.999 and np.allclose(dry.outcome_probs[:, 3:].sum(axis=1), retired, atol=1e-12)
+
+
+def test_every_chance_of_a_dry_race_fits_the_others():
+    """Win <= points <= a paying place, at most ten cars score, and nothing is impossible, for a dominant
+    favourite, a car that often retires, and any field in between."""
+    rng = np.random.default_rng(2)
+    for trial in range(40):
+        strength = np.sort(rng.normal(0, 0.5 + trial / 10, 20))
+        places = conditions.sharpened(np.exp(-(strength[:, None] - np.sort(strength)[None, :]) ** 2) + 0.02, 0.0)
+        room = 1 - places[:, :10].sum(axis=1)
+        race = _with(places, room * rng.uniform(0.05, 0.98, 20))
+        dry = conditions.version(race, "dry")
+        dry.check()
+        score = dry.points_probs
+        assert (score <= dry.top(10) + 1e-12).all() and score.sum() <= 10 + 1e-9 and (dry.outcome_probs > 0).all()
+        kept, before = (f.outcome_probs[:, 3:].sum(axis=1) for f in (dry, race))
+        fits = before <= 0.9 * (1 - dry.position_probs[:, 0])
+        assert np.allclose(kept[fits], before[fits]) and (kept <= before + 1e-12).all()
+        assert (dry.expected_points >= 0).all() and dry.expected_points.sum() <= 101 + 1e-9
+
+
 def test_the_dry_version_waits_for_qualifying_and_for_settled_rules():
     for label in ("pre_weekend", "after_FP1", "after_FP2", "after_SQ", "after_practice"):
         race = _race(cutoff_label=label)

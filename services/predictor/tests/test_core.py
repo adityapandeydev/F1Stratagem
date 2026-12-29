@@ -94,3 +94,16 @@ def test_unmapped_statuses_count_as_retirements():
 def test_qualifying_has_positions_but_no_outcomes():
     frame = classify(results([("1", 1, "", ""), ("2", 2, "", ""), ("3", None, "", "")]), 2023, "Q")
     assert frame.position.tolist() == [1, 2] and frame.outcome.isna().all()
+
+
+def test_a_forecast_whose_points_chance_exceeds_its_places_is_refused():
+    from predictor.forecast import Forecast
+    n = 20
+    places = np.full((n, n), 1 / n)
+    make = lambda points: Forecast("2027-05", "R", "last", "", list(range(n)), list(range(n)), places, np.column_stack(  # noqa: E731
+        [np.full(n, 0.05), np.full(n, points), np.full(n, 0.85 - points), np.full((n, 2), 0.05)]), None, "m", 1, 0)
+    make(0.45).check()
+    with pytest.raises(ValueError, match="points probability"):
+        make(0.46).check()
+    with pytest.raises(ValueError, match="negative"):
+        make(-0.05).check()

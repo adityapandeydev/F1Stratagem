@@ -3,10 +3,13 @@
 After a race, `measure` compares it with its own after-qualifying forecast: the lap time a
 new set gave against the gain simulated at half, normal and double tyre wear, and the race
 pace errors against the forecast spread. `race_day_for` then sets, from the races before a
-forecast only (never the race itself), the wear that gives the gain of recent races and
+forecast only (never the race itself; `available_utc`), the wear that gives the gain of recent races and
 the pace spread by the size of recent errors; a race counts half as much every HALF_LIFE
 measured races. The passes just after a stop stay as the season's value: learning them did
 not predict the next race better.
+
+A race measured again after its result was corrected gets a second row, known from the time it was
+made: a forecast reads the latest row known at its cutoff, so making it again later reads the same.
 
 Measurements up to the season pack are in race_learning.csv; later ones are appended to
 <forecasts>/learning/<season>.jsonl by `predictor weekend score`."""
@@ -43,6 +46,13 @@ class Measured:
     gain_double: float
     cars: int                   # with a race pace
     pace_error: float           # mean squared race pace error in forecast spreads (NaN: too few cars)
+    available_utc: str | None = None     # known from: the result's time, or that of a later measurement
+    measured_utc: str | None = None
+    result_version: str | None = None    # the stored session it was measured on (weekend.snapshot_identity)
+    code: str | None = None              # fingerprint of the model code
+
+
+RECORD = ("available_utc", "measured_utc", "result_version", "code")       # about a measurement, not measured
 
 
 def learned_path(data_root, season):
@@ -50,17 +60,26 @@ def learned_path(data_root, season):
     return forecasts_root(Path(data_root)) / "learning" / f"{season}.jsonl"
 
 
-def measurements(data_root=None):
-    """Every measured race, oldest first; a later measurement of a race replaces an earlier one."""
+def every_measurement(data_root=None):
+    """Every stored row, in the order written."""
     rows = pd.read_csv(SHIPPED).to_dict("records") if SHIPPED.is_file() else []
     if data_root is not None:
         for path in sorted(learned_path(data_root, 0).parent.glob("*.jsonl")):
             rows += [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     names = list(Measured.__dataclass_fields__)
-    frame = pd.DataFrame(rows, columns=names).drop_duplicates("event_key", keep="last")
-    number = [n for n in names if n != "event_key"]
+    frame = pd.DataFrame(rows, columns=names)
+    number = [n for n in names if n not in ("event_key", *RECORD)]
     frame[number] = frame[number].astype(float)
-    return frame.sort_values("event_key").reset_index(drop=True)
+    return frame
+
+
+def _latest(rows):
+    return rows.drop_duplicates("event_key", keep="last").sort_values("event_key").reset_index(drop=True)
+
+
+def measurements(data_root=None):
+    """Every measured race, oldest first; a later measurement of a race replaces an earlier one."""
+    return _latest(every_measurement(data_root))
 
 
 def _weights(count):
@@ -92,13 +111,15 @@ def spread_ratio(rows):
     return float(np.clip(np.sqrt(recent / np.average(errors, weights=cars)), *SPREAD_LIMITS))
 
 
-def race_day_for(event_key, data_root=None):
-    """The RaceDay a forecast of `event_key` uses: its season's values, moved by the races before it."""
+def race_day_for(event_key, cutoff, data_root=None):
+    """The RaceDay a forecast of `event_key` at `cutoff` uses: its season's values, moved by the races
+    known by then."""
     start = race_day(int(event_key[:4]))
     if start is None:
         return None
-    rows = measurements(data_root)
-    rows = rows[rows.event_key < event_key]
+    rows = every_measurement(data_root)
+    known = pd.to_datetime(rows.available_utc, utc=True, format="ISO8601") <= cutoff
+    rows = _latest(rows[known & (rows.event_key != event_key)])
     wear, ratio = wear_scale(rows), spread_ratio(rows)
     return replace(start, wear_scale=start.wear_scale if wear is None else wear,
                    pace_spread=start.pace_spread * (1.0 if ratio is None else ratio))
@@ -210,14 +231,19 @@ def measure(mixture, view, example, laps):
 
 
 def store(data_root, row):
-    """Append the race's row unless the last one stored for it is the same; whether it was written."""
+    """Append the race's row unless the last one stored for it measured the same; whether it was written.
+    A row that replaces another one is known from the time it was measured."""
     path = learned_path(data_root, row.event_key[:4])
     path.parent.mkdir(parents=True, exist_ok=True)
     line = {k: None if isinstance(v, float) and not np.isfinite(v) else v for k, v in asdict(row).items()}
     if path.is_file():
-        same = [json.loads(old) for old in path.read_text(encoding="utf-8").splitlines() if old.strip()]
-        if [old for old in same if old["event_key"] == row.event_key][-1:] == [line]:
+        stored = [json.loads(old) for old in path.read_text(encoding="utf-8").splitlines() if old.strip()]
+        before = [old for old in stored if old["event_key"] == row.event_key]
+        measured = lambda r: {k: v for k, v in r.items() if k not in RECORD}
+        if before and measured(before[-1]) == measured(line):
             return False
+        if before:
+            line["available_utc"] = line["measured_utc"]
     with open(path, "a", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(line) + "\n")
     return True

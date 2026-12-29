@@ -89,7 +89,9 @@ def test_retirement_by_starting_slot_moves_only_what_it_may():
     np.testing.assert_array_equal(out[:, 0], table[:, 0])                      # the win chance stays
     assert out[0, 3:].sum() < 0.1 and out[1, 3:].sum() > 0.2                    # front safer, back riskier
     np.testing.assert_allclose(out[:2, 3] / out[:2, 4], table[:2, 3] / table[:2, 4])
-    np.testing.assert_allclose(out[:2, 1] / out[:2, 2], table[:2, 1] / table[:2, 2])
+    np.testing.assert_array_equal(out[:, 1], table[:, 1])                      # places, so points, do not move
+    tight = race_day.outcomes_by_slot([[0.1, 0.7, 0.05, 0.05, 0.1]], [20], 0.5, 0.4)[0]
+    assert tight[3:].sum() > 0.2 and tight[2] == 0 and tight.sum() == pytest.approx(1)   # no room left: points give way
     np.testing.assert_allclose(out[2:], table[2:])                              # not starting, or no risk at all
     np.testing.assert_allclose(race_day.outcomes_by_slot(table, [1, 20, 19, 5], 0.0, 0.0), table)
     assert race_day.slot_risk(2019) is None and race_day.slot_risk(2030) == race_day.SLOT_RISK[max(race_day.SLOT_RISK)]
@@ -124,7 +126,7 @@ class Part:
         ran = self.run(np.full((4, 2), self.k), np.array([[2.0, 1.0]]), {}, {}, 0)
         self.seen.append(SimpleNamespace(ran=ran, day=self.race_day, form=self.grid_form, label=example.cutoff_label,
                                          known=(self.known_penalties, self.published_grid)))
-        return Forecast.from_draws(positions=np.array([[1, 2], [2, 1]]), season=2024, session_type="R", event_key="e",
+        return Forecast.from_draws(positions=np.array([[1, 2], [2, 1]]), season=2024, session_type="R", event_key="2024-10",
                                    cutoff_label=example.cutoff_label, cutoff_time="t", driver_numbers=["1", "2"],
                                    driver_ids=["a", "b"], outcomes=np.array([[0, 1], [3, 0]]), model="part", seed=0)
 

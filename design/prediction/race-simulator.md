@@ -140,7 +140,7 @@ it. A stop is planned at a share of the race distance, moved by the car's own no
 \text{lap}_j = \text{share}_j \cdot N + \sigma_{\text{stint}} \cdot n
 ```
 
-$N$ is the number of laps and $\text{share}_j$ the usual share of the race at stop $j$. A share fits every circuit, a
+$N$ is the number of laps, and the share says how much of the race is usually over at stop $j$. A share fits every circuit, a
 lap number only one race length. The [usual shares](race-inputs.md#stops) for 2027 are 0.44 for one stop, and 0.26 and
 0.63 for two. $\sigma_{\text{stint}}$ is the spread of planned stops, another of the
 [settings](race-forecast.md#settings).

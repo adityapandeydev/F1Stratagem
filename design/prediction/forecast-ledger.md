@@ -71,7 +71,7 @@ stateDiagram-v2
 |---|---|
 | Event, session, moment, weather version | What is forecast |
 | Model, set of random numbers | Which forecast of it |
-| Issuance | A hash of everything read: roster, grid, penalties, session files, reference tables |
+| Issuance | A hash of everything the forecast depends on: roster, grid, penalties, session files, reference tables, expected weather, the [values learned from finished races](weekend-evidence.md#learning-from-finished-races), the code and the season pack |
 | Forecast | Every position's chance, outcome chances, expected points |
 | Inputs | Each file by its hash; reference tables are stored with the ledger |
 | Code and pack | Versions it ran on |
@@ -80,7 +80,8 @@ stateDiagram-v2
 
 The issuance decides whether a forecast is new. The same inputs give the same issuance and are not written twice, so a
 capture can be repeated at any time. New information, such as an entry list or a changed grid, gives a new issuance
-beside the old one.
+beside the old one. A forecast is the average of three sets of random numbers in each weather version, and it is only
+official when all of them were made on the same code, pack and learned values.
 
 ## The chain
 
@@ -102,6 +103,15 @@ forecasts made so far. `verify` recomputes the chain and every stored input.
 Results never enter the ledger. A score names the forecast by its hash and the version of the result it was compared
 with, because stewards change classifications. After a change the event is scored again and both versions stay on
 record. Qualifying is scored against the qualifying order, the race against the final classification.
+
+Both weather versions are scored, because they answer different questions. The season report shows for each moment:
+
+| Figure | Answers |
+|---|---|
+| Score of the version for the weather that came | How good the forecast is once the weather is known |
+| Score of the version that was expected | How good the forecast was that readers saw first |
+| Weekends with the weather as expected | How good the choice between the two was |
+| Dry races: score before the forecast was [made surer](race-forecast.md#dry-and-rain) | Whether making it surer helps |
 
 ## Files
 

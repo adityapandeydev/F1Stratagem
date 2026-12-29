@@ -101,7 +101,9 @@ forecast](prediction/qualifying-forecast.md#rain).
 ## What a forecast holds
 
 Everything in a forecast comes from the same simulated sessions, so its numbers agree with each other: every simulation
-has one winner, each driver's position chances sum to 1 and so do each position's.
+has one winner, each driver's position chances sum to 1 and so do each position's. Later steps that change a forecast
+keep this: winning is never likelier than scoring, scoring never likelier than a position that pays points, and no more
+cars score than there are such positions. A forecast that breaks one of these is refused.
 
 | Field | Qualifying | Race |
 |---|---|---|

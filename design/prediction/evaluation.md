@@ -18,8 +18,12 @@ Every forecast reads the archive through the [cutoff gate](../prediction-engine.
 fitted once per season on earlier seasons. 2018, the first season with session timing, is only used to learn from;
 forecasts start in 2019.
 
-The entrants are those known at the cutoff. A listed driver who withdrew is forecast but not scored. A substitute named
-later cannot be forecast.
+The entrants are those known at the cutoff, found [the same way](qualifying-forecast.md#who-is-forecast) as for a live
+forecast. A listed driver who withdrew is forecast but not scored. A substitute named later cannot be forecast.
+
+Before the first weekend of 2018, 2019 and 2025 there was neither an entry list in the archive nor an earlier session of
+the season, so a live forecast could not have been made. These three are forecast with the entrants of the result, and an
+evaluation names them and gives the scores with and without them.
 
 ## Scores
 

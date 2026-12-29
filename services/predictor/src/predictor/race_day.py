@@ -74,7 +74,9 @@ def slot_risk(season):
 def outcomes_by_slot(outcomes, slots, level, slope):
     """The outcome table (entrants x targets.OUTCOMES) with each car's retirement chance
     moved by its starting slot. The win chance and the split between the two kinds of
-    retirement stay; the rest is shared between points and no points as before."""
+    retirement stay. The places do not move, and points follow the place: the points chance stays too,
+    and the change is taken from or given to the finishes outside the points. Only a retirement
+    chance that leaves no room for the points chance lowers it."""
     win, points, outside, mechanical, incident = (OUTCOMES.index(o) for o in
                                                   ("win", "other_points", "outside_points", "mechanical",
                                                    "incident_or_other"))
@@ -86,7 +88,7 @@ def outcomes_by_slot(outcomes, slots, level, slope):
     after = np.minimum(after, 1 - out[:, win])
     for kind in (mechanical, incident):
         out[:, kind] *= np.divide(after, before, out=np.ones_like(after), where=before > 0)
-    rest, kept = 1 - out[:, win] - after, out[:, points] + out[:, outside]
-    share = np.divide(out[:, points], kept, out=np.zeros_like(kept), where=kept > 0)
-    out[:, points], out[:, outside] = rest * share, rest * (1 - share)
+    rest = 1 - out[:, win] - after
+    out[:, points] = np.minimum(out[:, points], rest)
+    out[:, outside] = rest - out[:, points]
     return out

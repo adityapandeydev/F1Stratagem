@@ -214,6 +214,9 @@ def main(argv=None):
     with pd.option_context("display.width", 200, "display.max_columns", 30, "display.precision", 3):
         print(f"{manifest['events']} events, session {args.session}, cutoff {args.cutoff}")
         print(overall.T)
+        if manifest["entrants_from_result"]:
+            print(f"entrants known only from the result (no live forecast possible): {', '.join(manifest['entrants_from_result'])}")
+            print(evaluation.by_roster(scores)[["events", "rps"]].to_string())
         print()
         if not comparison.empty:
             print(f"Paired RPS difference vs {args.reference} (negative = better), 90% intervals (event and "

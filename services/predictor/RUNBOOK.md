@@ -62,7 +62,8 @@ then, after they are written, the rest. It rebuilds the reference, and forecasts
 open route whose inputs or expected conditions have changed since its last forecast.
 Each forecast records exactly what it read; new information (the entry list, a late session, the final grid, a
 revised grid) makes a new forecast beside the earlier one, and the official forecast of
-a route is its latest one made in time with both conditions and every seed batch complete. If a
+a route is its latest one made in time with both conditions and every seed batch complete, all on the same code, season
+pack and learned values. If a
 capture stops halfway (a crash, a closed laptop), run it again: it completes the same
 forecast and leaves everything written alone.
 
@@ -175,7 +176,8 @@ nothing.
   backup itself. To restore, copy that folder to `data/forecasts`.
 - `predictor weekend backup 2027`: copy now.
 - The season report: `data/forecasts/reports/2027.md` (and `.csv`), rewritten by each
-  `score`: every route each weekend owes, with its score or what is missing.
+  `score`: every route each weekend owes, with its score or what is missing. `rps` is the version for the
+  weather that came, `expected_rps` the one shown first, `plain_rps` a dry race before it was made surer.
 
 ## Where things are
 

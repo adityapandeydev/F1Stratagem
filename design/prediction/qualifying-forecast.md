@@ -24,7 +24,7 @@ not look at places. The correction adds what earlier qualifyings show beyond it,
 ```
 
 $\mu_i$ is the pace of driver $i$ in % of a lap, $x_{if}$ is fact $f$ of that driver and $w_f$ the weight of the fact;
-$\bar{x}_f$ and $s_f$ are the middle and spread of that fact in the seasons it was learned from. Less the middle and
+$\bar x_f$ and $s_f$ are the middle and spread of that fact in the seasons it was learned from. Less the middle and
 divided by the spread, facts in places, in % and in km/h have one unit, and their weights can be compared. A usual value
 changes nothing.
 
@@ -144,4 +144,9 @@ with the same correction.
 ## Who is forecast
 
 The entrants are the race drivers of the latest FIA entry list published by the cutoff. Without a list they are the
-drivers of the event's latest session other than FP1, where reserve drivers run, or of the race before.
+drivers of the event's latest session other than FP1, where reserve drivers run, or of the race before. With neither, as
+before the first race of a season, there is no forecast.
+
+Car numbers come from the event's sessions, then from the list. On some lists the sign of a footnote is read as one more
+digit, so that 63 becomes 631. A driver keeps one number for a whole season, and no number has three digits, so the extra
+digit is recognised and dropped.

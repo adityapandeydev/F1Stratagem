@@ -160,17 +160,22 @@ class FitCache:
     def prime(self, root, seasons):
         """Take the data fingerprints of `seasons` now, before the run reads the data."""
         for season in seasons:
-            self._data.setdefault(season, data_fingerprint(root, season))
+            if self._place(root, season) not in self._data:
+                self._data[self._place(root, season)] = data_fingerprint(root, season)
+
+    @staticmethod
+    def _place(root, season):
+        return Path(root).resolve(), season
 
     def key(self, model, season, start, root):
         self.prime(root, [season])
         content = {"model": _fit_name(model), "options": model.options(), "season": season,
                    "start": hyper_dict(start),
-                   "code": self._code, "data": self._data[season]}
+                   "code": self._code, "data": self._data[self._place(root, season)]}
         return _sha(json.dumps(content, sort_keys=True).encode())
 
     def unchanged(self, root, season):
-        return code_fingerprint() == self._code and data_fingerprint(root, season) == self._data[season]
+        return code_fingerprint() == self._code and data_fingerprint(root, season) == self._data[self._place(root, season)]
 
     def path(self, model, season, key):
         safe = re.sub(r"[^A-Za-z0-9._-]", "_", _fit_name(model))   # a valid folder name on every system

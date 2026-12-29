@@ -2,7 +2,8 @@
 
 The calendar simulation brings its own pace and grid; the race itself is run
 by the live forecast's two models, unchanged: the lap simulator for half of the draws and its
-partner, the score model, for the other half, as the live forecasts pool them. The result is every
+partner, the score model, for the other half, as the live forecasts pool them. Each model has random
+numbers of its own (`part_seed`), so no two seasons share a race's luck. The result is every
 draw's finishing order and outcomes, not only their chances, so draws can be added up over a
 season.
 
@@ -27,6 +28,11 @@ def refuse_sealed(event_key, root=None):
     return event_key
 
 
+def part_seed(seed, index):
+    """The seed of a race's model number `index`; the first keeps the race's own."""
+    return seed if index == 0 else int(np.random.SeedSequence([seed, index]).generate_state(1)[0])
+
+
 @dataclass
 class Prepared:
     """A race's inputs besides pace and grid, per model: (model, settings key, settings, context)."""
@@ -46,10 +52,11 @@ class RaceRunner:
         grid = np.asarray(np.broadcast_to(grid, race.shape), dtype=float)
         turn = np.random.default_rng([seed, 20]).permutation(len(race))
         places, outcomes = np.empty(race.shape, dtype=int), np.empty(race.shape, dtype=int)
-        for rows, part in zip(np.array_split(turn, len(prepared.parts)), prepared.parts):
+        for index, (rows, part) in enumerate(zip(np.array_split(turn, len(prepared.parts)), prepared.parts)):
             if len(rows):
                 rows = np.sort(rows)
-                places[rows], outcomes[rows] = self.run_part(prepared.example, part, race[rows], grid[rows], seed)
+                places[rows], outcomes[rows] = self.run_part(prepared.example, part, race[rows], grid[rows],
+                                                            part_seed(seed, index))
         return places, outcomes
 
     @staticmethod

@@ -126,5 +126,10 @@ A race counts half as much for every 10 races since. With this memory the gain o
 to 0.61 s, with a value fixed for the season to 0.72 s. Nothing moves until 30 races are measured, a judgement. The race
 being forecast never takes part.
 
+Every measurement carries the time from which it was known, and a forecast reads only those known at its cutoff. For a
+new race that is when its result came in. If the stewards change a result, the race is measured again; the new values
+count from the time of that measurement, and the old ones stay on record. So a forecast made again later reads what it
+read the first time.
+
 Measurements that came with the season's settings are in `race_learning.csv`. `predictor weekend score` adds each new
-race to the forecasts folder.
+race to the forecasts folder, with the version of the result and the code it was measured on.

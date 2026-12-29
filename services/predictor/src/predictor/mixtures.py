@@ -144,7 +144,7 @@ class KnownGridMixture(ForecastMixture):
         if example.session_type != "R" or example.cutoff_label != self.cutoff or view.cutoff != example.cutoff_time:
             raise ValueError(f"requires a race forecast at its own {self.cutoff!r} cutoff")
         self.fit_settings(view, example)
-        day = race_day_for(example.event_key, view.archive.root) if self.learns else race_day(example.season)
+        day = race_day_for(example.event_key, example.cutoff_time, view.archive.root) if self.learns else race_day(example.season)
         parts = [copy(part) for part in self.components]
         parts[0].race_day = day
         evidence = _WithEvidence(view, example)
@@ -156,5 +156,6 @@ class KnownGridMixture(ForecastMixture):
         risk = slot_risk(example.season) if self.slot_risk else None
         if risk is not None:
             result = replace(result, outcome_probs=outcomes_by_slot(result.outcome_probs, evidence.slots, *risk))
+            result.check()
         return replace(result, metadata={**result.metadata, "weekend": evidence.found,
                                          "race_day": None if day is None else asdict(day)})

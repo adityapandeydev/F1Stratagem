@@ -57,6 +57,7 @@ class Example:
     team_ids: list = field(default_factory=list)
     lineage_ids: list = field(default_factory=list)
     condition: str | None = None  # "dry" or "wet": the condition a forecast is asked for (None: not given)
+    roster_source: str | None = None  # where the entrants come from (live.roster), or evaluation.FROM_RESULT
 
 
 # Rankers: information available at the cutoff -> one value per entrant (lower is better).
@@ -64,10 +65,29 @@ def rank_uniform(view, example):
     return np.zeros(len(example.driver_numbers))
 
 
+def _session_points(view, session_id):
+    """[(driver, points)] of a finished race or sprint, read once per archive."""
+    read = view.archive.__dict__.setdefault("_session_points", {})
+    if session_id not in read:
+        results, ids = view.results(session_id), view.entrants(session_id).set_index("driver_number").driver_id
+        named = ((ids.get(number), float(points)) for number, points in zip(results.DriverNumber, results.Points.fillna(0)))
+        read[session_id] = [(driver, points) for driver, points in named if pd.notna(driver)]
+    return read[session_id]
+
+
+def championship_points(view, season):
+    """`ArchiveView.standings`: every point awarded in the season's races and sprints by the cutoff, most first."""
+    totals = {}
+    for session_id in view.sessions.session_id[(view.sessions.season == season) & view.sessions.session_type.isin(["R", "S"])]:
+        for driver, points in _session_points(view, session_id):
+            totals[driver] = totals.get(driver, 0.0) + points
+    return pd.Series(totals, dtype=float).sort_values(ascending=False)
+
+
 def rank_championship(view, example):
-    standings = view.standings(example.season)
+    standings = championship_points(view, example.season)
     if standings.empty:
-        standings = view.standings(example.season - 1)
+        standings = championship_points(view, example.season - 1)
     order = {driver: position for position, driver in enumerate(standings.index, start=1)}
     return np.array([order.get(driver, np.nan) for driver in example.driver_ids], dtype=float)
 

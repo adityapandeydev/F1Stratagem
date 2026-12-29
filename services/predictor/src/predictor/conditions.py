@@ -48,7 +48,8 @@ def sharpened(position_probs, by):
 def version(forecast, condition):
     """`forecast` of a race as its version for `condition`. The dry version keeps every
     entrant's retirement chances; its win, points and outside-points chances and its
-    expected points follow the places."""
+    expected points follow the places. A retirement chance is lowered only where the win
+    chance leaves less than that, and nobody's points chance is above that of a paying place."""
     by = strength(forecast.event_key, forecast.cutoff_label) if condition == "dry" else 0.0
     if not by or forecast.session_type != "R":
         return forecast
@@ -60,16 +61,16 @@ def version(forecast, condition):
         paying = min(points_positions(season, "R"), before.shape[1])
         ratio = lambda a, b: after[:, a:b].sum(axis=1) / np.maximum(before[:, a:b].sum(axis=1), 1e-300)
         win, scoring, outside = after[:, 0], outcomes[:, 1] * ratio(1, paying), outcomes[:, 2] * ratio(paying, None)
-        retired = outcomes[:, 3:].sum(axis=1)
-        kept = np.minimum(retired, (1 - win) / 2)           # below the retirement chance only for a near-certain winner
-        share = (1 - kept - win) / np.maximum(scoring + outside, 1e-300)
-        outcomes = np.column_stack([win, scoring * share, outside * share,
+        retired, finished = outcomes[:, 3:].sum(axis=1), outcomes[:, 1:3].sum(axis=1)
+        # a tenth of what is left (at most) stays for finishing without winning, so no outcome becomes impossible
+        kept = np.minimum(retired, 1 - win - np.minimum(finished, 1 - win) / 10)
+        rest, placed = 1 - win - kept, after[:, 1:paying].sum(axis=1)
+        other = np.minimum(rest * scoring / np.maximum(scoring + outside, 1e-300), placed)
+        outcomes = np.column_stack([win, other, rest - other,
                                     outcomes[:, 3:] * (kept / np.maximum(retired, 1e-300))[:, None]])
-    if points is not None:
-        table = np.zeros(before.shape[1])
-        paid = points_table(season, "R")[:len(table)]
-        table[:len(paid)] = paid
-        points = points * (after @ table) / np.maximum(before @ table, 1e-300)
+        if points is not None:
+            paid = np.asarray(points_table(season, "R")[:paying], dtype=float)
+            points = paid[0] * win + after[:, 1:paying] @ paid[1:] * other / np.maximum(placed, 1e-300)
     out = replace(forecast, position_probs=after, outcome_probs=outcomes, expected_points=points,
                   metadata={**(forecast.metadata or {}), "dry_strength": by})
     out.check()
