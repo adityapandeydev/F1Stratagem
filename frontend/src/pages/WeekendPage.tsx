@@ -5,13 +5,12 @@ import { useApi } from '../api/useApi'
 import { Hold } from '../motion/Hold'
 import { useTitle } from '../ui/title'
 import { sessionOver, useNextWeekend } from '../weekend/calendar'
-import { comingWeekend, Hero, seasonOpening, type Clock } from '../weekend/Hero'
+import { comingWeekend, Hero, type Clock } from '../weekend/Hero'
 import { isCurrent, isLive, useLive, useNow, useWeekendSoFar } from '../weekend/live'
 import { PoleForecast, RaceForecast, useForecast, useTitleChances } from '../weekend/Forecasts'
 import { TitleForecast } from '../weekend/TitleForecast'
 import { raceDay, RaceHead, Sessions, Stakes, TrackFacts } from '../weekend/RaceWeek'
 import { useRains } from '../weekend/rain'
-import { SEASON_OPENING } from '../weekend/seasonOpening'
 import { shadesOf } from '../weekend/shades'
 import { Stage } from '../weekend/Stage'
 
@@ -64,8 +63,7 @@ export function WeekendPage() {
       </>}
     </div>)
   }
-  // nothing published yet: the season opening as announced
-  const coming = next ? comingWeekend(next) : next === null && Date.parse(SEASON_OPENING.start_utc) > now ? seasonOpening() : null
+  const coming = next ? comingWeekend(next) : null
   const made = near && !!forecast?.race.some(m => m.state === 'made')
   return page('before', coming ? <><Hero coming={coming} next={next ?? undefined} rains={rains} clock={clock} setClock={setClock}/>
     {made && <div className="mt-[clamp(28px,3.4vw,52px)] gap-[clamp(16px,1.5vw,22px)] grid grid-cols-[minmax(0,1fr)]">{outlook(new Map())}</div>}</>

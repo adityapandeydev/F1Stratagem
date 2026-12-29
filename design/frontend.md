@@ -193,8 +193,7 @@ The page follows the state of the weekend:
 
 | State | Page |
 |---|---|
-| Season opening announced, no session times yet | The Grand Prix, its dates, the countdown in days and its circuit |
-| Between two race weekends | The same with the first session's time and an exact countdown; every session with its time and its chance of rain, in the reader's time or the track's. From three days before it, once the first forecast is made, the forecasts, the track and what the race can change stand below |
+| Between two race weekends | The Grand Prix, its dates and its circuit, with the first session's time and the countdown to it; every session with its time and its chance of rain, in the reader's time or the track's. From three days before it, once the first forecast is made, the forecasts, the track and what the race can change stand below |
 | From the end of the countdown to the end of the race | The live stage, every session, the forecasts, what this track does to a race and what the race can change in the championship |
 | A session's time has come and it has not begun | The same, with the session "about to start" |
 | The feed has been silent for two minutes | "No signal since" with the time of its last message; the clock and the last positions stay |

@@ -12,7 +12,6 @@ import { CircuitLight } from './CircuitLight'
 import { useNow } from './live'
 import { RainDrawing, RainFigure } from './RainDrawing'
 import { rainSource, type Rains } from './rain'
-import { SEASON_OPENING } from './seasonOpening'
 
 export const CLOCKS = ['Your time', 'Track time'] as const
 export type Clock = typeof CLOCKS[number]
@@ -43,10 +42,6 @@ export function comingWeekend({ weekend: w, rounds, season }: NextWeekend): Comi
     name: w.name, days: weekendDays(...trackDays(w)), circuit: w.circuit.id,
     event: w.round ? `${season}-${String(w.round).padStart(2, '0')}` : undefined, at: weekendStart(w), first: first === 'Practice 1' ? 'First practice' : first }
 }
-
-/** The next season's first weekend as announced, while its session times are not out. */
-export const seasonOpening = (): Coming => ({ eyebrow: `Round 1 · ${SEASON_OPENING.circuit} · ${SEASON_OPENING.place} · ${SEASON_OPENING.season}`, name: SEASON_OPENING.name,
-  days: SEASON_OPENING.days, circuit: SEASON_OPENING.circuit_id, at: Date.parse(SEASON_OPENING.start_utc) })
 
 /** The page between two race weekends: the next Grand Prix, its countdown and its circuit; once its times are out also every
  *  session with its time and its chance of rain. */
