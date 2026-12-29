@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '../api/client'
 import { Card } from '../ui/Card'
-import { Action, Actions } from './Actions'
+import { Action, Actions, Confirm } from './Actions'
 import { control, statusName, type Job } from './controlApi'
 import { WeekendActions } from './WeekendActions'
 import { YearActions } from './YearActions'
@@ -60,6 +60,7 @@ function Log({ id }: { id: number }) {
 }
 
 function JobRow({ j, open, toggle }: { j: Job; open: boolean; toggle: () => void }) {
+  const [stopping, setStopping] = useState(false), stop = () => { control.cancel(j.id).catch(() => {}) }
   const t = tone(j.status), p = j.progress, args = Object.entries(j.args ?? {}).map(([k, v]) => `${k} ${v}`).join(', ')
   return <li className="py-2.5 gap-x-5 gap-y-1.5 border-t border-t-line grid items-center grid-cols-[minmax(0,1.3fr)_110px_minmax(0,1.5fr)_110px_90px_auto] upto-900:grid-cols-[minmax(0,1fr)_auto]">
     <div className="min-w-0"><b className="block text-[13.5px] font-semibold">{label[j.command] ?? j.command}</b>
@@ -72,7 +73,8 @@ function JobRow({ j, open, toggle }: { j: Job; open: boolean; toggle: () => void
     <span className="text-muted text-[12.5px] tabular-nums upto-900:hidden">{took(j)}</span>
     <small className="min-[901px]:hidden text-muted text-[12px] tabular-nums">{when(j.started_at ?? j.requested_at)}{j.started_at && ` · ${took(j)}`}</small>
     <span className="gap-2 flex justify-end min-w-34">
-      {(j.status === 'queued' || j.status === 'running') && <button type="button" className={smallBtn} onClick={() => control.cancel(j.id).catch(() => {})}>Cancel</button>}
+      {(j.status === 'queued' || j.status === 'running') && <button type="button" className={smallBtn} onClick={() => j.status === 'running' ? setStopping(true) : stop()}>Cancel</button>}
+      {stopping && <Confirm title={`Stop ${label[j.command] ?? j.command}?`} text={`It has run for ${took(j)}. Stopped, it has to be started again.`} yes="Stop it" onYes={stop} onClose={() => setStopping(false)}/>}
       <button type="button" className={smallBtn} aria-expanded={open} onClick={toggle}>{open ? 'Close' : 'Log'}</button></span>
     {open && <Log id={j.id}/>}
   </li>
@@ -106,7 +108,7 @@ export function JobsControl() {
       <div className="gap-5 grid min-w-0 content-start">
         <WeekendActions run={run}/>
         <Actions eyebrow="Analysis" title="The site's figures">
-          <Action name="Run the analysis" start={() => run('analysis.generate', cloud ? { cloud: 'yes' } : {})}
+          <Action name="Run the analysis" ask={`Computes every figure whose data or method changed and replaces it on the site. After a large change this takes hours.${cloud ? ' Then the database in the cloud is overwritten with this one.' : ''}`} start={() => run('analysis.generate', cloud ? { cloud: 'yes' } : {})}
             does={<>Every figure whose data changed.<label className="mt-1 gap-2 flex items-center"><input type="checkbox" checked={cloud} onChange={e => setCloud(e.target.checked)}/>Also copy the database to the cloud</label></>}/>
           <Action name="Standings check" does="The computed standings against the results source." start={() => run('analysis.standings-check', {})}/>
         </Actions>

@@ -39,9 +39,9 @@ export function WeekendActions({ run }: { run: (command: string, args: Record<st
     <span className="is-season"><ChampionshipPicker docked={false} label="Season" caption={String(season)} value={String(season)} options={calendars.map(c => ({ id: String(c.season), label: String(c.season) }))} onChange={k => setPicked({ season: Number(k) })}/></span>
     <ChampionshipPicker docked={false} label="Weekend" caption={`Round ${w.round}`} value={String(w.round)} options={weekends.map(x => ({ id: String(x.round), label: shortName(x.name), detail: `R${x.round}` }))} onChange={k => setPicked({ season, round: Number(k) })}/>
   </div>}>
-    <Action name="Forecasts" does="Every qualifying and race forecast that is due now, then on the site." closed={old || early || (now >= race && 'The race has started: its forecasts are closed.')} start={go('predictor.capture')}/>
-    <Action name="Score the forecasts" does="Compares them with the result, then the new title chances." closed={old || unrun} start={go('predictor.score')}/>
+    <Action name="Forecasts" ask={`Makes every forecast of the ${shortName(w.name)} that is due and puts it on the site. A forecast that is made stays on record. This can take hours.`} does="Every qualifying and race forecast that is due now, then on the site." closed={old || early || (now >= race && 'The race has started: its forecasts are closed.')} start={go('predictor.capture')}/>
+    <Action name="Score the forecasts" ask={`Scores the forecasts of the ${shortName(w.name)} against the result as it is now, then works out the title chances. This can take hours.`} does="Compares them with the result, then the new title chances." closed={old || unrun} start={go('predictor.score')}/>
     <Action name="Title chances" does="From the standings as they are and every race left." closed={old || early} start={go('predictor.titles')}/>
-    <Action name="Download the data" does="This weekend and the one before it, then the analysis." closed={now < weekendStart(w) && `From the first session on, ${day(weekendStart(w))}.`} start={go('f1data.race-download')}/>
+    <Action name="Download the data" ask={`Downloads the ${shortName(w.name)} and the weekend before it, then computes every figure that changed. This can take hours.`} does="This weekend and the one before it, then the analysis." closed={now < weekendStart(w) && `From the first session on, ${day(weekendStart(w))}.`} start={go('f1data.race-download')}/>
   </Actions>
 }
