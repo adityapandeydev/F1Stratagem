@@ -15,7 +15,7 @@
 //! The usual losses were measured on 2019, 2021 (cars up to 2021) and 2023, 2025 (cars from 2022), against the pace in clear air of the
 //! same drivers in the same races. They are the same for every car. Only the race's own laps say how quick a car is.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use nalgebra::{DMatrix, DVector};
 
@@ -433,6 +433,8 @@ pub fn driver_paces(race: &[Lap], clear: &[ClearLap], wear: bool, rates: Option<
         })
         .collect();
     let one = 100.0 / fit.base; // % of a lap per second
+    // the clear laps behind the figure: those the fit kept, not every lap driven in clear air
+    let kept: HashSet<(&str, u32)> = clear.iter().map(|c| (c.driver.as_str(), c.lap)).collect();
     let together = TogetherFit::new(&rows, fit.sigma, fit.base, usual, wear);
     let drivers: BTreeSet<&str> = rows.iter().map(|r| r.driver.as_str()).collect();
     let mut out = vec![];
@@ -514,7 +516,7 @@ pub fn driver_paces(race: &[Lap], clear: &[ClearLap], wear: bool, rates: Option<
             gap_s: middle * scale,
             range_s: [lo * scale, hi * scale],
             half_pct: (hi - lo) / 2.0,
-            clear: rows.iter().filter(|r| r.driver == driver && r.kind == Kind::Clear && own.is_some()).map(|r| r.index).collect(),
+            clear: rows.iter().filter(|r| r.driver == driver && r.kind == Kind::Clear && own.is_some() && kept.contains(&(driver, r.lap))).map(|r| r.index).collect(),
             traffic: placed.iter().map(|p| p.2.index).collect(),
             grid: grid.iter().map(|g| g * scale).collect(),
             density,
@@ -570,6 +572,17 @@ mod tests {
         let [lo, hi] = stuck.interval_pct.unwrap();
         assert!(lo < stuck.gap_pct && stuck.gap_pct < hi && stuck.gap_pct.abs() < 0.6, "{stuck:?}");
         assert!(crate::pace::race_pace(&laps, &crate::pace::Recipe::standard(), 0, 1).unwrap().drivers.iter().all(|d| d.driver != "D12"));
+    }
+
+    #[test]
+    fn a_clear_lap_the_fit_threw_out_is_not_counted() {
+        let laps = race(0.0);
+        let all: Vec<ClearLap> = mark(&laps).iter().filter(|m| m.kind == Kind::Clear).map(|m| &laps[m.index])
+            .map(|l| ClearLap { driver: l.driver.clone(), compound: l.compound.clone().unwrap(), age: l.tyre_life.unwrap(), lap: l.lap_number, time: l.lap_time.unwrap() }).collect();
+        let count = |clear: &[ClearLap]| driver_paces(&laps, clear, true, None, usual(2024)).unwrap().iter().find(|p| p.driver == "D05").unwrap().clear.len();
+        let gone = all.iter().position(|l| l.driver == "D05").unwrap();
+        let kept: Vec<ClearLap> = all.iter().enumerate().filter(|(i, _)| *i != gone).map(|x| x.1.clone()).collect();
+        assert_eq!((count(&all), count(&kept)), (all.iter().filter(|l| l.driver == "D05").count(), count(&all) - 1));
     }
 
     #[test]

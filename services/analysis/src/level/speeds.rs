@@ -143,6 +143,11 @@ fn curve(x: f64) -> f64 {
 }
 
 impl Session {
+    /// Whether the skill of season `y` hears it: enough drivers, and not a lap driven with race fuel.
+    pub fn heard(&self, y: i64) -> bool {
+        self.drivers.len() >= FEWEST && !(self.source == Source::Lap && crate::champions::weak("qualifying", y))
+    }
+
     /// Every two teammates: (first, second, the second's gap to the first).
     pub fn pairs(&self) -> impl Iterator<Item = (&Measured, &Measured, f64)> {
         self.drivers.iter().enumerate().flat_map(move |(i, a)| {
@@ -166,50 +171,28 @@ impl Session {
     }
 }
 
-/// The seasons that say what is usual in season `y`: the three before it; the first three share theirs.
-fn before(first: i64, y: i64) -> std::ops::RangeInclusive<i64> {
-    if y > first + 2 { y - 3..=y - 1 } else { first..=first + 2 }
-}
-
-/// The last season whose speeds a season uses: the first three of a source share theirs.
-pub fn reads(y: i64) -> i64 {
-    [1950, LAP_TIMES].into_iter().find(|f| (*f..*f + 2).contains(&y)).map_or(y, |f| f + 2)
-}
-
-/// The usual gap between two teammates (%) of one source in season `y`.
-pub fn usual(years: &Years, source: Source, y: i64) -> Result<f64> {
-    let source = match source {
-        Source::WetLap => Source::Lap,
-        Source::WetRace => Source::Laps,
-        s => s,
+/// The usual gap between two teammates (%) of one source in season `y`: the median of the three seasons before it. A source's first three
+/// seasons have no three before them and take a fixed start, so that no later season says anything about an earlier one.
+pub fn usual(years: &Years, source: Source, y: i64) -> f64 {
+    let (source, first, start) = match source {
+        Source::Lap | Source::WetLap => (Source::Lap, 1950, 1.6),
+        Source::Finish => (Source::Finish, 1950, 1.2),
+        Source::Laps | Source::WetRace => (Source::Laps, LAP_TIMES, 0.54),
     };
     let of = |z: i64| -> Vec<f64> {
         years.get(&z).into_iter().flat_map(|x| &x.sessions).filter(|s| s.source == source).flat_map(|s| s.pairs().map(|p| p.2.abs())).collect()
     };
-    let first = *years.keys().find(|z| !of(**z).is_empty()).with_context(|| format!("no gaps between teammates: {}", source.name()))?;
     // with too few gaps in those seasons, what was usual before
-    for z in (first..=y).rev() {
-        let v: Vec<f64> = before(first, z).flat_map(of).collect();
-        if v.len() >= ENOUGH_GAPS || z == first {
-            return Ok(median(v));
-        }
-    }
-    Ok(median(before(first, first).flat_map(of).collect()))
+    (first + 3..=y).rev().map(|z| (z - 3..z).flat_map(of).collect::<Vec<f64>>()).find(|v| v.len() >= ENOUGH_GAPS).map_or(start, median)
 }
 
-/// One season as a use hears it, from the speeds of the seasons up to [`reads`].
-pub fn hear(years: &Years, y: i64, how: &Hearing) -> Result<Heard> {
+/// One season as a use hears it, from its speeds and those of the seasons before.
+pub fn hear(years: &Years, y: i64, how: &Hearing) -> Heard {
     let mut out = Heard::default();
-    let Some(year) = years.get(&y) else { return Ok(out) };
+    let Some(year) = years.get(&y) else { return out };
     let mut ruler: HashMap<Source, f64> = HashMap::new();
-    for s in &year.sessions {
-        if s.source == Source::Lap && crate::champions::weak("qualifying", y) {
-            continue;
-        }
-        let u = match ruler.get(&s.source) {
-            Some(u) => *u,
-            None => *ruler.entry(s.source).or_insert(usual(years, s.source, y)?),
-        };
+    for s in year.sessions.iter().filter(|s| s.heard(y)) {
+        let u = *ruler.entry(s.source).or_insert_with(|| usual(years, s.source, y));
         let (one, k, pt) = (s.source.one_lap(), usize::from(!s.source.one_lap()), how.points(s.source));
         let speeds = if matches!(s.source, Source::WetLap | Source::WetRace) {
             s.drivers.iter().map(|x| Speed { driver: x.driver.clone(), points: -pt * x.gap / u, own: (pt * WET[k]).powi(2), shared: OPEN * OPEN }).collect()
@@ -224,7 +207,7 @@ pub fn hear(years: &Years, y: i64, how: &Hearing) -> Result<Heard> {
         };
         out.at.entry(s.event.clone()).or_default().push((one, speeds));
     }
-    Ok(out)
+    out
 }
 
 /// Average laps of the races before 1996, from the finish: time and laps. Who was lapped is stopped by the flag about half a lap further
@@ -346,11 +329,11 @@ fn named(tx: &mut Transaction, target: &Target, kind: &str) -> Result<BTreeMap<S
     Ok(output_ids(tx, kind, &fps)?.into_iter().collect())
 }
 
-/// Races from 2018: the published race pace of every counted race.
+/// Races from 2018: the published race pace of every counted race that measured its own tyre wear.
 fn full_laps(tx: &mut Transaction, ids: &[i64]) -> Result<Vec<Session>> {
     let mut out: BTreeMap<String, Session> = BTreeMap::new();
     for r in tx.query("select d.event_key, d.driver_id, d.team_id, d.gap_pct from analysis.race_pace_drivers d join analysis.race_pace p on p.output_id = d.output_id
-                       and p.session_id = d.session_id where d.output_id = any($1) and p.counted and d.driver_id is not null and d.team_id is not null
+                       and p.session_id = d.session_id where d.output_id = any($1) and p.counted and p.historical_wear is null and d.driver_id is not null and d.team_id is not null
                        and d.gap_pct is not null order by d.event_key, d.driver_id", &[&ids])? {
         let event: String = r.get(0);
         out.entry(event.clone()).or_insert(Session { event, source: Source::Laps, drivers: vec![] })
@@ -534,6 +517,37 @@ impl Stored {
 mod tests {
     use super::*;
     use crate::all_time::contests::Entry;
+
+    /// Seasons with one race each, two teammates `gap` apart in it.
+    fn seasons(gaps: &[(i64, Source, f64)]) -> Years {
+        let mut out = Years::new();
+        for &(y, source, gap) in gaps {
+            let mut year = out.get(&y).map(|x: &Arc<Year>| Year::clone(x)).unwrap_or_default();
+            year.sessions.extend((1..=5).map(|k| Session { event: format!("{y}-{k:02}"), source, drivers: [("a", 0.0), ("b", gap)]
+                .map(|(d, gap)| Measured { driver: d.into(), team: "t".into(), entrant: String::new(), gap }).into() }));
+            out.insert(y, Arc::new(year));
+        }
+        out
+    }
+
+    #[test]
+    fn a_later_season_never_changes_what_was_usual() {
+        for (source, first) in [(Source::Lap, 1950), (Source::Finish, 1950), (Source::Laps, LAP_TIMES)] {
+            let with = |last: f64| seasons(&(first..first + 6).map(|y| (y, source, if y == first + 5 { last } else { 0.1 * (y - first + 1) as f64 })).collect::<Vec<_>>());
+            for y in first..first + 6 {
+                assert_eq!(usual(&with(0.6), source, y), usual(&with(9.0), source, y), "{} {y}", source.name());
+                let known: Years = with(0.6).into_iter().filter(|x| x.0 < y).collect();
+                assert_eq!(usual(&with(0.6), source, y), usual(&known, source, y), "nothing of the season itself or later");
+            }
+            assert!((usual(&with(0.6), source, first + 3) - 0.2).abs() < 1e-12, "the median of the three before");
+        }
+    }
+
+    #[test]
+    fn a_session_of_a_few_drivers_is_not_heard() {
+        let y = seasons(&[(2010, Source::Laps, 0.3)]);
+        assert!(!y[&2010].sessions[0].heard(2010) && hear(&y, 2010, &Hearing { own: [1.0; 3], finish: 1.0, tail: 0.0 }).at.is_empty());
+    }
 
     #[test]
     fn a_lapped_car_counts_half_a_lap_more() {

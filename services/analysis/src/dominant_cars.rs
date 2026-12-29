@@ -356,7 +356,7 @@ impl Product for DominantCars {
             let shifts = Shifts::new(y, &known);
             for (name, of, source) in &pace {
                 let Some(p) = of.get(&y).filter(|p| !p.team.is_empty() && !champions::weak(name, y)) else { continue };
-                let mates = speeds::usual(&years, *source, y)?;
+                let mates = speeds::usual(&years, *source, y);
                 let Some(x) = part(name, y, p, mates, spread, &shifts) else { continue };
                 let (keys, cars) = if x.driven { (&p.team_events, &p.team) } else { (&p.events, &p.car) };
                 weekends.push((x.race, keys.iter().zip(cars).map(|(e, c)| {

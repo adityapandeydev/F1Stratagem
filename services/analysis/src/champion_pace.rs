@@ -208,7 +208,7 @@ pub fn from_speeds(data: &DataVersions, tx: &mut Transaction, source: Source, fr
             }
             let wet = year.wet.get(&s.event).map_or(0.0, |w| w[usize::from(kind == Kind::Lap)]);
             let known = data.skills.weekend(data, tx, &s.event)?;
-            out.push(&s.event, y, team, cars(s, kind, &known, wet, skill::scatter(&years, kind, y)?)?);
+            out.push(&s.event, y, team, cars(s, kind, &known, wet, skill::scatter(&years, kind, y))?);
         }
     }
     Ok(out.finish())

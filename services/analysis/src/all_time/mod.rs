@@ -68,13 +68,13 @@ struct Change {
 }
 
 /// Rates every contest in turn, season by season. `heard`: the speeds of a season.
-fn rate(contests: &[Contest], heard: &dyn Fn(i64) -> Result<Heard>) -> Result<Vec<Change>> {
+fn rate(contests: &[Contest], heard: &dyn Fn(i64) -> Heard) -> Result<Vec<Change>> {
     let judge = Judge::new(contests);
     let mut carry = Carry::new(SETTINGS);
     let (mut out, mut from) = (vec![], 0);
     for of in contests.chunk_by(|a, b| a.season == b.season) {
         let year = of[0].season;
-        for c in level::season(&mut carry, year, of, &heard(year)?, Some((&judge, from)), &mut |_, _| Ok(()), None)? {
+        for c in level::season(&mut carry, year, of, &heard(year), Some((&judge, from)), &mut |_, _| Ok(()), None)? {
             let x = &of[c.contest].field[c.at];
             out.push(Change { contest: from + c.contest, driver: x.driver.clone(), team: x.team.clone(), end: x.end, rating: AVERAGE + c.level, sd: c.sd, change: c.change,
                 to_learn: c.to_learn });
@@ -217,7 +217,7 @@ mod tests {
 
     /// Without measured speeds.
     fn rated(h: &[Contest]) -> Vec<Change> {
-        rate(h, &|_| Ok(Heard::default())).unwrap()
+        rate(h, &|_| Heard::default()).unwrap()
     }
 
     /// Six seasons of ten races: the first driver of every team is ahead, team A is quickest, now and then the order changes.

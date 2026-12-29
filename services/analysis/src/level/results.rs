@@ -33,6 +33,8 @@ const GAP_FIELD: f64 = 0.326;
 const BACK: f64 = 50.0;
 /// The most a weekend can move a newcomer, and for how many races.
 const NEWCOMER_LIMIT: f64 = 60.0;
+/// The usual gap at the flag of the first three seasons, (field, teammates), in % of the race.
+const FIRST_GAPS: (f64, f64) = (5.2, 2.4);
 const NEWCOMER_RACES: usize = 5;
 /// Qualifying counts with this many drivers in it.
 const QUALIFIED: usize = 6;
@@ -63,7 +65,8 @@ fn same_car(a: &Entry, b: &Entry) -> bool {
     a.team == b.team && a.entrant == b.entrant
 }
 
-/// The usual gap of a season, (field, teammates): the median of the three seasons before; the first three seasons share theirs.
+/// The usual gap of a season, (field, teammates): the median of the three seasons before; the first three seasons take a fixed start, so
+/// that no later season says anything about an earlier one.
 fn usual_gaps(contests: &[Contest], gaps: &[Option<M>]) -> BTreeMap<i64, (f64, f64)> {
     let mut by: BTreeMap<i64, (Vec<f64>, Vec<f64>)> = BTreeMap::new();
     for (c, g) in contests.iter().zip(gaps) {
@@ -79,8 +82,10 @@ fn usual_gaps(contests: &[Contest], gaps: &[Option<M>]) -> BTreeMap<i64, (f64, f
     }
     let first = by.keys().next().copied().unwrap_or(0);
     by.keys().map(|&y| {
-        let span = if y > first + 2 { y - 3..=y - 1 } else { first..=first + 2 };
-        let of = |mates: bool| median(by.range(span.clone()).flat_map(|(_, v)| if mates { &v.1 } else { &v.0 }).copied().collect());
+        if y <= first + 2 {
+            return (y, FIRST_GAPS);
+        }
+        let of = |mates: bool| median(by.range(y - 3..y).flat_map(|(_, v)| if mates { &v.1 } else { &v.0 }).copied().collect());
         (y, (of(false), of(true)))
     }).collect()
 }

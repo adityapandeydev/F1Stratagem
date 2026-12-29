@@ -53,16 +53,15 @@ fn source(kind: Kind, y: i64) -> Source {
 }
 
 /// % of a lap for one point in season `y`: race, one lap.
-fn percent(years: &Years, y: i64) -> Result<[f64; 2]> {
-    let of = |k: Kind| -> Result<f64> { Ok(usual(years, source(k, y), y)? / HEARING.points(source(k, y))) };
-    Ok([of(Kind::Race)?, of(Kind::Lap)?])
+fn percent(years: &Years, y: i64) -> [f64; 2] {
+    [Kind::Race, Kind::Lap].map(|k| usual(years, source(k, y), y) / HEARING.points(source(k, y)))
 }
 
 /// The scatter of one driver's speed in season `y` (variance, % squared): what a gap between teammates varies by from one session to the
 /// next, beyond their skills.
-pub fn scatter(years: &Years, kind: Kind, y: i64) -> Result<f64> {
+pub fn scatter(years: &Years, kind: Kind, y: i64) -> f64 {
     let s = source(kind, y);
-    Ok((HEARING.own[s as usize] * usual(years, s, y)?).powi(2))
+    (HEARING.own[s as usize] * usual(years, s, y)).powi(2)
 }
 
 /// Who was compared with whom so far, in either session: one skill, so either ties two drivers together.
@@ -437,7 +436,7 @@ pub struct Skills {
 impl Skills {
     /// The inputs an output names to use the skills up to season `y`.
     pub fn inputs(&self, data: &DataVersions, y: i64) -> Result<Inputs> {
-        Ok(self.stored.prints(data)?.range(..=speeds::reads(y)).map(|(z, (fp, _))| (format!("{}/{z}", speeds::KIND), fp.clone())).collect())
+        Ok(self.stored.prints(data)?.range(..=y).map(|(z, (fp, _))| (format!("{}/{z}", speeds::KIND), fp.clone())).collect())
     }
 
     /// The seasons with speeds.
@@ -480,9 +479,9 @@ impl Skills {
     }
 
     fn make(&self, data: &DataVersions, tx: &mut Transaction, y: i64, before: Option<&Season>) -> Result<Season> {
-        let years = self.stored.years(data, tx, speeds::reads(y))?;
+        let years = self.stored.years(data, tx, y)?;
         let contests = self.contests(data, tx, y, &years)?;
-        let (heard, percent) = (hear(&years, y, &HEARING)?, percent(&years, y)?);
+        let (heard, percent) = (hear(&years, y, &HEARING), percent(&years, y));
         let start = before.map_or_else(|| [NEW_DRIVER_SD, NOTHING_ASSUMED].map(|sd| Carry::new(Settings { new_driver: sd, ..SETTINGS })), |b| b.carry.clone());
         let rest = Arc::new(Rest { carry: start.clone(), percent });
         let mut links = before.map(|b| b.links.clone()).unwrap_or_default();
@@ -527,7 +526,7 @@ impl Skills {
     }
 
     pub fn years(&self, data: &DataVersions, tx: &mut Transaction, y: i64) -> Result<Years> {
-        self.stored.years(data, tx, speeds::reads(y))
+        self.stored.years(data, tx, y)
     }
 
     /// A season's steps, to look back on.
@@ -535,17 +534,17 @@ impl Skills {
         let first = *self.stored.prints(data)?.keys().next().context("no speeds")?;
         let mut carry = if y == first { Carry::new(SETTINGS) } else { self.season(data, tx, y - 1)?.carry[0].clone() };
         let mut steps = vec![];
-        season(&mut carry, y, contests, &hear(years, y, &HEARING)?, None, &mut |_, _| Ok(()), Some(&mut steps))?;
+        season(&mut carry, y, contests, &hear(years, y, &HEARING), None, &mut |_, _| Ok(()), Some(&mut steps))?;
         Ok(steps)
     }
 
     /// A season's drivers as known at its end (so far).
     pub fn then(&self, data: &DataVersions, tx: &mut Transaction, y: i64) -> Result<Arc<Then>> {
         self.then.get_or_make(&y, || {
-            let years = self.stored.years(data, tx, speeds::reads(y))?;
+            let years = self.stored.years(data, tx, y)?;
             let contests = self.contests(data, tx, y, &years)?;
             let steps = self.steps(data, tx, y, &contests, &years)?;
-            Ok(then(&steps, &contests, percent(&years, y)?, None)?.with_context(|| format!("no race in {y} yet"))?.0)
+            Ok(then(&steps, &contests, percent(&years, y), None)?.with_context(|| format!("no race in {y} yet"))?.0)
         })
     }
 
@@ -553,7 +552,7 @@ impl Skills {
     pub fn career(&self, data: &DataVersions, tx: &mut Transaction, last: i64) -> Result<Arc<Career>> {
         let end = self.season(data, tx, last)?;
         self.career.get_or_make(&last, || {
-            let years = self.stored.years(data, tx, speeds::reads(last))?;
+            let years = self.stored.years(data, tx, last)?;
             let mut out = Career { seasons: BTreeMap::new(), then: BTreeMap::new(), first: BTreeMap::new(), together: M::zeros(0, 0), rain: BTreeMap::new(),
                 percent: BTreeMap::new(), links: BTreeMap::new() };
             let mut rng = Normals::new(&format!("skills/career/{last}"));
@@ -564,7 +563,7 @@ impl Skills {
             for y in (first..=last).rev() {
                 let contests = self.contests(data, tx, y, &years)?;
                 let mut steps = self.steps(data, tx, y, &contests, &years)?;
-                let by = percent(&years, y)?;
+                let by = percent(&years, y);
                 if let Some((t, m, link)) = then(&steps, &contests, by, later.as_ref().filter(|_| y >= LAP_TIMES))? {
                     later = Some(link);
                     across.push((y, m));
@@ -613,10 +612,7 @@ impl Skills {
 
 /// Every two teammates a Grand Prix compared: session, both drivers, in the rain.
 fn compared(years: &Years, y: i64, event: &str, tell: &mut dyn FnMut(Kind, &str, &str, bool)) {
-    for s in years.get(&y).into_iter().flat_map(|x| &x.sessions).filter(|s| s.event == event) {
-        if s.source == Source::Lap && crate::champions::weak("qualifying", y) {
-            continue;
-        }
+    for s in years.get(&y).into_iter().flat_map(|x| &x.sessions).filter(|s| s.event == event && s.heard(y)) {
         let kind = if matches!(s.source, Source::Lap | Source::WetLap) { Kind::Lap } else { Kind::Race };
         let wet = matches!(s.source, Source::WetLap | Source::WetRace) || s.source == Source::Laps && years[&y].wet.get(event).is_some_and(|w| w[0] > 0.5);
         for (a, b, _) in s.pairs() {

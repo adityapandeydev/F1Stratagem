@@ -41,9 +41,10 @@ measured lap. A session counts from five drivers on.
 |---|---|---|---|
 | **One lap** | Best time of the weekend | Best qualifying lap, [moved to the final part](qualifying-pace.md#car-only-qualifying-pace) | the same |
 | **Race** | Average lap from the finish | Lap times and stop laps | [Race pace](team-race-pace.md) |
-| **In the rain** | the same | Gap between teammates only | the same |
+| **In the rain** | the same | Gap between teammates only | One lap: gap between teammates only. Race: the same as in the dry |
 
-- **One lap** uses the dry session with the most teams measured. 2003 to 2005 is not used: the lap was driven with the fuel for the race
+- **One lap** uses the session with the most teams measured, a dry one or, before 2018, one whose weather is not certain from the records. Gaps in those
+  lie as close to what the skill expects as gaps in the dry, so they count the same. 2003 to 2005 is not used: the lap was driven with the fuel for the race
   on board, in running order. For those seasons the skill comes from the race.
 - **Average lap from the finish**: the race time over the laps. A lapped car is stopped by the flag about half a lap further than
   counted, so half a lap is added.
@@ -51,7 +52,10 @@ measured lap. A session counts from five drivers on.
   driven within 2 seconds of another car. The fit is that of the [race pace](team-race-pace.md#the-fit) without the tyre compounds, which
   those seasons do not record.
 - **In the rain** a gap says as much of the track at that minute as of the car, so from 1996 only the gap between two teammates counts, up
-  to 4 %.
+  to 4 %. A race from 2018 on is the exception: its laps are compared tyre by tyre and lap by lap, so every car counts. Measured: the skill then
+  foretells later gaps slightly better than with the teammates alone.
+- **Borrowed tyre wear.** A race that takes its [tyre wear](team-race-pace.md) from an earlier race on the same layout has a race pace on the site, but does not count for the
+  skill.
 
 How wet each Grand Prix was, $\omega$ from 0 to 1, comes from the tyres used since 2018 and from the reviewed conditions of every race since
 1950 before that.
@@ -60,7 +64,8 @@ How wet each Grand Prix was, $\omega$ from 0 to 1, comes from the tyres used sin
 
 Fields were once much wider than today: 0.3 % of a lap says little in 1955 and a lot in 2025. Every gap is therefore divided by the
 **usual gap between two teammates** $u$, the median of the three seasons before. Teammates share a car in every year, so the gap between
-them means the same in every year. Seasons before and not after, so that nothing later enters.
+them means the same in every year. Seasons before and not after, so that nothing later enters. The first three seasons of a kind of speed have no three
+before them and take a fixed start: 1.6 % on one lap and 1.2 % from the finish in 1950 to 1952, 0.54 % from lap times in 1996 to 1998.
 
 The levels are counted in **points**: 400 points more than an opponent in an equal car means beating them ten times out of eleven, the scale
 of the [all-time rating](all-time-rating.md). For driver $i$ in a car with the average gap $c$, in a session with the middle gap $m$:
@@ -324,6 +329,7 @@ the speeds of the next race, on one half of the seasons at a time.
 |---|---:|---|
 | Points of one usual gap: one lap, race | 269, 192 | measured on real duels between teammates |
 | A gap from the finish against one from lap times | 1.4 | measured: it shows about two thirds of the difference |
+| Usual gap in the first three seasons: one lap, finish, lap times | 1.6, 1.2, 0.54 % | about the size measured in those seasons |
 | How far apart cars are (SD), one lap extra | 257, 200 | measured from the speeds of all seasons |
 | How far apart drivers' one-lap extras are (SD) | 55 | measured |
 | The car's own weekend, one lap and race; shared by both | 0.74, 0.93; 0.6 | measured from two teammates' speeds |

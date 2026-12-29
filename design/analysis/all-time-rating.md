@@ -77,7 +77,8 @@ flowchart TB
    $\displaystyle \text{win} = 1 + \frac{k}{2}\left(\frac{2 g}{g + \bar g} - 1\right)$
 
    with $k = 0.365$ against a teammate and $0.326$ against the others. The usual gap changes nothing, a dead heat takes $k/2$ off, and however large a gap is, it never
-   adds more than $k/2$: a race won by a lap is not twenty wins.
+   adds more than $k/2$: a race won by a lap is not twenty wins. 1950 to 1952 have no three seasons before them and take a fixed usual gap: 2.4 % of the race
+   between teammates and 5.2 % between others, about the size measured then.
 4. **Hear the speeds.** One lap and race speed of the weekend, exactly as the skill does, but with more scatter (2.21 usual gaps on one lap and 2.97 in the race against
    1.10 and 1.23). A result and the speed behind it share the same good or bad day; heard at full weight that day would count twice.
 5. **Solve.** The levels of all drivers and cars that explain results and speeds best, given what was known before, are found together in five Newton steps. The
