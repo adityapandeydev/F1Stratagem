@@ -31,7 +31,7 @@ ROUTES = (("Q", "pre_weekend"), *(("Q", label) for label in EARLY), ("Q", "last"
 MODELS = {"Q": "champion", "R": "race_champion"}
 PLAN = "2026-12-24"          # what a route's slots are, by date: recorded with every forecast
 SEED_BATCHES = (3, 4, 5)
-RACE_DRAWS, RACE_FIT_DRAWS = 20000, 4000     # qualifying forecasts draw pace.DRAWS
+RACE_DRAWS, RACE_FIT_DRAWS = 20000, 5000     # qualifying forecasts draw pace.DRAWS
 
 
 @dataclass(frozen=True)

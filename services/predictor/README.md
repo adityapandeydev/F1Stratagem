@@ -91,7 +91,7 @@ f1data reference build      # the reference tables, after every change of the ar
 ```powershell
 predictor evaluate --session Q --cutoff last --models uniform champion --reference uniform
 predictor evaluate --session R --cutoff last --models qualifying race_champion --reference qualifying `
-    --seasons 2024 2025 --seed-batch 3 --fit-draws 4000 --draws 20000 --save-forecasts
+    --seasons 2024 2025 --seed-batch 3 --fit-draws 5000 --draws 20000 --save-forecasts
 predictor compare-batches --runs <run of batch 3> <run of batch 4> <run of batch 5> --reference qualifying
 predictor calibrate --run <run saved with --save-forecasts> --models race_champion
 ```
