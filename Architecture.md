@@ -189,7 +189,7 @@ flowchart TB
     qtimes --> speeds
     speeds --> skills["Driver skill<br/>before each weekend"]
     speeds --> season["Driver skill<br/>at the end of each season"]
-    speeds --> full["Driver skill<br/>over the whole career"]
+    speeds --> full["Driver skill<br/>of every season as known at its end,<br/>and over the whole career"]
     full --> eras["Fastest drivers,<br/>careers, rookies"]
     gaps --> pairs["Teammates, pairs,<br/>rookies"]
     skills --> carrace["Car-only race pace"]

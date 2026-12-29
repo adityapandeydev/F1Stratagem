@@ -1,7 +1,7 @@
 //! A finished season simulated again, lap by lap, from the pace measured in it, with other drivers in some seats.
 //!
 //! Everybody keeps the pace they were measured with. A changed seat gets the pace of the car without its drivers plus the new
-//! driver's skill, taken to carry over in full. The grid is simulated from qualifying pace and the real grid penalties; real
+//! driver's skill at that race, taken to carry over in full. The grid is simulated from qualifying pace and the real grid penalties; real
 //! breakdowns and disqualifications stay; accidents, safety cars and stops are drawn. Nothing is forecast.
 
 use std::collections::{BTreeSet, HashMap};
@@ -84,7 +84,8 @@ struct Skills {
     column: HashMap<(usize, String, Option<i64>), usize>,
     /// where the qualifying skills begin
     qualifying: usize,
-    mean: Vec<f64>,
+    /// per skill its figure at every race
+    by_race: Vec<Vec<f64>>,
     /// draw by draw, one column per skill
     deviation: Vec<f64>,
 }
@@ -94,7 +95,7 @@ impl Skills {
         let race = season.params.race.len();
         let size = race + season.params.qualifying.len();
         let mut cov = DMatrix::<f64>::zeros(size, size);
-        let (mut column, mut mean) = (HashMap::new(), vec![0.0; size]);
+        let (mut column, mut by_race) = (HashMap::new(), vec![vec![]; size]);
         for (k, kind) in KINDS.into_iter().enumerate() {
             let (offset, block) = (k * race, season.cov.get(kind));
             ensure!(block.len() == season.params.get(kind).len(), "one row of the covariance per skill");
@@ -106,7 +107,8 @@ impl Skills {
             }
             for (i, p) in season.params.get(kind).iter().enumerate() {
                 column.insert((k, p.driver.clone(), p.season), offset + i);
-                mean[offset + i] = p.mean_pct;
+                ensure!(p.by_race.len() == season.races.len(), "a skill of {} at every race", p.driver);
+                by_race[offset + i].clone_from(&p.by_race);
             }
         }
         for c in &season.together {
@@ -121,7 +123,7 @@ impl Skills {
         }
         let streams: Vec<Stream> = (0..size).map(|j| Stream::new(seed, For::Skill, 0, j as u64)).collect();
         let normal = DMatrix::from_fn(size, draws, |j, d| streams[j].normal(d));
-        Ok(Skills { draws, column, qualifying: race, mean, deviation: (root * normal).as_slice().to_vec() })
+        Ok(Skills { draws, column, qualifying: race, by_race, deviation: (root * normal).as_slice().to_vec() })
     }
 
     /// The skill of a driver in a season; without one the driver's wet adjustment.
@@ -130,11 +132,12 @@ impl Skills {
     }
 
     fn deviation(&self, draw: usize, at: usize) -> f64 {
-        self.deviation[draw * self.mean.len() + at]
+        self.deviation[draw * self.by_race.len() + at]
     }
 
-    fn value(&self, draw: usize, at: Option<usize>) -> f64 {
-        at.map_or(0.0, |at| self.mean[at] + self.deviation(draw, at))
+    /// `race`: its place in the season.
+    fn value(&self, draw: usize, at: Option<usize>, race: usize) -> f64 {
+        at.map_or(0.0, |at| self.by_race[at][race] + self.deviation(draw, at))
     }
 }
 
@@ -212,6 +215,7 @@ impl Replay {
     fn pace(&self, kind: Kind, measured: &MeasuredRace, round: usize, seats: &[Seat], skills: &Skills, seed: u64,
             own: &BTreeSet<&str>) -> Result<Vec<f64>> {
         let (n, spread) = (seats.len(), &self.season.spreads);
+        let at = self.season.races.iter().position(|r| r.event_key == measured.event_key).context("a race of the season")?;
         let mut out = vec![0.0; skills.draws * n];
         let (day_for, car_for) = match kind {
             Kind::Race => (For::RaceDay, For::RaceCar),
@@ -248,12 +252,12 @@ impl Replay {
             let (chassis, stand_in) = (Stream::new(seed, car_for, round, name(&seat.team)),
                                        Stream::new(seed, For::StandIn, round * 2 + kind as usize, who));
             for d in 0..skills.draws {
-                let without: f64 = car.raw_pct + car.noise_var.sqrt() * chassis.normal(d) + coef.iter().map(|&(at, c)| c * skills.deviation(d, at)).sum::<f64>();
+                let without: f64 = car.raw_pct + car.noise_var.sqrt() * chassis.normal(d) + coef.iter().map(|&(i, c)| c * skills.deviation(d, i)).sum::<f64>();
                 let driver = match skill {
-                    Some(at) => skills.value(d, Some(at)),
+                    Some(i) => skills.value(d, Some(i), at),
                     None => STAND_IN.get(kind) * stand_in.normal(d),
                 };
-                out[d * n + i] = without + driver + car.wet_share * skills.value(d, wet) + form * day.normal(d);
+                out[d * n + i] = without + driver + car.wet_share * skills.value(d, wet, at) + form * day.normal(d);
             }
         }
         Ok(out)

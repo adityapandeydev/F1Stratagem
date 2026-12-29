@@ -19,7 +19,8 @@ flowchart LR
     skill --> carpace --> season["Season figure of every car"] --> champ["Champions and their cars"]
     season --> odds["Title chances"]
     times --> whole["Driver skill<br/>over the whole career"] --> fastest["Fastest drivers"]
-    whole --> careers["Careers"]
+    times --> then["Driver skill<br/>of each season as known at its end"] --> careers["Careers"]
+    then --> odds
     gaps["Teammate gaps"] --> steps["How far apart<br/>drivers were"]
     gaps --> pairs["Teammate pairs"]
 ```
@@ -66,7 +67,7 @@ For every title from 1996, the first season with race pace: the chance that the 
 with every rival, every car and the champion's teammate as they were.
 
 A driver's pace in a season, in % of lap time behind, with the car's gap $c$ and the driver's skill $s$ in qualifying ($q$) and in the
-race ($r$):
+race ($r$), both as known at the end of that season ([driver skills](driver-skills.md#the-skill)):
 
 ```math
 p = \frac{(c_q + s_q) + (c_r + s_r)}{2}
@@ -125,12 +126,12 @@ On one lap it was about 0.8 % in the fifties and is 0.22 % since 2018. The 80 % 
 
 ### Speed and steps
 
-A driver's season is the [driver skill](driver-skills.md) as the whole career shows it, against the average driver of that season's races. It is counted in
+A driver's season is the [driver skill](driver-skills.md) as the whole career shows it, averaged over the races started in it, against the average driver of that season's races. It is counted in
 **steps**: one step is how far apart drivers are, 191 points on one lap and 131 in the race.
 
 - **Why steps at all.** In plain percent the best drivers of the fifties would stand above every driver of today only because their whole field lay further apart.
 - **Why one step for every year.** The skill is already measured in the usual gap between teammates of its time, so the same step means as much in 1955 as in 2023.
-- **Age is not assumed.** A level may move from race to race and over every winter, by as much for a young driver as for an old one. Only what a new driver still has
+- **Age is not assumed.** The lasting level may move over every winter and form from race to race, by as much for a young driver as for an old one. Only what a new driver still has
   to learn is expected, and it is part of the speed shown.
 
 ### Ranking
@@ -142,7 +143,9 @@ careers.
 
 ## Careers
 
-The same skills, season by season, in % of a lap of that season against its average driver.
+The driver's skill season by season, in % of a lap of that season against its average driver, each season as known at its own end:
+nothing a driver did later counts. The best three seasons marked in it are those of the fastest drivers, chosen from the whole career, so they can differ
+a little from the highest part of the line.
 
 A season with fewer than five comparisons shows its reason instead. The best three seasons come with the years they could lie in:
 the same choice is made in each of the 1,000 draws, from the 10th percentile of the first year to the 90th of the last.

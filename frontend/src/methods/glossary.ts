@@ -6,7 +6,7 @@ export const GLOSSARY = {
   apex: ['Apex speed', 'The lowest speed through a turn: how much speed the car kept in the corner.'],
   median: ['Median car', 'The car in the middle of the field: half are quicker, half are slower.'],
   carOnly: ['Car-only pace', "How quick the car is with its drivers' skill taken out. On one lap it is shown from 2008: before that the drivers' skill is not known surely enough to take it out."],
-  skill: ['Skill', 'How quick a driver is with the car taken out, worked out mostly from teammates in the same car. How well a car suited them is not included.'],
+  skill: ['Skill', 'How quick a driver is with the car taken out, worked out mostly from teammates in the same car. It is the driver\'s lasting level plus the form they are in. How well a car suited them is not included.'],
   racePace: ['Race pace', 'Speed over a race distance, with fuel, tyre age and compound taken out. A lap close behind another car counts as the least the car could do.'],
   range: ['80 % range', 'Where the true figure lies eight times in ten. Wide means uncertain.'],
   pass: ['Pass', 'A position change on track between the ends of two laps: both cars running, neither stopping, the lap green.'],

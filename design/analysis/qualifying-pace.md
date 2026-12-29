@@ -94,6 +94,6 @@ Publication follows the strong-link rule of [car-only race pace](car-only-race-p
 0.25 %. A one-lap skill is less sure than a race skill, because a weekend gives one lap to compare and not a whole race. The value is a judgement: at 0.35 %
 nearly every car of 2024 to 2026 has a figure, and the wider doubt shows in its 80 % range.
 
-Before 2008 the limit is 0.25 %, and no car passes it: teammates were usually further apart then, so no one-lap skill is that sure. At 0.35 % only part of
-the field would show, and the quickest car of a day would often be missing, so the order of the others would mislead. The cars of those seasons show the
+Before 2008 no car has a figure: teammates were usually further apart then, so a one-lap skill is less sure. A fifth
+to a third of the field would be missing, on some days the quickest car, and the order of the others would mislead. The cars of those seasons show the
 reason instead of a figure. Dry sessions count in the season tables.

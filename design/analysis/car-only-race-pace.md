@@ -13,7 +13,8 @@ c = g - (s + \omega\,w)
 ```
 
 - $c$ is the car estimate and $g$ the driver's race gap: their own pace in the team race pace of that race.
-- $s$ is the driver's race skill and $w$ what the rain adds to it, both as known before the weekend ([driver skills](driver-skills.md)).
+- $s$ is the driver's race skill, lasting level and form together, and $w$ what the rain adds to it, both as known before the weekend
+  ([driver skills](driver-skills.md)).
 - $\omega$, the wet share, is the fraction of the driver's laps in the race pace fit that were on intermediate or wet tyres, so the
   wet adjustment applies exactly as much as the driver's measured laps ran in the wet.
 
@@ -66,7 +67,7 @@ A team-race is published when every driver used is strongly linked:
 - a driver joined to the main group only through a single teammate pairing passes when their skill relative to the weekend's
   other main-group drivers, without any assumption about new drivers, is known to within 0.25 %.
 
-The limit of 0.25 % is a judgement. It is a little wider than today's drivers are apart (0.21 % in the race, one standard deviation), so a skill
+The limit of 0.25 % is a judgement. It is wider than today's drivers are apart (0.15 % in the race, one standard deviation), so a skill
 known less well says hardly more than "an average driver".
 
 Other team-races stay visible with the reason. A race counts in the season tables when its team race pace counts.

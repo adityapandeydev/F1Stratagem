@@ -197,7 +197,7 @@ export const paceCarQuali = method({ id: 'pace-car-quali', area: 'Car', card: 'O
   ['Knocked out early', "A driver knocked out early has their lap moved to the final part of qualifying by how much the track improved for the drivers who went through."],
   ['Against their own average', "Each race against the team's own mean over the season's races that count in its average. Teal: closer to the fastest than usual for them; rose: further away."],
   ['80 % range', 'It, the chance of being the quickest car and the rank range include the uncertainty of the driver estimates and of that track improvement.'],
-  ['Seasons before 2008', 'Not shown. Teammates were usually further apart on one lap then, so how much of a lap was the driver and how much the car is not known surely enough. Only part of the field could be shown, often without the quickest car, and the order would mislead.'],
+  ['Seasons before 2008', 'Not shown. Teammates were usually further apart on one lap then, so how much of a lap was the driver and how much the car is not known surely enough. A fifth to a third of the cars would be missing, on some days the quickest one, and the order would mislead.'],
   sameAsDominant('qualifying')] })
 
 export const paceSplit = method({ id: 'pace-split', area: 'Car', card: 'What the car could do, and what the drivers made of it', at: at('race-pace'), parts: () => [
@@ -259,12 +259,12 @@ const ALONE: Part = ['The car alone', 'Each driver’s own skill, as known befor
 const RULER: Part = ['1×', 'The usual gap between two teammates of the time (the middle one of all pairs in the three seasons before). Fields were much further apart in 1950 than today, so a gap in % would only reward old seasons.']
 const TOGETHER: Part = ['Qualifying and race', 'Both count the same, and a car needs a figure in both. A car is counted when it was measured in at least half of the season’s Grands Prix. The Indianapolis 500 is left out.']
 const SAME: Part = ['Same as Race pace and Qualifying pace', 'The “Car only” view of those pages uses the same method and the same figure for every weekend: the race from 2018, qualifying from 2008. Qualifying of 1996 to 2002, 2006 and 2007 counts here but is not shown there, because its drivers’ skill is not known surely enough. Only the season is put together differently: this page takes the median, counts every weekend measured and writes the distance in usual teammate gaps (×); those pages open on the mean, in %, and leave out weekends on which a car’s drivers cannot be compared surely enough. In a close season, such as 2018, the two can name a different car.']
-const UNSURE: Part = ['Unsure figures count less', 'A car’s distance is drawn towards the middle of the field by how unsure it is, so a few odd weekends cannot make a dominant car.']
+const UNSURE: Part = ['Unsure figures count less', 'The cars of a season are drawn towards the middle of the field by how unsure they are on average, so a few odd weekends cannot make a dominant car. It is the same part for every car of the season, so the order stays the measured one.']
 
 export const dominantRoad = method({ id: 'dominant-road', area: 'Car', card: 'The most dominant cars', at: at('dominant-cars'), parts: () => [
   ['The road', 'Every car at its real distance behind the best one of its season. The coloured stretch is the clear road.'], ALONE, RULER, TOGETHER, UNSURE,
   ['The two leads', 'To the second best: how alone the car was. To the middle car: how far it stood from the ordinary car of its year. The lead in one session is over the best other car there, which can be a different one in qualifying and in the race.'],
-  ['Likely', 'The lead lies in this range with 80 % certainty: 1,000 repeats of the season with its Grands Prix drawn at random.'],
+  ['Likely', 'The lead lies in this range with 80 % certainty: 1,000 repeats of the season with its Grands Prix drawn at random and every driver’s skill moved by how unsure it is, the same way all season.'],
   ['Best car', 'In the full list: the share of those repeats in which the car was the best of its season.'],
   SAME] })
 

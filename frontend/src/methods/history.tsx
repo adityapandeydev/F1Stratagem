@@ -39,8 +39,8 @@ export const closestGrids = method({ id: 'closest-grids', area: 'History', card:
 
 export const careerYears = method({ id: 'career-years', area: 'History', card: 'Their career, year by year', at: '/history/drivers', parts: () => [
   ['Speed', <>The driver's <T k="skill">skill</T> in each season against the average driver of that season, in % of lap time. The car is taken out, mostly by the gap to teammates in the same car.</>],
-  ['A season', 'Needs five counted comparisons with a teammate. It also leans a little on the driver\'s seasons around it. Nothing is assumed about age.'],
-  ['The best three seasons', 'Three measured seasons in a row (one may be missing) with the highest average, seasons with more comparisons counting more. The same seasons as in "The fastest drivers".'],
+  ['A season', 'Needs five counted comparisons with a teammate. It is judged by everything up to its end and nothing after it: the average over the races started, with the form the driver was in at each. Nothing is assumed about age.'],
+  ['The best three seasons', 'Three measured seasons in a row (one may be missing) with the highest average, seasons with more comparisons counting more. The same seasons as in "The fastest drivers": they are chosen looking back over the whole career, later seasons included, so they can differ a little from the highest part of the line.'],
   ['Could be', <>Where the best three seasons lie in 1,000 draws of all the figures together: the <T k="range">80 % range</T>.</>],
   ['Year in F1', 'Counted from the season of the first start, also through seasons away.'],
   ['A typical career', 'Every driver with four measured seasons or more, each compared only with themselves in other years. The line is the average of those drivers, who are a little quicker than the whole field.'],

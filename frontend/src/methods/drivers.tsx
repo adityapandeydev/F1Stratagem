@@ -21,16 +21,16 @@ export const cornerStyle = method<{ tol: number; clear: number; level: number; s
 export const swapPace = method<{ car: string; race: boolean; replacing: string }>({ id: 'swap-pace', area: 'Drivers', card: 'Driver swap: pace rank', at: at('driver-swap'), parts: c => [
   ['His pace', <>His pace in {c.car ?? 'the car'} = the car's pace with its own drivers taken out (<T k="carOnly">car-only pace</T>), plus his skill.</>],
   ["The car's pace", `From both of its drivers ${c.race ? 'at this race' : c.replacing ? `in ${c.replacing}'s races (the median over them)` : 'at the race, or over the replaced driver\'s races'}: each driver's gap to the quickest driver minus his skill, the two combined by how certain each is.`],
-  ['Skill', <>A driver's <T k="skill">skill</T> is his speed with the car taken out, from everything measured up to the end of the picked season. Nothing after it counts.</>],
+  ['Skill', <>A driver's <T k="skill">skill</T> is his speed with the car taken out, from everything measured up to the end of the picked season. Nothing after it counts. It is worked out for every race, lasting level and form of that day together, and each race is driven with its own.</>],
   ['Assumed', 'This is the driver\'s own skill. How well a car would suit him is not included.'],
   ['The bars', <>They spread the place by the uncertainty of the skills and of the car's pace: the <T k="range">80 % range</T>.</>]] })
 
 export const swapRaces = method<{ car: string; race: boolean; replacing: string; draws: number; visitor: boolean }>({ id: 'swap-races', area: 'Drivers', card: 'Driver swap: the season simulated', at: at('driver-swap'), parts: c => [
   ['What it is', <>A theoretical "what if", not a forecast. {c.car ? `${c.car}'s` : "The car's"} pace with its own drivers taken out, plus the driver's skill, and then the races run lap by lap{c.draws ? ` ${c.draws.toLocaleString('en')} times` : ''}.</>],
   ['Assumed', 'The skill carries over in full. It is the driver\'s own: how well a car would suit them is not included.'],
-  ['The driver', <>As good as everything up to the end of their season says, and nothing after it. A driver from another season is as far from the average driver here as they were from the one there.</>],
+  ['The driver', <>As good at every race as they were at it: lasting level and form of that day together, from everything up to the end of their season and nothing after it. The car's own drivers are taken out race by race in the same way. A race a driver missed lies between the ones around it.</>],
   ...(c.visitor !== true ? [['Same season', 'A straight exchange of seats: each drives the other\'s car, in the races the replaced driver started in it.'] as const] : []),
-  ...(c.visitor !== false ? [['Another season', 'The replaced driver sits out and everybody else races on.'] as const] : []),
+  ...(c.visitor !== false ? [['Another season', 'The replaced driver sits out and everybody else races on. The visitor brings that whole season in order: its first race at the first race here, its last at the last, the others spread between. At each they are as far from the average driver here as they were from the one there.'] as const] : []),
   ['Dominant seasons', 'A season one driver ruled comes out too low: Max Verstappen scored 575 points in 2023 and gets about 420 in his own car. Both sides of a comparison are simulated the same way, so the difference between two cars still holds.'],
   ['Seasons', 'A season joins, its cars and its drivers, once it is over and its numbers are final after the check of 31 December. 2026 is the one exception.'],
   ['Each race', "The grid from qualifying with the real grid penalties, then every lap: the pace measured at that race, tyres, stops, traffic, passing and safety cars. A car that really broke down or was disqualified is out again; accidents are drawn. How well a driver looks after tyres is not simulated."],
@@ -90,6 +90,7 @@ export const champHard = method<{ right: number; of: number }>({ id: 'champ-hard
 
 export const acrossGap = method({ id: 'across-gap', area: 'Drivers', card: 'Two drivers compared', at: at('across-eras'), parts: () => [
   ['The question', 'Who would have been quicker as teammates, each driving as they did in the chosen season?'],
+  ['As known then', 'Each driver is judged by everything up to the end of the chosen season and nothing after it, so choosing an earlier year never uses what they did later. The figure is their average over the races they started in it, with the form they were in at each.'],
   ['The answer', <>The difference between their <T k="skill">skills</T>, in % of lap time. A skill is a driver's speed with the car taken out. Between two seasons it is given in % of a lap of the later one.</>],
   ['The bar', <>The dot is the gap, on the side of the quicker driver. The wide part is the <T k="range">80 % range</T>.</>],
   ['Too close to call', 'The range reaches both sides of level, so the data cannot separate the two drivers.'],
@@ -97,7 +98,7 @@ export const acrossGap = method({ id: 'across-gap', area: 'Drivers', card: 'Two 
 
 export const acrossSkills = method({ id: 'across-skills', area: 'Drivers', card: 'What they were good at', at: at('across-eras'), parts: () => [
   ['The place', 'Each driver\'s rank among the drivers of their own season, so the two are ranked against different drivers.'],
-  ['Against everyone', <>Qualifying, race pace and wet weather are <T k="skill">skills</T>: the car is taken out. Wet weather is how much better or worse a driver is in a wet race than in a dry one, one figure over all their wet races.</>],
+  ['Against everyone', <>Qualifying, race pace and wet weather are <T k="skill">skills</T>: the car is taken out. Wet weather is how much better or worse a driver is in a wet race than in a dry one, from every wet race up to the end of the season.</>],
   ['Against the teammate', 'The other three compare the two drivers of one team race by race, over at least 3 races. Tyres: time lost per lap of tyre age on the same compound. Starts: places gained on lap 1. Consistency: how much the lap times scatter.'],
   ['Not shown', 'Overtaking. Against a teammate it counts against whoever starts at the front, with nobody to pass.']] })
 
@@ -108,7 +109,7 @@ export const acrossResults = method({ id: 'across-results', area: 'Drivers', car
 
 export const acrossCareers = method({ id: 'across-careers', area: 'Drivers', card: 'How quick they were, year by year', at: at('across-eras'), parts: () => [
   ['The line', <>The driver's <T k="skill">skill</T> in each season: how much quicker than the average driver of that season, in % of lap time, with the car taken out.</>],
-  ['Season to season', 'A season with few comparisons leans on the seasons around it, so a single odd year does not jump.'],
+  ['As known then', 'Every season is judged by everything up to its end and nothing after it. It is the average over the races started, with the form the driver was in at each. A season with few comparisons leans on the ones before it.'],
   ['The shade', <>The <T k="range">80 % range</T> of each season's distance to the average driver. It does not decide who of the two was quicker: the bars at the top do.</>],
   ['Age', 'The age on 1 July of the season.']] })
 
@@ -127,7 +128,7 @@ export const fastestDrivers = method({ id: 'fastest-drivers', area: 'Drivers', c
   ['Speed', <>The driver's <T k="skill">skill</T>, looked at over the whole career. Qualifying: each driver's best time of the weekend before 1996, <T k="dry">dry</T> sessions since. Race, from 1996: <T k="racePace">race pace</T>.</>],
   ['Linked', 'Mostly the gap between teammates says how quick a driver is. Teammates change teams, so the gaps link every driver to the others. A driver beside a champion is not marked down for it, and one beside a weak teammate gains nothing.'],
   ['Steps', 'Drivers were much further apart in 1950 than today. So a gap counts in the usual gap between teammates of its time, and one step is how far apart drivers are (the standard deviation): 2 steps mean as much in 1955 as in 2023.'],
-  ['Changing over time', 'A driver may get quicker or slower from race to race. A new driver is expected to be slower at first and to learn, so beating a newcomer says less. Nothing is assumed about age.'],
+  ['Changing over time', 'A driver\'s lasting level may change over every winter, and form comes and goes from race to race. A new driver is expected to be slower at first and to learn, so beating a newcomer says less. Nothing is assumed about age.'],
   ['Their time', 'Every season is measured against the average driver of that season. Whether a whole generation was better than another cannot be known from gaps between teammates.'],
   ['The figure', 'Best three seasons: three measured seasons in a row (one may be missing) with the highest average. Whole career: every measured season. Seasons with more comparisons count more.'],
   ['Place could be', <>The <T k="range">80 % range</T> of the place, from drawing all careers together 1,000 times.</>]] })
@@ -191,7 +192,7 @@ export const champBest50 = method({ id: 'champ-best50', area: 'Drivers', card: '
 const ROOKIE: Part = ['Who is a rookie', 'A driver in the first season with 8 starts or more, with fewer than 8 starts before it. Earlier races count in the number, so someone with 3 races behind them starts at race 4. A Grand Prix the driver tried to qualify for counts too.']
 const ROOKIE_QUALI: Part = ['Qualifying gap', 'The best valid lap of the rookie and of the teammate in the last part of qualifying both took part in, a dry part preferred, in % of lap time. 2003 to 2005: the first session, where the fuel was the same. 2006 to 2009: the second or first part, because the third was run on race fuel. Before 1996: each driver\'s best time of the weekend.']
 const ROOKIE_RACE: Part = ['Race gap', <>Their <T k="racePace">race pace</T>: the first lap, stop laps and safety cars are out. From 2018 fuel, tyre and tyre age are taken out, and a lap close behind another car counts as the least the car could do. From 1996 to 2017 there are only lap times and such laps are left out, so those gaps are less exact.</>]
-const ROOKIE_AGAINST: Part = ['Against an average driver', <>The gap to the teammate, plus that teammate's own <T k="skill">skill</T> that season against the average driver. Without this, a rookie beside a champion would look slow and one beside a weak teammate quick. The skills use every season, also later ones.</>]
+const ROOKIE_AGAINST: Part = ['Against an average driver', <>The gap to the teammate, plus that teammate's own <T k="skill">skill</T> that season against the average driver. Without this, a rookie beside a champion would look slow and one beside a weak teammate quick. The teammate is judged by everything up to the end of that season.</>]
 const ROOKIE_MATE: Part = ['Against the teammate', 'The plain gap, as measured: the only view before 1996. With two teammates in a race, the average of the two.']
 const ROOKIE_COUNTED: Part = ['Which sessions count', <><T k="dry">Dry</T> ones. Wet, mixed and unclear sessions are shown but not counted, and neither is a gap over 5 %, which is a car in trouble. Before 1996 there is one best time for the whole weekend, so every weekend counts.</>]
 const ROOKIE_ENOUGH: Part = ['Enough races', 'A season figure needs 8 counted qualifying sessions or 5 races. It is the middle one of the gaps, so one bad weekend does not decide it.']

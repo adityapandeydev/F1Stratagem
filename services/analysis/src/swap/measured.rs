@@ -1,8 +1,8 @@
 //! A season's swap inputs from the stored outputs: every seat's measured gaps, every car with its drivers taken out, the skills
 //! as known at the season's end, breakdowns and grid penalties.
 //!
-//! - A car at a race is the mean of its measured drivers' gaps less their skills, weighted by 1 / (skill variance + the noise of the
-//!   day): `c` times the variance of the gap's stated range + tau^2 / 2 in a race, tau_q^2 / 2 in qualifying. In the wet the wet
+//! - A car at a race is the mean of its measured drivers' gaps less their skills at that race, weighted by 1 / (skill variance + the noise
+//!   of the day): `c` times the variance of the gap's stated range + tau^2 / 2 in a race, tau_q^2 / 2 in qualifying. In the wet the wet
 //!   adjustments are taken out too, by the share of wet laps.
 //! - Where no driver of a car was measured, it is as it was in the middle of its season, with the spread of its races as noise.
 
@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use anyhow::{ensure, Context, Result};
 use postgres::Transaction;
 
-use super::inputs::{Breakdown, Car, CarPace, Cross, Guest, Kind, Kinds, MeasuredRace, Param, Penalty, QualifyingPace, RacePace, Season, SeatPace, Skill, Spreads, KINDS};
+use super::inputs::{carried, every_race, Breakdown, Car, CarPace, Cross, Guest, Kind, Kinds, MeasuredRace, Param, Penalty, QualifyingPace, RacePace, Season, SeatPace, Skill, Spreads, KINDS};
 use crate::all_time::contests::median;
 use crate::history::reliability::part_groups;
 use crate::pipeline::{is_sealed, Inputs};
@@ -55,10 +55,10 @@ fn skills(tx: &mut Transaction, output: i64, season: i64) -> Result<(Kinds<Vec<P
     let mut params = Kinds { race: vec![], qualifying: vec![] };
     let mut cov = Kinds { race: vec![], qualifying: vec![] };
     let mut other: HashMap<String, f64> = HashMap::new();
-    for r in tx.query("select kind, param, driver_id, mean_pct, sd_pct, cov, other_cov from analysis.season_skills where output_id = $1 order by kind, pos", &[&output])? {
+    for r in tx.query("select kind, param, driver_id, by_race, sd_pct, cov, other_cov from analysis.season_skills where output_id = $1 order by kind, pos", &[&output])? {
         let kind = if r.get::<_, &str>(0) == "race" { Kind::Race } else { Kind::Qualifying };
         let season = (r.get::<_, &str>(1) == "skill").then_some(season);
-        params.get_mut(kind).push(Param { driver: r.get(2), season, mean_pct: r.get(3), sd_pct: r.get(4) });
+        params.get_mut(kind).push(Param { driver: r.get(2), season, by_race: every_race(&r.get::<_, Vec<Option<f64>>>(3)), sd_pct: r.get(4) });
         cov.get_mut(kind).push(r.get(5));
         if let Some(c) = r.get(6) {
             other.insert(r.get(2), c);
@@ -74,7 +74,7 @@ fn skills(tx: &mut Transaction, output: i64, season: i64) -> Result<(Kinds<Vec<P
 fn cars(kind: Kind, races: &[MeasuredRace], params: &[Param], spreads: &Spreads) -> Vec<BTreeMap<String, CarPace>> {
     let find = |driver: &str, skill: bool| params.iter().position(|p| p.driver == driver && p.season.is_some() == skill);
     let half = |sd: f64| sd * sd / 2.0;
-    let mut out: Vec<BTreeMap<String, CarPace>> = races.iter().map(|race| {
+    let mut out: Vec<BTreeMap<String, CarPace>> = races.iter().enumerate().map(|(at, race)| {
         let mut by: BTreeMap<String, Vec<(usize, Option<usize>, f64, f64, f64)>> = BTreeMap::new();
         for s in &race.seats {
             let Some(skill) = find(&s.driver, true) else { continue };
@@ -94,7 +94,7 @@ fn cars(kind: Kind, races: &[MeasuredRace], params: &[Param], spreads: &Spreads)
             for d in &drivers {
                 let (skill, wet, gap, share, noise) = *d;
                 let a = weight(d) / sum;
-                car.raw_pct += a * (gap - params[skill].mean_pct - wet.map_or(0.0, |w| share * params[w].mean_pct));
+                car.raw_pct += a * (gap - params[skill].by_race[at] - wet.map_or(0.0, |w| share * params[w].by_race[at]));
                 car.wet_share += a * share;
                 car.noise_var += a * a * noise;
                 *car.coef.entry(skill).or_default() -= a;
@@ -170,6 +170,8 @@ pub fn read(tx: &mut Transaction, inputs: &Inputs, season: i64) -> Result<Measur
     }
     let mut races: Vec<MeasuredRace> =
         seats.into_iter().map(|(event_key, s)| MeasuredRace { event_key, seats: s.into_values().collect(), cars: vec![] }).collect();
+    let known: Vec<String> = tx.query_one("select events from analysis.season_skill_fits where output_id = $1", &[&skill])?.get(0);
+    ensure!(known.iter().eq(races.iter().map(|r| &r.event_key)), "the skills of {season} are of other races");
     let [race, qualifying] = KINDS.map(|kind| cars(kind, &races, params.get(kind), &spreads));
     for ((r, mut race), mut qualifying) in races.iter_mut().zip(race).zip(qualifying) {
         let teams: BTreeSet<&String> = r.seats.iter().map(|s| &s.team).collect();
@@ -198,25 +200,26 @@ pub fn read(tx: &mut Transaction, inputs: &Inputs, season: i64) -> Result<Measur
     Ok(Measured { season: Season { season, spreads, params, cov, together, races }, breakdowns, penalties, starts })
 }
 
-/// A driver as good as at the end of another season, and the output that skill is from: as far from the average driver here as from the one
+/// A driver as good as in another season, and the output that skill is from: race by race as far from the average driver here as from the one
 /// there, in what a usual gap between teammates is in each season.
 pub fn guest(tx: &mut Transaction, root: &std::path::Path, season: i64, driver: &str, year: i64) -> Result<(Guest, i64)> {
-    let mut of = |y: i64| -> Result<(i64, [f64; 2])> {
-        let r = tx.query_opt("select output_id, race_pct, quali_pct from analysis.season_skill_fits_current where season = $1", &[&(y as i32)])?
+    let mut of = |y: i64| -> Result<(i64, [f64; 2], i32)> {
+        let r = tx.query_opt("select output_id, race_pct, quali_pct, cardinality(events) from analysis.season_skill_fits_current where season = $1", &[&(y as i32)])?
             .with_context(|| format!("no driver skills of {y}"))?;
-        Ok((r.get(0), [r.get(1), r.get(2)]))
+        Ok((r.get(0), [r.get(1), r.get(2)], r.get(3)))
     };
-    let ((output, there), (_, here)) = (of(year)?, of(season)?);
+    let ((output, there, _), (_, here, races)) = (of(year)?, of(season)?);
     let by = [here[0] / there[0], here[1] / there[1]];
     let mut found: HashMap<String, Skill> = HashMap::new();
     let mut other = 0.0;
-    for r in tx.query("select s.kind, s.mean_pct, s.sd_pct, w.mean_pct, w.sd_pct, s.cov[w.pos + 1], s.other_cov from analysis.season_skills s
+    for r in tx.query("select s.kind, s.by_race, s.sd_pct, w.by_race, w.sd_pct, s.cov[w.pos + 1], s.other_cov from analysis.season_skills s
             join analysis.season_skills w on w.output_id = s.output_id and w.kind = s.kind and w.driver_id = s.driver_id and w.param = 'wet'
             where s.output_id = $1 and s.driver_id = $2 and s.param = 'skill'", &[&output, &driver])? {
         let kind: String = r.get(0);
         let f = by[usize::from(kind != "race")];
         let x = |i: usize| f * r.get::<_, f64>(i);
-        found.insert(kind, Skill { mean_pct: x(1), sd_pct: x(2), wet: [x(3), x(4), f * x(5)] });
+        let over = |i: usize| carried(&r.get::<_, Vec<Option<f64>>>(i), races as usize).into_iter().map(|v| f * v).collect();
+        found.insert(kind, Skill { by_race: over(1), sd_pct: x(2), wet: over(3), wet_sd: x(4), both: f * x(5) });
         other = by[0] * by[1] * r.get::<_, f64>(6);
     }
     let (Some(race), Some(qualifying)) = (found.remove("race"), found.remove("qualifying")) else {
@@ -238,7 +241,7 @@ mod tests {
 
     #[test]
     fn a_car_is_its_drivers_gaps_less_their_skills() {
-        let p = |driver: &str, season, mean_pct| Param { driver: driver.into(), season, mean_pct, sd_pct: 0.1 };
+        let p = |driver: &str, season, skill: f64| Param { driver: driver.into(), season, by_race: vec![skill, skill, skill, skill], sd_pct: 0.1 };
         let params = [p("a", Some(2020), -0.2), p("b", Some(2020), 0.2), p("a", None, -0.4)];
         let spreads = Spreads { c: 0.0, tau: 0.2, tau_q_dry: 0.0, tau_q_wet: 0.0 };
         let races = [race("2020-01", &[("a", "x", Some(0.3), 0.0), ("b", "x", Some(0.9), 0.0), ("c", "y", Some(1.0), 0.0)]),

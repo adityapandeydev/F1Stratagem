@@ -406,7 +406,7 @@ function PlaceChart({ mine, own, out, car, from, said, aria, rise }: { mine: num
 const traitWord: Record<string, (v: number) => string> = {
   race: v => `${pct(v)} race skill (lap time, the car taken out; lower is quicker)`,
   qualifying: v => `${pct(v)} qualifying skill (lap time, the car taken out; lower is quicker)`,
-  wet: v => `${pct(v)} on a wet track, beyond his dry pace (his whole career; lower is quicker)`,
+  wet: v => `${pct(v)} on a wet track, beyond his dry pace (his career up to that season; lower is quicker)`,
   tyres: v => `${signed(v, 3)} s per lap of tyre age against his teammates on the same compound`,
   starts: v => `${signed(v, 2)} places on the first lap against his teammates`,
   overtaking: v => `${signed(v, 2)} passes on track per race against his teammates`,

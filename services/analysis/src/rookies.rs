@@ -6,7 +6,7 @@
 //! - Gaps, % of lap time, plus = the rookie is slower. From 1996 the unified teammate table (main qualifying, the first session
 //!   in 2003-2005, and the race). 1980-1995 qualifying only: each driver's best time of the weekend (f1data's
 //!   `qualifying_times_early`) against the drivers of the same entrant and constructor.
-//! - Against the average driver: the gap plus the teammate's skill that season from the full skill fit ([`crate::full_skills`]).
+//! - Against the average driver: the gap plus the teammate's skill that season as known at its end ([`crate::full_skills`]).
 //! - Counted: dry sessions (no weather record before 1996: all of them) with a gap of [`APART`] % or less. With two teammates the
 //!   gap is the mean of the counted ones.
 //! - A season's figure is the median gap, from 8 counted qualifying sessions or 5 races. Ranges: 80 %, from the scatter of the

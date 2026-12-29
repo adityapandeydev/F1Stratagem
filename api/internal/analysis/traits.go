@@ -8,7 +8,7 @@ import (
 )
 
 // "What he brings": a driver-season's figures, each ranked among that season's drivers. Race pace, qualifying and wet weather
-// are the full-data skills (the car taken out by the teammate model). Tyre management, starts, overtaking and consistency are
+// are the driver skills of that season as known at its end (the car taken out). Tyre management, starts, overtaking and consistency are
 // measured against his own teammates race by race (the same car), so a fast car does not lift them; 2018 on.
 
 const firstTraitSeason = 2018
@@ -61,7 +61,7 @@ func (s *Store) seasonTraits(ctx context.Context, f *fullFit, season int) (map[s
 	}
 	if season >= firstWetSeason {
 		for d := range drivers {
-			if w, ok := f.rain["race"][d]; ok {
+			if w, ok := f.rain["race"][dseason{d, season}]; ok {
 				sd := w.sd
 				put("wet", d, traitValue{v: w.mean, sd: &sd, n: w.n})
 			}

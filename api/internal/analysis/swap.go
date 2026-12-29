@@ -254,11 +254,11 @@ type fullFit struct {
 	skill map[string]map[dseason]fullParam // kind -> driver-season -> skill
 	wet   map[string]map[string]fullParam  // kind -> driver -> wet adjustment
 	cov   map[string]map[int][]float64     // kind -> idx -> covariance row (loaded on demand)
-	// kind -> driver -> how good in the rain among drivers as quick (% of lap time)
-	rain map[string]map[string]fullParam
+	// kind -> driver-season -> how good in the rain by then among drivers as quick (% of lap time)
+	rain map[string]map[dseason]fullParam
 	// what a skill of a season is worth: % of a lap for 100 points (a usual gap between teammates of that season)
 	unit map[string]map[int]float64
-	// a swap's fit (loadSwapFit): the wet adjustment of a driver of another season, and the last season its skills know (0: every one)
+	// a swap's fit (loadSwapFit): the wet adjustment of a driver of another season, and the last season whose teammates it links (0: every one)
 	guestWet map[string]map[dseason]fullParam
 	through  int
 }
@@ -268,35 +268,49 @@ type fullParam struct {
 	mean float64
 	sd   float64
 	n    int
+	// a swap's fit: the figure at each round of the season swapped in (mean is their average over the driver's own races)
+	at map[int]float64
 }
 
-// loadFit reads the full-data fit's parameters of the given seasons (every season when none) and every wet adjustment.
+// over: the average figure over these rounds.
+func (p fullParam) over(rounds []int) float64 {
+	if p.at == nil || len(rounds) == 0 {
+		return p.mean
+	}
+	sum := 0.0
+	for _, r := range rounds {
+		sum += p.at[r]
+	}
+	return sum / float64(len(rounds))
+}
+
+// loadFit reads the skills of the given seasons (every season when none), each as known at the end of its own season.
 func (s *Store) loadFit(ctx context.Context, seasons []int) (*fullFit, error) {
 	if seasons == nil {
 		seasons = []int{} // an empty array (every season), not SQL null
 	}
-	f := &fullFit{skill: map[string]map[dseason]fullParam{"race": {}, "qualifying": {}}, rain: map[string]map[string]fullParam{"race": {}, "qualifying": {}},
+	f := &fullFit{skill: map[string]map[dseason]fullParam{"race": {}, "qualifying": {}}, rain: map[string]map[dseason]fullParam{"race": {}, "qualifying": {}},
 		unit: map[string]map[int]float64{"race": {}, "qualifying": {}}, cov: map[string]map[int][]float64{"race": {}, "qualifying": {}}}
 	if err := s.pool.QueryRow(ctx, `select output_id, as_of_event from analysis.full_skill_fits_current where kind = 'race'`).Scan(&f.out, &f.asOf); err != nil {
 		return nil, notFound("driver skills from every comparison are not measured yet")
 	}
 	rows, err := s.pool.Query(ctx, `select kind, idx, param, driver_id, season, mean_pct, sd_pct, comparisons from analysis.full_skills
-		where output_id = $2 and (param = 'wet' or cardinality($1::int[]) = 0 or season = any($1))`, seasons, f.out)
+		where output_id = $2 and (cardinality($1::int[]) = 0 or season = any($1))`, seasons, f.out)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var kind, param, driver string
-		var season *int
+		var season int
 		var p fullParam
 		if err := rows.Scan(&kind, &p.idx, &param, &driver, &season, &p.mean, &p.sd, &p.n); err != nil {
 			return nil, err
 		}
 		if param == "wet" {
-			f.rain[kind][driver] = p
-		} else if season != nil {
-			f.skill[kind][dseason{driver, *season}] = p
+			f.rain[kind][dseason{driver, season}] = p
+		} else {
+			f.skill[kind][dseason{driver, season}] = p
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -937,22 +951,22 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 	}
 	base := cp.value
 	if !same {
-		base -= sx.mean
+		base -= sx.over(cp.rounds)
 		if wx, okw := f.wetOf(kind, dseason{x, xs}); okw && cp.share > 0 {
-			base -= cp.share * wx.mean
+			base -= cp.share * wx.over(cp.rounds)
 		}
 	}
 	out.BasePct, out.Sessions = &base, cp.races
-	// the skill difference with the replaced driver (one wet race: the wet adjustments by the car's wet share there)
+	// the skill difference with the replaced driver over the same races (one wet race: the wet adjustments by the car's wet share there)
 	dcoef := map[int]float64{sx.idx: 1}
 	dcoef[sd.idx] -= 1
-	delta := sx.mean - sd.mean
+	delta := sx.over(cp.rounds) - sd.over(cp.rounds)
 	if round != nil && cp.share > 0 {
 		out.WetShare = some(cp.share)
 		wx, okwx := f.wetOf(kind, dseason{x, xs})
 		wd, okwd := f.wetOf(kind, dseason{d, season})
 		if okwx && okwd {
-			delta += cp.share * (wx.mean - wd.mean)
+			delta += cp.share * (wx.over(cp.rounds) - wd.over(cp.rounds))
 			dcoef[wx.idx] += cp.share
 			dcoef[wd.idx] -= cp.share
 		}

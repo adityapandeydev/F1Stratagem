@@ -37,7 +37,7 @@ use contests::{Contest, End, Sheets, Upstream};
 /// The average driver on the grid.
 pub const AVERAGE: f64 = 1500.0;
 /// Chosen by how well the levels foretell the next contest's results, on halves of the seasons in turn.
-const SETTINGS: Settings = Settings { new_driver: NEW_DRIVER_SD, race: 22.3, winter: 42.2, lap_winter: 20.0, seat: 0.0 };
+const SETTINGS: Settings = Settings { new_driver: NEW_DRIVER_SD, race: 11.0, winter: 41.8, lap_winter: 20.0, seat: 0.0, form: 90.0 };
 const HEARING: Hearing = Hearing { own: [2.21, 2.97, 2.97], finish: 1.0, tail: 0.0 };
 
 /// Races a driver needs for a place among the others, and the first one a peak can come from.
@@ -261,9 +261,10 @@ mod tests {
         assert!(c.iter().filter(|x| x.driver != "D3").all(|x| x.to_learn == 0.0));
         let left: Vec<f64> = c.iter().filter(|x| x.driver == "D3").map(|x| x.to_learn).collect();
         assert!(left.len() == 50 && left[0] < 200.0 * level::whole() && left.windows(2).all(|w| w[1] < w[0]) && left[49] > 0.0);
-        // the points of a race are won at the level to be reached; the rating is that level without what is missing
+        // the points of a race are won at the level to be reached; the rating is that level without what is missing. Between two races a little
+        // of the form fades
         let at = |k: usize| of(&c, k, "D3");
-        assert!((21..30).all(|k| (at(k).rating + at(k).to_learn - at(k - 1).rating - at(k - 1).to_learn - at(k).change).abs() < 1e-9));
+        assert!((21..30).all(|k| (at(k).rating + at(k).to_learn - at(k - 1).rating - at(k - 1).to_learn - at(k).change).abs() < 1.0));
     }
 
     #[test]
@@ -276,7 +277,8 @@ mod tests {
         h.push(away);
         let c = rated(&h);
         let (last, back) = (of(&c, 59, "A1"), of(&c, 61, "A1"));
-        assert!((back.rating - back.change - last.rating).abs() < 1e-9);
+        // two races away: a little of the form fades, nothing else
+        assert!((back.rating - back.change - last.rating).abs() < 2.0, "{}", back.rating - back.change - last.rating);
     }
 
     #[test]

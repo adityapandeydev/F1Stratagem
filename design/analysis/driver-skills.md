@@ -3,7 +3,8 @@
 How much of a car's pace came from its driver. The project has one driver skill, from 1950 to today, and every page that needs one
 uses it: the car-only figures, the driver ratings, the comparison across eras, the champions, the rookies and the driver swap.
 
-Every driver and every car has a level. What is measured on track is always the two together. Two things take them apart:
+Every driver and every car has a level. A driver's is two numbers added up: the **lasting level**, which hardly changes, and the **form** they are
+in. What is measured on track is always driver and car together. Two things take them apart:
 
 - teammates drive the same car, so the gap between them belongs to the drivers;
 - drivers change teams and take their level with them, which ties the cars, and through them all drivers, to each other.
@@ -25,8 +26,8 @@ quicker is known, how they stand against the others is not.
 | [One scale for every year](#one-scale-for-every-year) | From a gap in % to points |
 | [The levels](#the-levels) | What a driver and a car consist of |
 | [One weekend](#one-weekend) | How a Grand Prix moves the levels |
-| [Between weekends](#between-weekends) | Cars that change, winters, new drivers |
-| [The skill](#the-skill) | From levels to % of a lap, and who uses which |
+| [Between weekends](#between-weekends) | Form that fades, the way back to the usual level, winters, cars, new drivers |
+| [The skill](#the-skill) | From levels to % of a lap, one race, one season, a whole career, and who uses which |
 | [How sure a skill is](#how-sure-a-skill-is) | Links, limits, ranges |
 | [Teammate gaps](#teammate-gaps) | The gaps shown on the site and the scatter taken from them |
 | [Settings](#settings) | Every fixed number and its reason |
@@ -79,7 +80,8 @@ y_i = v \left( \frac{m - c}{u} + \frac{c - g_i}{u} \right)
 
 | Part | Belongs to | Is |
 |---|---|---|
-| $R$ | driver | the level in the race |
+| $R$ | driver | the lasting level in the race |
+| $F$ | driver | the form they are in: how far above or below the lasting level they drive at the moment |
 | $E$ | driver | an extra on one lap: some are better on Saturday than on Sunday |
 | $W$ | driver | an extra in the rain |
 | $S$ | driver in one team | how they get on with that team's car; starts again in another team |
@@ -88,13 +90,16 @@ y_i = v \left( \frac{m - c}{u} + \frac{c - g_i}{u} \right)
 What is expected of a driver in the race and on one lap:
 
 ```math
-\text{race} = (1 - 0.3\,\omega)(R + S) + \omega\,W + (1 - 0.45\,\omega)\,C
+\text{race} = (1 - 0.3\,\omega)(R + F + S) + \omega\,W + (1 - 0.45\,\omega)\,C
 ```
 
 ```math
-\text{lap} = 1.4\,\big[(1 - 0.3\,\omega)(R + S) + \omega\,W + (1 - 0.45\,\omega)\,C\big] + (1 - 0.3\,\omega)\,E + (1 - 0.45\,\omega)\,L
+\text{lap} = 1.4\,\big[(1 - 0.3\,\omega)(R + F + S) + \omega\,W + (1 - 0.45\,\omega)\,C\big] + (1 - 0.3\,\omega)\,E + (1 - 0.45\,\omega)\,L
 ```
 
+- **$R + F$ is how good a driver is right now.** The two are never seen apart. They are told from each other by time: what stays through winter after
+  winter is lasting, what goes again was form. After one good month most of the gain is still open; the longer it holds, the more of it
+  becomes lasting.
 - **1.4** is what a level counts on one lap against the race, $269 / 192$.
 - **In the rain** a car's lead counts 0.55 and a driver's level 0.7 of what they count in the dry: less grip brings the field together, and some
   drivers are much better in the wet than their usual level says.
@@ -147,15 +152,67 @@ The scatter $V$ has three parts, in usual gaps:
 
 ## Between weekends
 
-- **From race to race** a driver's level becomes less sure by 13.9 points and a car's by 45, so a car can move up or down during a season. In
-  a longer season by less each time, $\sqrt{16 / n}$ with the $n$ races of the season before, so that a season moves everybody as much whether
-  it has 8 races or 24.
-- **Over a winter** a driver becomes less sure by 20.9 points. A car keeps 0.8 of its distance to the average car, and its spread stays that
-  of all cars.
+```mermaid
+flowchart LR
+    subgraph now ["After a race"]
+        L["<b>Lasting level</b>"]
+        F["<b>Form</b>"]
+    end
+    subgraph next ["Before the next race"]
+        L2["Lasting level<br/>as it was"]
+        F2["Form<br/>0.5 % of it gone"]
+    end
+    subgraph spring ["After a winter"]
+        L3["Lasting level<br/>less sure by 20.9 points"]
+        F3["Form<br/>half of it gone"]
+    end
+    L --> L2
+    F --> F2
+    L --> L3
+    F --> F3
+    F -. "way back to the usual level" .-> L2
+```
+
+- **The lasting level** stays the same from race to race. Over a winter it becomes less sure by 20.9 points.
+- **Form** fades towards nought, a little from race to race and by half over a winter:
+
+  ```math
+  F \to \varphi F,
+  \qquad
+  \sigma_F^2 \to \varphi^2 \sigma_F^2 + 45^2 \left( 1 - \varphi^2 \right),
+  \qquad
+  \varphi = \begin{cases} 0.995^{16/n} & \text{from race to race} \\ 0.5 & \text{over a winter} \end{cases}
+  ```
+
+  $n$ is the number of races of the season before, so that form fades as much in a season of 8 races as in one of 24. The second part keeps form open
+  to change: as long as nothing is measured, it can be 45 points up or down (one standard deviation).
+- **A car** becomes less sure by 45 points from race to race, so it can move up or down during a season; in a longer season by less each time, $\sqrt{16 / n}$.
+  Over a winter it keeps 0.8 of its distance to the average car, and its spread stays that of all cars.
 - **How far apart cars are** is taken as the same in every season: 257 points, one standard deviation. A season's own races show how quick
   each of its cars is; the seasons before say nothing about it, because a car can change completely over one winter.
-- **The average** of the grid of the season before is set back to nought every winter.
+- **The average** of the grid of the season before is set back to nought every winter. The lasting and the usual level of every driver move by the same
+  amount, so this puts nobody nearer to or further from where they usually are.
 - **A driver away** for more than three seasons returns as they were at the last race.
+
+**The way back to the usual level.** A driver who falls off and then beats what is expected race after race is most often on the way back to where they
+were. The lasting level then goes a part of the way at once, in both directions. After every Grand Prix from the 20th on:
+
+- $z$ is what the race moved $R + F$ by, divided by how much surer it became, cut at 3 in either direction. The surprises of the last races add up in
+
+  ```math
+  q \to 0.85\,q + \sqrt{1 - 0.85^2}\;z
+  ```
+
+  Without a pattern $q$ stays around nought with a spread of 1. It grows when the surprises keep pointing the same way.
+- $p$ is the usual level: the running average of $R + F$ over the last 60 races at most, less what a new driver still lacks. $d = p - (R + F)$ is
+  how far the driver is off it.
+- When $q$ and $d$ point the same way and $|q| > 0.5$, the lasting level gains
+
+  ```math
+  0.08 \, d \, \min\big(1, \; |q| - 0.5\big)
+  ```
+
+A driver at their usual level gains nothing by it, and neither does one who moves away from it. It never goes past the usual level.
 
 **A new driver** starts weaker and learns. After $n$ Grands Prix
 
@@ -186,26 +243,46 @@ s = -\frac{u}{v}\,\big(\text{level} - \text{points still missing}\big)
 Lower is quicker, and 0 is the average driver of the grid. 100 points are 0.13 % of a lap in a race of 2026 and 0.28 % in one of 1996. For a
 wet session the skill adds $\omega$ times what the rain adds for that driver.
 
-Three views of the same calculation:
+The level is always $R + F$, lasting and form together; no figure on the site shows one of them alone. Four views of the same calculation:
 
-| Kind | Knows | Used by |
+| View | Knows | Used by |
 |---|---|---|
 | `skills.weekend` | everything before that weekend | [Car-only race pace](car-only-race-pace.md), [qualifying pace](qualifying-pace.md), [driver ratings](driver-ratings.md), [champions](champions.md), [dominant cars](dominant-cars.md) |
-| `skills.season_end` | everything up to the end of a season | [Driver swap](driver-swap.md) |
-| `skills.full` | the whole career, as known today | Comparison across eras, [careers and fastest drivers](champions.md#the-fastest-drivers), [rookies](rookies.md) |
+| `skills.season_end` | everything up to the end of a season, race by race | [Driver swap](driver-swap.md) |
+| `skills.full` | everything up to the end of a season, one figure for it | Two drivers compared, careers year by year, [title odds](champions.md), the teammate of a [rookie](rookies.md) |
+| Whole career | everything known today | [The fastest drivers](champions.md#the-fastest-drivers), when drivers are at their best |
 
-The whole career goes through the same weekends once more, from the last to the first, and corrects each by what came after it (the
-Rauch-Tung-Striebel smoother). The measured speeds are stored once per season (`skills.speeds`, table `driver_speeds`), and all three views
-read them.
+The measured speeds are stored once per season (`skills.speeds`, table `driver_speeds`), and all views read them.
+
+**A season, as known at its end.** In the first race of a season little is known of a driver's form that day; the races after it tell more. So the
+season goes through its weekends once more, from the last to the first, and corrects each race by what came after it in that season (the
+Rauch-Tung-Striebel smoother):
+
+```math
+\hat{x}_t = x'_t + G_t \left( \hat{x}_{t+1} - x_{t+1} \right),
+\qquad
+G_t = P'_t \, A^{\top} P_{t+1}^{-1}
+```
+
+- $x'_t$ is what was known after race $t$, $x_{t+1}$ what was expected before the next one, $\hat{x}$ what is known at the season's end. $A$ holds what
+  stays from one race to the next: all of a level, $\varphi$ of the form, nothing of what starts again after a change of team. The way back counts
+  as a change that happened between two races and is taken off when looking back over them.
+- Each race is then given against the average driver of the season's races. The **figure of a season** is the average over the races the driver
+  started in it.
+- Nothing of a later season enters. So a driver in their third year is judged as one who had driven three years.
+
+**A whole career** is looked back on in the same way, over every weekend since 1950, in 1,000 draws of all drivers together. Later years say something
+about earlier ones too: a driver who proved very good was most likely good already when it could not yet be told.
 
 **Two drivers of different years.** Each is as far from the average driver of their own season as their level says. The difference is given in % of a
-lap of the later season, with the 80 % range from the joint covariance:
+lap of the later season, each of the two as known at the end of their own season, with the 80 % range from the joint covariance:
 
 ```math
 \sigma_{A-D} = \sqrt{\sigma_A^2 + \sigma_D^2 - 2\,\sigma_{AD}}
 ```
 
 $\sigma_{AD}$ is the error both share: whatever is wrong in a part of the chain both stand on moves both, and does not change who is ahead.
+Between two seasons it is the part of the later figure's error that the earlier one already had.
 The chain shown is the shortest path of teammates and of a driver's own seasons. The skill uses every comparison, not only that path.
 
 **What a driver brings** (from 2018): the ranks of the race and qualifying skill and of the rain part in that season, and four figures against
@@ -267,7 +344,11 @@ the speeds of the next race, on one half of the seasons at a time.
 | In the rain: a car's lead, a driver's level, spread of the rain parts | 0.55, 0.7, 50 | measured on wet races |
 | Unsureness of a new driver (SD); points missing at the debut; Grands Prix to learn | 131; 200; 30 | forecast |
 | A new car against the average | -154 | forecast: new teams start behind |
-| A driver from race to race; over a winter; one-lap extra over a winter | 13.9; 20.9; 32 | forecast |
+| Lasting level over a winter; one-lap extra over a winter | 20.9; 32 | forecast |
+| Form: spread; what stays from race to race; over a winter | 45; 0.995; 0.5 | forecast |
+| Way back: part of the distance added after a race | 0.08 | forecast |
+| Way back: what stays of the surprises; from which size they count; where one is cut | 0.85; 0.5; 3 | judgements: about the last six races, clearly more than chance, no single race decides |
+| Way back: races behind the usual level; first race it can happen | 60; 20 | judgements: about three seasons, and one before a usual level is known |
 | A driver's own day: one lap, finish, race | 1.10, 1.35, 1.23 | forecast |
 | What both drivers of a car share besides | 5.0, 2.2 | forecast |
 | Gap to the teammate from which it is trusted less | 5 usual gaps | forecast |

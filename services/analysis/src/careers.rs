@@ -1,12 +1,12 @@
 //! Careers: how quick a driver was in each year of their career, and how a typical career goes. Qualifying from 1950, race pace from
-//! 1996. The same skills as the fastest drivers ([`crate::fastest_drivers`]), so a season and a best three read the same on both.
+//! 1996.
 //!
-//! A season. The driver against the average driver of that season, in % of a lap of that season. 80 % ranges from the joint draws of all
-//! careers. A season with fewer than five comparisons with a teammate has a reason instead. The year in F1 counts from the season of the
-//! first start, also through seasons away.
+//! A season. The driver against the average driver of that season, in % of a lap of that season, as everything up to its end says and nothing
+//! after it ([`crate::level::skill::Then`]): the figure of the comparison of two drivers. Ranges: 80 %. A season with fewer than five
+//! comparisons with a teammate has a reason instead. The year in F1 counts from the season of the first start, also through seasons away.
 //!
-//! The best three seasons: the fastest drivers' rule. How sure they are: the same choice in every draw; the range runs from the
-//! 10th percentile of the first year to the 90th of the last.
+//! The best three seasons: the fastest drivers' rule and skills ([`crate::fastest_drivers`]), from the whole career. How sure they are: the
+//! same choice in every draw; the range runs from the 10th percentile of the first year to the 90th of the last.
 //!
 //! The typical career. Every driver with four measured seasons: figure = the driver's own level + an effect of the year in F1 (lines
 //! between [`YEARS`]) or of the age (between [`AGES`]), solved within drivers, so quicker drivers staying longer does not bend it. The
@@ -29,6 +29,8 @@ use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
 use crate::skills::STARTED;
 
 const TYPICAL_DRAWS: usize = 400;
+/// Half the width of an 80 % range, in standard deviations.
+const Z80: f64 = 1.2816;
 /// Measured seasons a driver needs to count in the typical career.
 const LONG: usize = 4;
 pub const YEARS: [f64; 11] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0, 15.0, 19.0];
@@ -246,10 +248,12 @@ impl Product for Careers {
                     let n = seen.get(&s).and_then(|c| c.get(d)).map_or(0, |n| n.0);
                     let mut figures: [Option<f64>; 6] = [None; 6];
                     let mut reason = None;
-                    if let Some(i) = v.iter().position(|y| y.season == s) {
-                        let r = at[d] + i;
-                        let mut x: Vec<f64> = t.draws.row(r).iter().copied().collect();
-                        figures[..3].copy_from_slice(&[Some(pct(s, t.figure[r])), Some(pct(s, percentile(&mut x, 10.0))), Some(pct(s, percentile(&mut x, 90.0)))]);
+                    let then = career.then.get(&s).filter(|_| v.iter().any(|y| y.season == s));
+                    if let Some((then, p)) = then.and_then(|t| Some((t, t.drivers.iter().position(|x| x == d)?))) {
+                        // plus is quicker
+                        let k = kind as usize;
+                        let (figure, half) = (-then.mean[p][k], Z80 * then.cov[(4 * p + k, 4 * p + k)].max(0.0).sqrt());
+                        figures[..3].copy_from_slice(&[Some(figure), Some(figure - half), Some(figure + half)]);
                     } else if s < start {
                         reason = Some(format!("There are no lap times before {start}."));
                     } else if n == 0 {

@@ -1,17 +1,22 @@
 //! Drivers and cars solved together: every driver and every car has a level, and each Grand Prix moves them all at once. What is seen
 //! of a driver is driver and car together; teammates share the car, and drivers who change teams tie the cars to each other.
 //!
-//! Levels are in points: 400 more is ten wins to one in the race. A driver has a race level, an extra on one lap, a part for the
-//! rain, and a part for how they get on with their team's car, which starts again in another team. A car has a race level and an extra
-//! on one lap. Everything not yet known has a spread, and what a weekend moves follows from how sure each level is.
+//! Levels are in points: 400 more is ten wins to one in the race. A driver has a lasting race level and the form they are in, an extra on
+//! one lap, a part for the rain, and a part for how they get on with their team's car, which starts again in another team. A car has a
+//! race level and an extra on one lap. Everything not yet known has a spread, and what a weekend moves follows from how sure each level is.
+//!
+//! The level driven at is lasting + form. Form fades back to 0, slowly within a season and by half over a winter. A driver who has been off
+//! their usual level and keeps moving back towards it gets there sooner: a part of the way is added to the lasting level ([`Usual`]).
 //!
 //! One calculation, two uses:
 //! - the driver skill of the whole site ([`skill`]) hears speeds only ([`speeds`]);
 //! - the all-time rating ([`crate::all_time`]) hears results as well ([`results`]).
 //!
 //! It goes season by season. A weekend only uses what was known before it, so a later one never changes an earlier figure.
-//! [`look_back`] is the other view: every driver from their whole career.
+//! [`course`] looks back within one season: every race with everything up to the season's end. [`look_back`] is the other view: every
+//! driver from their whole career.
 
+pub mod course;
 pub mod results;
 pub mod skill;
 pub mod speeds;
@@ -61,6 +66,17 @@ pub const RAIN_DRIVER: f64 = 0.7;
 /// What one lap and the rain count of a driver as a whole.
 pub const ONE_LAP_SHARE: f64 = 0.405;
 pub const RAIN_SHARE: f64 = 0.148;
+/// The part of a driver's form that stays from race to race and over a winter.
+const FORM_RACE: f64 = 0.995;
+const FORM_WINTER: f64 = 0.5;
+/// The way back to the usual level: the part of the distance added after a race, from this many races on; the usual level is the average of
+/// so many races at most; how much of the surprises so far stays at each race, how large they have to be, and where one is cut.
+const BACK: f64 = 0.08;
+const BACK_FROM: usize = 20;
+const USUAL_RACES: usize = 60;
+const SURPRISE_STAYS: f64 = 0.85;
+const SURPRISE_FROM: f64 = 0.5;
+const SURPRISE_CUT: f64 = 3.0;
 /// Steps to the solution of a weekend.
 const STEPS: usize = 5;
 
@@ -69,17 +85,20 @@ const STEPS: usize = 5;
 pub struct Settings {
     /// How unsure it is where a new driver will settle (SD).
     pub new_driver: f64,
-    /// How far a driver moves by themself: from race to race, over a winter, and the one-lap extra over a winter (SD).
+    /// How far a driver's lasting level moves by itself: from race to race, over a winter, and the one-lap extra over a winter (SD).
     pub race: f64,
     pub winter: f64,
     pub lap_winter: f64,
     /// How far apart drivers are in how they get on with a team's car (SD); 0: not followed.
     pub seat: f64,
+    /// How far form takes a driver from the lasting level (SD).
+    pub form: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Id {
     Driver(usize),
+    Form(usize),
     Lap(usize),
     Rain(usize),
     Seat(usize),
@@ -91,7 +110,7 @@ impl Id {
     /// The driver or the car it belongs to.
     fn whose(self) -> Id {
         match self {
-            Id::Driver(d) | Id::Lap(d) | Id::Rain(d) | Id::Seat(d) => Id::Driver(d),
+            Id::Driver(d) | Id::Form(d) | Id::Lap(d) | Id::Rain(d) | Id::Seat(d) => Id::Driver(d),
             Id::Car(c) | Id::CarLap(c) => Id::Car(c),
         }
     }
@@ -131,6 +150,17 @@ impl State {
         }
     }
 
+    /// Only a part of each level stays.
+    fn fade(&mut self, stays: impl Fn(Id) -> f64) {
+        let f: Vec<f64> = self.ids.iter().map(|x| stays(*x)).collect();
+        for i in 0..f.len() {
+            self.level[i] *= f[i];
+            for j in 0..f.len() {
+                self.var[(i, j)] *= f[i] * f[j];
+            }
+        }
+    }
+
     fn drift(&mut self, by: impl Fn(Id) -> f64) {
         for (i, &x) in self.ids.iter().enumerate() {
             self.var[(i, i)] += (by(x) * SCALE).powi(2);
@@ -151,7 +181,25 @@ pub fn to_learn(races: usize) -> f64 {
     TO_LEARN * (-(races as f64) / LEARNING).exp()
 }
 
-/// The drivers left as they were after their last contest: race level, one-lap extra and rain part, each with its variance.
+/// A driver's usual level, and how the surprises of the races so far add up: above 0 when they keep beating what was expected.
+#[derive(Debug, Clone, Copy)]
+struct Usual {
+    level: f64,
+    surprise: f64,
+}
+
+impl Usual {
+    /// One race more: `moved` is what it changed, in SDs of what it told; `now` the level driven at after it, `races` with this one.
+    /// Returns what the lasting level gains on its way back.
+    fn after(&mut self, moved: f64, now: f64, races: usize) -> f64 {
+        self.surprise = SURPRISE_STAYS * self.surprise + (1.0 - SURPRISE_STAYS * SURPRISE_STAYS).sqrt() * moved.clamp(-SURPRISE_CUT, SURPRISE_CUT);
+        self.level += (now - self.level) / races.min(USUAL_RACES) as f64;
+        let (off, far) = (self.level - now, self.surprise.abs() - SURPRISE_FROM);
+        if races >= BACK_FROM && self.surprise * off > 0.0 && far > 0.0 { BACK * off * far.min(1.0) } else { 0.0 }
+    }
+}
+
+/// The drivers left as they were after their last contest: lasting race level, one-lap extra and rain part, each with its variance.
 type Left = [[f64; 2]; 3];
 
 fn unknown(new_driver: f64) -> Left {
@@ -170,6 +218,8 @@ pub struct Carry {
     /// Races of every driver so far, and who raced in the first season followed: how long before is not known, so nobody there is new.
     races: HashMap<usize, usize>,
     settled: HashSet<usize>,
+    /// Every driver's usual level (points, as driven: with what a new driver lacks taken off).
+    usual: HashMap<usize, Usual>,
     /// The starts of the last season with a race, by driver, and how many contests it had.
     starts: BTreeMap<usize, f64>,
     held: f64,
@@ -185,7 +235,7 @@ impl Carry {
     pub fn new(set: Settings) -> Carry {
         Carry {
             set, state: State { ids: vec![], at: HashMap::new(), level: DVector::zeros(0), var: M::zeros(0, 0) }, drivers: HashMap::new(), cars: HashMap::new(),
-            left: BTreeMap::new(), last: HashMap::new(), races: HashMap::new(), settled: HashSet::new(), starts: BTreeMap::new(), held: SEASON, home: HashMap::new(),
+            left: BTreeMap::new(), last: HashMap::new(), races: HashMap::new(), settled: HashSet::new(), usual: HashMap::new(), starts: BTreeMap::new(), held: SEASON, home: HashMap::new(),
             began: false,
         }
     }
@@ -211,13 +261,16 @@ impl Carry {
             let lack = self.to_learn(name);
             let here = d.and_then(|d| Some([*self.state.at.get(&Id::Driver(d))?, *self.state.at.get(&Id::Lap(d))?, *self.state.at.get(&Id::Rain(d))?]));
             let left = d.and_then(|d| self.left.get(&d)).copied().unwrap_or_else(|| unknown(self.set.new_driver));
-            let level: [f64; 3] = std::array::from_fn(|z| here.map_or(left[z][0], |h| self.state.level[h[z]]) / SCALE);
+            let mut level: [f64; 3] = std::array::from_fn(|z| here.map_or(left[z][0], |h| self.state.level[h[z]]) / SCALE);
+            // form counts like the lasting level
+            let form = d.and_then(|d| self.state.at.get(&Id::Form(d))).copied();
+            level[0] += form.map_or(0.0, |q| self.state.level[q] / SCALE);
             mean.push(std::array::from_fn(|q| (0..3).map(|z| FIGURES[q][z] * level[z]).sum::<f64>() - [lack, LAP * lack, 0.0, 0.0][q]));
             for (q, w) in FIGURES.iter().enumerate() {
-                rows.push(here.map_or(vec![], |h| h.into_iter().zip(*w).collect()));
+                rows.push(here.map_or(vec![], |h| h.into_iter().zip(*w).chain(form.map(|q| (q, w[0]))).collect()));
                 if here.is_none() {
                     for (r, v) in FIGURES.iter().enumerate() {
-                        alone[(4 * i + q, 4 * i + r)] = (0..3).map(|z| w[z] * v[z] * left[z][1]).sum::<f64>();
+                        alone[(4 * i + q, 4 * i + r)] = (0..3).map(|z| w[z] * v[z] * left[z][1]).sum::<f64>() + w[0] * v[0] * (self.set.form * SCALE).powi(2);
                     }
                 }
             }
@@ -241,19 +294,19 @@ impl Carry {
         let set = self.set;
         let (s, last) = (&mut self.state, &self.last);
         s.keep(|x| x.is_car() || season - last[&x.whose()] <= AWAY);
-        let stay: Vec<f64> = s.ids.iter().map(|x| if x.is_car() { CAR_WINTER } else { 1.0 }).collect();
-        for i in 0..stay.len() {
-            s.level[i] *= stay[i];
-            for j in 0..stay.len() {
-                s.var[(i, j)] *= stay[i] * stay[j];
-            }
-        }
+        let stays = |x: Id| match x {
+            Id::Car(_) | Id::CarLap(_) => CAR_WINTER,
+            Id::Form(_) => FORM_WINTER,
+            _ => 1.0,
+        };
+        s.fade(stays);
         // a car's spread stays what it is among the cars of its time
         let grown = (1.0 - CAR_WINTER * CAR_WINTER).sqrt();
         s.drift(|x| match x {
             Id::Car(_) => CARS_APART * grown,
             Id::CarLap(_) => CAR_LAP_SD * grown,
             Id::Driver(_) => set.winter,
+            Id::Form(_) => set.form * (1.0 - FORM_WINTER * FORM_WINTER).sqrt(),
             Id::Lap(_) => set.lap_winter,
             Id::Rain(_) | Id::Seat(_) => 0.0,
         });
@@ -268,8 +321,10 @@ impl Carry {
                 }
             }
             self.left.values_mut().for_each(|v| v[0][0] += by);
+            // the usual level is on the same scale
+            self.usual.values_mut().for_each(|u| u.level += by / SCALE);
         }
-        s.ids.iter().map(|x| (*x, if x.is_car() { CAR_WINTER } else { 1.0 })).collect()
+        s.ids.iter().map(|x| (*x, stays(*x))).collect()
     }
 
     /// Everybody of a contest's field in the state, a driver new in a team without a past there. `same` loses what starts again.
@@ -282,7 +337,7 @@ impl Carry {
         for &d in &who {
             if !s.at.contains_key(&Id::Driver(d)) && !new.iter().any(|x| x.0 == Id::Driver(d)) {
                 let l = self.left.get(&d).copied().unwrap_or_else(|| unknown(self.set.new_driver));
-                new.extend([(Id::Driver(d), l[0][0], l[0][1]), (Id::Lap(d), l[1][0], l[1][1]), (Id::Rain(d), l[2][0], l[2][1])]);
+                new.extend([(Id::Driver(d), l[0][0], l[0][1]), (Id::Form(d), 0.0, (self.set.form * SCALE).powi(2)), (Id::Lap(d), l[1][0], l[1][1]), (Id::Rain(d), l[2][0], l[2][1])]);
                 if seat > 0.0 {
                     new.push((Id::Seat(d), 0.0, seat));
                 }
@@ -323,8 +378,8 @@ pub struct Change {
     pub change: f64,
 }
 
-/// One contest for looking back: the state before and after it, what of the state before the winter or a change of team is still the
-/// same thing (with its factor), who took part and what each lacked.
+/// One contest for looking back: the state before it and after it (without the way back, which is on the way to the next one), what of
+/// the state before the winter or a change of team is still the same thing (with its factor), who took part and what each lacked.
 pub struct Step {
     before: State,
     after: State,
@@ -359,12 +414,17 @@ pub fn season(c: &mut Carry, year: i64, contests: &[Contest], heard: &Heard, jud
     }
     // by the length of the season before, which no later race can change
     let part = (SEASON / c.held).sqrt();
-    let drift = |s: &mut State| s.drift(|x| part * match x {
-        Id::Driver(_) => set.race,
-        Id::Car(_) => CAR_RACE,
-        Id::CarLap(_) => CAR_LAP_RACE,
-        _ => 0.0,
-    });
+    let stays = FORM_RACE.powf(SEASON / c.held);
+    let drift = |s: &mut State| {
+        s.fade(|x| if matches!(x, Id::Form(_)) { stays } else { 1.0 });
+        s.drift(|x| match x {
+            Id::Driver(_) => part * set.race,
+            Id::Form(_) => set.form * (1.0 - stays * stays).sqrt(),
+            Id::Car(_) => part * CAR_RACE,
+            Id::CarLap(_) => part * CAR_LAP_RACE,
+            _ => 0.0,
+        });
+    };
     for (k, x) in contests.iter().enumerate() {
         if x.field.is_empty() {
             let mut then = c.clone();
@@ -373,6 +433,7 @@ pub fn season(c: &mut Carry, year: i64, contests: &[Contest], heard: &Heard, jud
             continue;
         }
         let mut same: HashMap<Id, f64> = winter.take().unwrap_or_else(|| if back.is_some() { c.state.ids.iter().map(|x| (*x, 1.0)).collect() } else { HashMap::new() });
+        same.iter_mut().filter(|x| matches!(x.0, Id::Form(_))).for_each(|x| *x.1 *= stays);
         drift(&mut c.state);
         let (who, car) = c.enter(x, &mut same);
         if !x.sprint {
@@ -384,12 +445,27 @@ pub fn season(c: &mut Carry, year: i64, contests: &[Contest], heard: &Heard, jud
         let view = evidence.view(&before);
         let told = judge.map(|(j, first)| j.meetings(first + k, x, &view));
         let (level, var, raw) = evidence.solve(&before, &view, told.as_ref())?;
-        let change = told.as_ref().map_or_else(|| raw.clone(), |t| t.rules(&view, &raw, &who.iter().map(|d| c.races.get(d).copied().unwrap_or(0)).collect::<Vec<_>>()));
+        let races: Vec<usize> = who.iter().map(|d| c.races.get(d).copied().unwrap_or(0)).collect();
+        let rules = |raw: &[f64]| told.as_ref().map_or_else(|| raw.to_vec(), |t| t.rules(&view, raw, &races));
+        let mut change = rules(&raw);
+        if !x.sprint {
+            // the way back is part of what the contest gives, so that what some win the others still lose
+            let back: Vec<f64> = who.iter().enumerate().map(|(i, &d)| {
+                let q = [Id::Driver(d), Id::Form(d)].map(|x| before.at[&x]);
+                let of = |v: &M| v[(q[0], q[0])] + v[(q[1], q[1])] + 2.0 * v[(q[0], q[1])];
+                let moved = (level[q[0]] - before.level[q[0]] + level[q[1]] - before.level[q[1]]) / (of(&before.var) - of(&var)).max(1e-12).sqrt();
+                let now = (level[q[0]] + level[q[1]] + (change[i] - raw[i]) / unit) / SCALE - lack[i];
+                c.usual.entry(d).or_insert(Usual { level: now, surprise: 0.0 }).after(moved, now, races[i] + 1)
+            }).collect();
+            if back.iter().any(|b| *b != 0.0) {
+                change = rules(&raw.iter().zip(&back).map(|(r, b)| r + unit * b * SCALE).collect::<Vec<_>>());
+            }
+        }
         // only those who took part move
         let s = &mut c.state;
         s.var = var;
         for (i, (&d, &x)) in who.iter().zip(&car).enumerate() {
-            for id in [Id::Car(x), Id::CarLap(x), Id::Lap(d), Id::Rain(d), Id::Seat(d)] {
+            for id in [Id::Car(x), Id::CarLap(x), Id::Form(d), Id::Lap(d), Id::Rain(d), Id::Seat(d)] {
                 if let Some(&q) = s.at.get(&id) {
                     s.level[q] = level[q];
                 }
@@ -400,17 +476,20 @@ pub fn season(c: &mut Carry, year: i64, contests: &[Contest], heard: &Heard, jud
         for (i, (&d, &car)) in who.iter().zip(&car).enumerate() {
             let q = [Id::Driver(d), Id::Lap(d), Id::Rain(d)].map(|x| c.state.at[&x]);
             let l = q.map(|q| [c.state.level[q], c.state.var[(q, q)]]);
-            let both = unit * unit * l[0][1] + 2.0 * unit * mix * c.state.var[(q[0], q[1])] + mix * mix * l[1][1];
+            let (f, v) = (c.state.at[&Id::Form(d)], &c.state.var);
+            let both = unit * unit * (l[0][1] + v[(f, f)] + 2.0 * v[(q[0], f)]) + 2.0 * unit * mix * (v[(q[0], q[1])] + v[(f, q[1])]) + mix * mix * l[1][1];
             c.left.insert(d, l);
             c.last.insert(Id::Driver(d), year);
             c.last.insert(Id::Car(car), year);
             *c.races.entry(d).or_default() += usize::from(!x.sprint);
             *c.starts.entry(d).or_default() += 1.0;
             let to_learn = unit * c.lacks(d);
-            out.push(Change { contest: k, at: i, level: (unit * l[0][0] + mix * l[1][0] + rain * l[2][0]) / SCALE - to_learn, to_learn, sd: both.max(0.0).sqrt() / SCALE, change: change[i] / SCALE });
+            out.push(Change { contest: k, at: i, level: (unit * (l[0][0] + c.state.level[f]) + mix * l[1][0] + rain * l[2][0]) / SCALE - to_learn, to_learn, sd: both.max(0.0).sqrt() / SCALE, change: change[i] / SCALE });
         }
         if let Some(b) = back.as_deref_mut() {
-            b.push(Step { before, after: c.state.clone(), same, contest: k, race: !x.sprint, who, lack });
+            let mut after = c.state.clone();
+            who.iter().map(|&d| after.at[&Id::Driver(d)]).for_each(|q| after.level[q] = level[q]);
+            b.push(Step { before, after, same, contest: k, race: !x.sprint, who, lack });
         }
     }
     let held = contests.iter().filter(|x| !x.field.is_empty()).count();
@@ -448,11 +527,12 @@ impl Evidence<'_> {
         let at = |x: Id| s.at[&x];
         let of = self.who.iter().zip(self.car);
         let mut rows: Vec<Row> = of.clone().map(|(&d, &x)| {
-            vec![(at(Id::Driver(d)), less(RAIN_DRIVER, race)), (at(Id::Car(x)), less(RAIN_CAR, race)), (at(Id::Rain(d)), race)]
+            let own = less(RAIN_DRIVER, race);
+            vec![(at(Id::Driver(d)), own), (at(Id::Form(d)), own), (at(Id::Car(x)), less(RAIN_CAR, race)), (at(Id::Rain(d)), race)]
         }).collect();
         rows.extend(of.map(|(&d, &x)| {
             let (own, car) = (less(RAIN_DRIVER, lap), less(RAIN_CAR, lap));
-            vec![(at(Id::Driver(d)), own * LAP), (at(Id::Lap(d)), own), (at(Id::Car(x)), car * LAP), (at(Id::CarLap(x)), car), (at(Id::Rain(d)), LAP * lap)]
+            vec![(at(Id::Driver(d)), own * LAP), (at(Id::Form(d)), own * LAP), (at(Id::Lap(d)), own), (at(Id::Car(x)), car * LAP), (at(Id::CarLap(x)), car), (at(Id::Rain(d)), LAP * lap)]
         }));
         if self.seats {
             let n = self.who.len();
@@ -471,7 +551,7 @@ impl Evidence<'_> {
         View {
             together: DVector::from_fn(2 * n, |i, _| read(&rows[i], &s.level)),
             car: self.car.iter().map(|&x| race * s.level[s.at[&Id::Car(x)]]).collect(),
-            driver: self.who.iter().map(|&d| s.level[s.at[&Id::Driver(d)]]).collect(),
+            driver: self.who.iter().map(|&d| s.level[s.at[&Id::Driver(d)]] + s.level[s.at[&Id::Form(d)]]).collect(),
             new: DVector::from_fn(n, |i, _| self.lack[i] * SCALE),
             mates: M::from_fn(n, n, |i, j| f64::from(u8::from(self.car[i] == self.car[j]))),
         }
@@ -535,7 +615,7 @@ impl Evidence<'_> {
         let x = (M::identity(all, all) + &info * &apa).lu().solve(&(&info * pa.transpose())).with_context(|| format!("levels {}", self.c.event))?;
         let var = &s.var - &pa * x;
         let moved = |x: Id| level[s.at[&x]] - s.level[s.at[&x]];
-        let raw = self.who.iter().map(|&d| unit * moved(Id::Driver(d)) + mix * moved(Id::Lap(d)) + rain * moved(Id::Rain(d))).collect();
+        let raw = self.who.iter().map(|&d| unit * (moved(Id::Driver(d)) + moved(Id::Form(d))) + mix * moved(Id::Lap(d)) + rain * moved(Id::Rain(d))).collect();
         Ok((level, (&var + var.transpose()) / 2.0, raw))
     }
 }
@@ -590,7 +670,7 @@ pub fn look_back(steps: &mut Vec<Step>, next: &mut Option<Known>, draws: usize, 
         if step.race {
             let get = |x: Id, c: usize| m[(at[&x], c)] / SCALE;
             let w = &step.who;
-            let race = M::from_fn(w.len(), 1 + draws, |i, c| get(Id::Driver(w[i]), c) - step.lack[i]);
+            let race = M::from_fn(w.len(), 1 + draws, |i, c| get(Id::Driver(w[i]), c) + get(Id::Form(w[i]), c) - step.lack[i]);
             let lap = M::from_fn(w.len(), 1 + draws, |i, c| LAP * race[(i, c)] + get(Id::Lap(w[i]), c));
             let rain = M::from_fn(w.len(), 1 + draws, |i, c| get(Id::Rain(w[i]), c));
             out.push(Back { contest: step.contest, race, lap, rain });

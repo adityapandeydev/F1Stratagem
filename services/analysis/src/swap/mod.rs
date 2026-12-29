@@ -2,8 +2,8 @@
 //!
 //! A theoretical what-if, never a forecast: the car without its driver plus the other driver's skill, run by the lap by lap
 //! simulator of the prediction engine (`predictor-race-native`, one simulator for the whole project). X of the same season exchanges
-//! seats with D. X of another season since 1996 takes the seat and D sits out; X is then as good as everything up to the end of that
-//! season says, and nothing after it.
+//! seats with D. X of another season since 1996 takes the seat and D sits out. X is as good at every race as they were at it, from
+//! everything up to the end of their season and nothing after it; another season is brought in order, first race to last.
 //!
 //! [`replay`] simulates the season with [`weekend`] around each race, [`inputs`] and [`measured`] are what it knows, and [`job`]
 //! stores every driver in every car. Every simulation uses the same luck ([`random`]), so two of them differ by the drivers alone.

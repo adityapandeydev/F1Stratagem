@@ -2,7 +2,8 @@
 //! ([`super`]). How well a car suited a driver is followed too, but is not part of the skill: it is counted with the car.
 //!
 //! - A Grand Prix is measured with what was known before it ([`Weekend`]); a new race only adds to its own season.
-//! - Careers are looked at with everything known today ([`Career`]).
+//! - A driver of a season is as good as everything up to its end says, race by race and on average ([`Then`]).
+//! - Whole careers are looked at with everything known today ([`Career`]).
 //! - Figures in % of a lap: lower is quicker, 0 is the average driver of the grid. One usual gap between teammates of the time is worth the
 //!   same points in every season, so a figure is given in the % of its own season.
 
@@ -13,6 +14,7 @@ use anyhow::{Context, Result};
 use postgres::Transaction;
 
 use super::speeds::{self, hear, usual, Hearing, Source, Stored, Years, LAP_TIMES};
+use super::course::{course, Later};
 use super::{look_back, season, Carry, Known, Settings, Step, M, NEW_DRIVER_SD};
 use crate::all_time::contests::{self, Contest, Sheets, Upstream};
 use crate::normals::Normals;
@@ -21,7 +23,7 @@ use crate::pipeline::DataVersions;
 use crate::threads::{Kept, Once};
 
 /// Chosen by how well the levels foretell the next race's speeds, on halves of the seasons in turn.
-const SETTINGS: Settings = Settings { new_driver: NEW_DRIVER_SD, race: 13.9, winter: 20.9, lap_winter: 32.0, seat: 75.0 };
+const SETTINGS: Settings = Settings { new_driver: NEW_DRIVER_SD, race: 0.0, winter: 20.9, lap_winter: 32.0, seat: 75.0, form: 45.0 };
 const HEARING: Hearing = Hearing { own: [1.10, 1.35, 1.23], finish: 1.4, tail: 5.0 };
 /// So wide that nothing is assumed about a new driver: how well a driver is tied to the others by comparisons alone.
 const NOTHING_ASSUMED: f64 = 10.0 * NEW_DRIVER_SD;
@@ -220,6 +222,13 @@ impl Weekend {
         (mean.iter().zip(wet).map(|(m, w)| m[k] + w * m[2 + k]).collect(), v)
     }
 
+    /// How the errors of the drivers' dry skills hang together (correlations): race and one lap of the first driver, then the next.
+    pub fn together(&self, names: &[&str]) -> M {
+        let (_, cov) = self.of(names, false);
+        let at = |i: usize| 4 * (i / 2) + i % 2;
+        M::from_fn(2 * names.len(), 2 * names.len(), |i, j| cov[(at(i), at(j))] / (cov[(at(i), at(i))] * cov[(at(j), at(j))]).sqrt())
+    }
+
     /// A driver's skill on a dry track and what the rain adds, each with its spread (SD).
     pub fn figures(&self, kind: Kind, name: &str) -> [(f64, f64); 2] {
         let (mean, cov) = self.of(&[name], false);
@@ -265,11 +274,6 @@ pub struct Season {
 }
 
 impl Season {
-    /// Drivers' figures and their covariance as known at the end of the season (so far), % of a lap.
-    pub fn end(&self, names: &[String]) -> (Vec<[f64; 4]>, M) {
-        in_percent(self.carry[0].figures(names), self.percent)
-    }
-
     pub fn comparisons(&self, kind: Kind, name: &str) -> (i32, i32) {
         self.links.number.get(name).and_then(|i| self.links.count[kind as usize].get(i)).copied().unwrap_or_default()
     }
@@ -291,6 +295,37 @@ impl Season {
     }
 }
 
+/// The drivers of a season with everything up to its end (so far) and nothing after it, % of a lap (lower is quicker) against the average
+/// driver of the season's races: race, one lap, and what the rain adds to each.
+pub struct Then {
+    pub drivers: Vec<String>,
+    /// The average over the driver's own races.
+    pub mean: Vec<[f64; 4]>,
+    /// Of the averages: the four figures of the first driver, then the next.
+    pub cov: M,
+    /// The season's Grands Prix so far, and per driver the figures at each; none where the driver did not race.
+    pub events: Vec<String>,
+    pub races: Vec<Vec<Option<[f64; 4]>>>,
+}
+
+/// The season from its steps ([`super::season`]), and what the seasons before it need to look back. Second: race and one lap of every driver of
+/// it against those of the seasons after ([`super::course::Course::later`]), % of a lap of this season times points.
+fn then(steps: &[Step], contests: &[Contest], by: [f64; 2], later: Option<&Later>) -> Result<Option<(Then, M, Later)>> {
+    let Some((c, link)) = course(steps, later)? else { return Ok(None) };
+    let mut drivers = vec![String::new(); c.mean.len()];
+    let mut races = vec![vec![None; c.races.len()]; c.mean.len()];
+    for (k, r) in c.races.iter().enumerate() {
+        for ((x, &p), f) in contests[r.contest].field.iter().zip(&r.who).zip(&r.figures) {
+            drivers[p].clone_from(&x.driver);
+            races[p][k].get_or_insert(std::array::from_fn(|q| -(f[q] - c.middle[q]) * by[q % 2]));
+        }
+    }
+    let events = c.races.iter().map(|r| contests[r.contest].event.clone()).collect();
+    let (mean, cov) = in_percent((c.mean, c.cov), by);
+    let across = M::from_fn(c.later.nrows(), c.later.ncols(), |i, j| -c.later[(i, j)] * by[i % 2]);
+    Ok(Some((Then { drivers, mean, cov, events, races }, across, link)))
+}
+
 /// One driver's season with everything known today: points against the average driver of the season's races (more is quicker), the answer
 /// and then the joint draws.
 #[derive(Debug, Clone)]
@@ -303,6 +338,11 @@ pub struct Driven {
 /// Every driver's career with everything known today.
 pub struct Career {
     pub seasons: BTreeMap<(String, i64), Driven>,
+    /// Every season with what was known at its end.
+    pub then: BTreeMap<i64, Then>,
+    /// From 1996, race and one lap: the seasons' averages against each other. Per season its first row; two a driver.
+    first: BTreeMap<i64, usize>,
+    together: M,
     /// Quicker or slower in the rain than drivers of the same level (points of a race level; one lap: [`super::LAP`] times that): the answer
     /// and the draws.
     pub rain: BTreeMap<String, Vec<f64>>,
@@ -313,6 +353,12 @@ pub struct Career {
 }
 
 impl Career {
+    /// How the errors of two drivers' averages hang together (% of a lap, squared), each as known at the end of their own season, from 1996.
+    pub fn covariance(&self, kind: Kind, a: (i64, usize), b: (i64, usize)) -> f64 {
+        let at = |x: (i64, usize)| self.first[&x.0] + 2 * x.1 + kind as usize;
+        self.together[(at(a), at(b))]
+    }
+
     /// Every two teammates compared in a season, the first in the alphabet first: how often, and in the rain. Qualifying of 2003-2005 is not
     /// heard ([`speeds`]): there the skill comes from the race, and so do these.
     pub fn compared(&self, kind: Kind, y: i64) -> Vec<(&str, &str, (i32, i32))> {
@@ -338,6 +384,39 @@ impl Career {
     }
 }
 
+impl Career {
+    /// The seasons' own covariances and those between them (`across`: per season against the ones after it) in one.
+    fn join(&mut self, across: Vec<(i64, M)>) {
+        let mut n = 0;
+        for (y, t) in self.then.range(LAP_TIMES..) {
+            self.first.insert(*y, n);
+            n += 2 * t.drivers.len();
+        }
+        let mut all = M::zeros(n, n);
+        for (y, m) in across.iter().filter(|x| x.0 >= LAP_TIMES) {
+            let (from, own) = (self.first[y], &self.then[y]);
+            let mut column = 0;
+            for i in 0..2 * own.drivers.len() {
+                let a = 4 * (i / 2) + i % 2;
+                for j in 0..2 * own.drivers.len() {
+                    all[(from + i, from + j)] = own.cov[(a, 4 * (j / 2) + j % 2)];
+                }
+            }
+            for (z, t) in self.then.range(y + 1..) {
+                for j in 0..2 * t.drivers.len() {
+                    for i in 0..2 * own.drivers.len() {
+                        let v = -m[(4 * (i / 2) + i % 2, column)] * self.percent[z][j % 2];
+                        all[(from + i, self.first[z] + j)] = v;
+                        all[(self.first[z] + j, from + i)] = v;
+                    }
+                    column += 1;
+                }
+            }
+        }
+        self.together = all;
+    }
+}
+
 impl Driven {
     pub fn of(&self, kind: Kind) -> &[f64] {
         if kind == Kind::Race { &self.race } else { &self.lap }
@@ -351,6 +430,7 @@ pub struct Skills {
     sheets: Once<Sheets>,
     contests: Kept<i64, Vec<Contest>>,
     seasons: Kept<i64, Season>,
+    then: Kept<i64, Then>,
     career: Kept<i64, Career>,
 }
 
@@ -450,20 +530,46 @@ impl Skills {
         self.stored.years(data, tx, speeds::reads(y))
     }
 
+    /// A season's steps, to look back on.
+    fn steps(&self, data: &DataVersions, tx: &mut Transaction, y: i64, contests: &[Contest], years: &Years) -> Result<Vec<Step>> {
+        let first = *self.stored.prints(data)?.keys().next().context("no speeds")?;
+        let mut carry = if y == first { Carry::new(SETTINGS) } else { self.season(data, tx, y - 1)?.carry[0].clone() };
+        let mut steps = vec![];
+        season(&mut carry, y, contests, &hear(years, y, &HEARING)?, None, &mut |_, _| Ok(()), Some(&mut steps))?;
+        Ok(steps)
+    }
+
+    /// A season's drivers as known at its end (so far).
+    pub fn then(&self, data: &DataVersions, tx: &mut Transaction, y: i64) -> Result<Arc<Then>> {
+        self.then.get_or_make(&y, || {
+            let years = self.stored.years(data, tx, speeds::reads(y))?;
+            let contests = self.contests(data, tx, y, &years)?;
+            let steps = self.steps(data, tx, y, &contests, &years)?;
+            Ok(then(&steps, &contests, percent(&years, y)?, None)?.with_context(|| format!("no race in {y} yet"))?.0)
+        })
+    }
+
     /// Every driver's career, with everything known up to the end of season `last`.
     pub fn career(&self, data: &DataVersions, tx: &mut Transaction, last: i64) -> Result<Arc<Career>> {
         let end = self.season(data, tx, last)?;
         self.career.get_or_make(&last, || {
             let years = self.stored.years(data, tx, speeds::reads(last))?;
-            let mut out = Career { seasons: BTreeMap::new(), rain: BTreeMap::new(), percent: BTreeMap::new(), links: BTreeMap::new() };
+            let mut out = Career { seasons: BTreeMap::new(), then: BTreeMap::new(), first: BTreeMap::new(), together: M::zeros(0, 0), rain: BTreeMap::new(),
+                percent: BTreeMap::new(), links: BTreeMap::new() };
             let mut rng = Normals::new(&format!("skills/career/{last}"));
-            let (mut next, mut steps): (Option<Known>, Vec<Step>) = (None, vec![]);
+            let mut next: Option<Known> = None;
+            let (mut later, mut across): (Option<Later>, Vec<(i64, M)>) = (None, vec![]);
             let first = *self.stored.prints(data)?.keys().next().context("no speeds")?;
             drop(end);
             for y in (first..=last).rev() {
-                let mut carry = if y == first { Carry::new(SETTINGS) } else { self.season(data, tx, y - 1)?.carry[0].clone() };
                 let contests = self.contests(data, tx, y, &years)?;
-                season(&mut carry, y, &contests, &hear(&years, y, &HEARING)?, None, &mut |_, _| Ok(()), Some(&mut steps))?;
+                let mut steps = self.steps(data, tx, y, &contests, &years)?;
+                let by = percent(&years, y)?;
+                if let Some((t, m, link)) = then(&steps, &contests, by, later.as_ref().filter(|_| y >= LAP_TIMES))? {
+                    later = Some(link);
+                    across.push((y, m));
+                    out.then.insert(y, t);
+                }
                 for b in look_back(&mut steps, &mut next, DRAWS, &mut rng)?.into_iter().rev() {
                     for (i, x) in contests[b.contest].field.iter().enumerate() {
                         let d = out.seasons.entry((x.driver.clone(), y)).or_insert_with(|| Driven { races: 0, race: vec![0.0; 1 + DRAWS], lap: vec![0.0; 1 + DRAWS] });
@@ -482,8 +588,9 @@ impl Skills {
                         n.1 += i32::from(wet);
                     });
                 }
-                out.percent.insert(y, percent(&years, y)?);
+                out.percent.insert(y, by);
             }
+            out.join(across);
             // against the average driver of the season's races
             let mut middle: BTreeMap<i64, (f64, [Vec<f64>; 2])> = BTreeMap::new();
             for ((_, y), d) in &out.seasons {

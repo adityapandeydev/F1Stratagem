@@ -1,4 +1,4 @@
-//! What a swap is made from: the season's measured pace, the skills as known at its end, what broke and who was sent back on the
+//! What a swap is made from: the season's measured pace, the skills race by race as known at its end, what broke and who was sent back on the
 //! grid (all from the tables, [`super::measured`]), and how the races of the season run (a file of the prediction engine,
 //! `race-settings/1`).
 
@@ -48,12 +48,13 @@ pub struct Spreads {
     pub tau_q_wet: f64,
 }
 
-/// A fitted skill (`season` given) or wet adjustment (`season` none); its place in the list is its row in the covariance.
+/// A driver's skill (`season` given) or wet adjustment (`season` none) at every race of the season; its place in the list is its row in the
+/// covariance. `sd_pct`: how unsure the average over the season is.
 #[derive(Debug, Clone, Serialize)]
 pub struct Param {
     pub driver: String,
     pub season: Option<i64>,
-    pub mean_pct: f64,
+    pub by_race: Vec<f64>,
     pub sd_pct: f64,
 }
 
@@ -134,13 +135,15 @@ pub struct Season {
 
 #[derive(Debug, Clone)]
 pub struct Skill {
-    pub mean_pct: f64,
+    pub by_race: Vec<f64>,
     pub sd_pct: f64,
-    /// Mean, spread and covariance with the skill of what the rain adds.
-    pub wet: [f64; 3],
+    /// What the rain adds: at every race, its spread, and its covariance with the skill.
+    pub wet: Vec<f64>,
+    pub wet_sd: f64,
+    pub both: f64,
 }
 
-/// A driver as good as at the end of another season, in % of a lap of the season they are put in.
+/// A driver as good as in another season, race by race ([`carried`]), in % of a lap of the season they are put in.
 #[derive(Debug, Clone)]
 pub struct Guest {
     pub driver: String,
@@ -278,6 +281,29 @@ pub fn read_settings(root: &Path, season: i64) -> Result<Settings> {
     Ok(s)
 }
 
+/// Straight between the values, `x` counted from the first; held at the ends.
+fn between(v: &[(f64, f64)], x: f64) -> f64 {
+    let i = v.partition_point(|p| p.0 <= x);
+    match (i.checked_sub(1).map(|i| v[i]), v.get(i)) {
+        (Some(a), Some(b)) => a.1 + (b.1 - a.1) * (x - a.0) / (b.0 - a.0),
+        (Some(a), None) => a.1,
+        (None, b) => b.map_or(f64::NAN, |b| b.1),
+    }
+}
+
+/// A driver's figure at every race of their season: one they missed lies between the races around it.
+pub fn every_race(v: &[Option<f64>]) -> Vec<f64> {
+    let known: Vec<(f64, f64)> = v.iter().enumerate().filter_map(|(i, x)| Some((i as f64, (*x)?))).collect();
+    (0..v.len()).map(|i| between(&known, i as f64)).collect()
+}
+
+/// A driver's own races of one season over the `n` races of another: the first at the first, the last at the last, stretched between.
+pub fn carried(v: &[Option<f64>], n: usize) -> Vec<f64> {
+    let own: Vec<(f64, f64)> = v.iter().flatten().enumerate().map(|(i, x)| (i as f64, *x)).collect();
+    let step = if n > 1 { own.len().saturating_sub(1) as f64 / (n - 1) as f64 } else { 0.0 };
+    (0..n).map(|i| between(&own, i as f64 * step)).collect()
+}
+
 /// The name of a driver as good as in another season: they can meet themselves in one race.
 pub fn guest_name(driver: &str, year: i64) -> String {
     format!("{driver}@{year}")
@@ -291,10 +317,10 @@ impl Season {
             let skill = guest.skill.get(kind);
             let params = out.params.get_mut(kind);
             let size = params.len();
-            let [mean, sd, both] = skill.wet;
+            let (sd, both) = (skill.wet_sd, skill.both);
             let block = [[skill.sd_pct * skill.sd_pct, both], [both, sd * sd]];
-            params.push(Param { driver: guest.driver.clone(), season: Some(guest.year), mean_pct: skill.mean_pct, sd_pct: skill.sd_pct });
-            params.push(Param { driver: guest_name(&guest.driver, guest.year), season: None, mean_pct: mean, sd_pct: sd });
+            params.push(Param { driver: guest.driver.clone(), season: Some(guest.year), by_race: skill.by_race.clone(), sd_pct: skill.sd_pct });
+            params.push(Param { driver: guest_name(&guest.driver, guest.year), season: None, by_race: skill.wet.clone(), sd_pct: sd });
             let cov = out.cov.get_mut(kind);
             cov.iter_mut().for_each(|row| row.resize(size + block.len(), 0.0));
             cov.extend(block.into_iter().map(|b| [vec![0.0; size], b.to_vec()].concat()));
@@ -302,5 +328,22 @@ impl Season {
         let (race, qualifying) = (self.params.race.len(), self.params.qualifying.len());
         out.together.push(Cross { race, qualifying, cov: guest.other });
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missed_race_lies_between_the_ones_around_it() {
+        assert_eq!(every_race(&[None, Some(1.0), None, None, Some(4.0), None]), [1.0, 1.0, 2.0, 3.0, 4.0, 4.0]);
+    }
+
+    #[test]
+    fn another_season_is_carried_over_from_its_first_race_to_its_last() {
+        assert_eq!(carried(&[Some(0.0), None, Some(1.0), Some(4.0)], 5), [0.0, 0.5, 1.0, 2.5, 4.0]);
+        assert_eq!(carried(&[None, Some(2.0)], 3), [2.0; 3]);
+        assert_eq!(carried(&[Some(3.0), Some(5.0)], 1), [3.0]);
     }
 }

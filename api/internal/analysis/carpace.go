@@ -10,7 +10,7 @@ import (
 )
 
 // A car's pace with its drivers taken out, race by race: the analysis car-only pace (design/analysis/car-only-race-pace.md)
-// with the swap's skills. Each measured driver of the car gives gap - (skill + wet share x wet adjustment); the car combines
+// with the swap's skills, race by race. Each measured driver of the car gives gap - (skill + wet share x wet adjustment); the car combines
 // its drivers with weights 1 / (skill variance + race-day noise), race-day noise = c x the gap's stated range variance + tau^2/2
 // in a race, tau_q^2/2 in qualifying (the wet spread in a wet or mixed segment), the spreads pinned for that season. A driver put
 // in the car = that figure + his skill (+ the car's wet share x his wet adjustment).
@@ -83,9 +83,10 @@ func carRaces(f *fullFit, nz noiseSet, kind string, season int, measured map[sea
 			} else if p.wetLaps != nil && *p.wetLaps > 0 && p.laps > 0 {
 				share = float64(*p.wetLaps) / float64(p.laps)
 			}
-			e := est{v: p.gap - sk.mean, share: share, noise: noise, skill: sk.idx, wet: -1}
+			here := []int{p.round}
+			e := est{v: p.gap - sk.over(here), share: share, noise: noise, skill: sk.idx, wet: -1}
 			if hasWet && share > 0 {
-				e.v -= share * wp.mean
+				e.v -= share * wp.over(here)
 				e.wet = wp.idx
 			}
 			e.w = 1 / (sk.sd*sk.sd + noise)
@@ -116,8 +117,8 @@ func carRaces(f *fullFit, nz noiseSet, kind string, season int, measured map[sea
 	return out
 }
 
-// inCar: driver x (season xs) in the car at one race: the car's figure + his skill (+ the wet share x his wet adjustment).
-func inCar(c carRace, f *fullFit, kind, x string, xs int) (float64, map[int]float64, bool) {
+// inCar: driver x (season xs) in the car at one race (round): the car's figure + his skill (+ the wet share x his wet adjustment).
+func inCar(c carRace, round int, f *fullFit, kind, x string, xs int) (float64, map[int]float64, bool) {
 	sx, ok := f.skill[kind][dseason{x, xs}]
 	if !ok {
 		return 0, nil, false
@@ -126,11 +127,12 @@ func inCar(c carRace, f *fullFit, kind, x string, xs int) (float64, map[int]floa
 	for i, v := range c.coef {
 		coef[i] = v
 	}
-	v := c.raw + sx.mean
+	here := []int{round}
+	v := c.raw + sx.over(here)
 	coef[sx.idx]++
 	if c.share > 0 {
 		if wx, ok := f.wetOf(kind, dseason{x, xs}); ok {
-			v += c.share * wx.mean
+			v += c.share * wx.over(here)
 			coef[wx.idx] += c.share
 		}
 	}
@@ -145,6 +147,8 @@ type carPaceResult struct {
 	coef          map[int]float64
 	races         int
 	share         float64
+	// the races it is over
+	rounds []int
 }
 
 func carPace(cars map[int]carRace, rounds []int, round *int, f *fullFit, kind, x string, xs int) (carPaceResult, bool) {
@@ -157,21 +161,23 @@ func carPace(cars map[int]carRace, rounds []int, round *int, f *fullFit, kind, x
 		if !ok {
 			return carPaceResult{}, false
 		}
-		v, coef, ok := inCar(c, f, kind, x, xs)
-		return carPaceResult{value: v, spread: c.noise, coef: coef, races: 1, share: c.share}, ok
+		v, coef, ok := inCar(c, *round, f, kind, x, xs)
+		return carPaceResult{value: v, spread: c.noise, coef: coef, races: 1, share: c.share, rounds: []int{*round}}, ok
 	}
 	vs := []float64{}
+	used := []int{}
 	sum := map[int]float64{}
 	for _, r := range rounds {
 		c, ok := cars[r]
 		if !ok {
 			continue
 		}
-		v, coef, ok := inCar(c, f, kind, x, xs)
+		v, coef, ok := inCar(c, r, f, kind, x, xs)
 		if !ok {
 			return carPaceResult{}, false
 		}
 		vs = append(vs, v)
+		used = append(used, r)
 		for i, a := range coef {
 			sum[i] += a
 		}
@@ -193,5 +199,5 @@ func carPace(cars map[int]carRace, rounds []int, round *int, f *fullFit, kind, x
 		ss += (v - mean) * (v - mean)
 	}
 	se := 1.2533 * math.Sqrt(ss/float64(n-1)) / math.Sqrt(float64(n))
-	return carPaceResult{value: median(vs), spread: se * se, coef: sum, races: n}, true
+	return carPaceResult{value: median(vs), spread: se * se, coef: sum, races: n, rounds: used}, true
 }

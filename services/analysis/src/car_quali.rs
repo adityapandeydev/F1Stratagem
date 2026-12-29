@@ -24,10 +24,10 @@ use nalgebra::{DMatrix, DVector};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub const DRAWS: usize = 4000;
-/// How unsure a one-lap skill may be for a published car, in % (the race keeps its own limit). Tighter before 2008: at 0.35 only about
-/// half the cars of those seasons would show, often without the quickest one, and the list would mislead.
+/// How unsure a one-lap skill may be for a published car, in % (the race keeps its own limit). Before 2008 no car is published: a fifth to
+/// a third of the field would not be sure enough, on some days the quickest car, and the list would mislead.
 pub fn strong_sd(event: &str) -> f64 {
-    if event[..4].parse::<i32>().is_ok_and(|y| y < 2008) { 0.25 } else { 0.35 }
+    if event[..4].parse::<i32>().is_ok_and(|y| y < 2008) { 0.0 } else { 0.35 }
 }
 pub const MIN_WET: i32 = 3;
 

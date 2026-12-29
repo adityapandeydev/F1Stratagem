@@ -116,10 +116,13 @@ pub struct Speed {
 }
 
 impl Pace {
-    /// One draw of the car figures: each driver's skill moved once for the season by its uncertainty; a car moves by minus
-    /// the mean of its drivers' moves; each event re-zeroed.
+    /// One draw of the car figures: each driver's skill moved once for the season by its uncertainty.
     pub fn car_draw(&self, rng: &mut Normals) -> Vec<BTreeMap<String, f64>> {
-        let shift: BTreeMap<&str, f64> = self.sd.iter().map(|(d, sd)| (d.as_str(), rng.normal() * sd)).collect();
+        self.car_moved(&self.sd.iter().map(|(d, sd)| (d.as_str(), rng.normal() * sd)).collect())
+    }
+
+    /// The car figures with the drivers' skills moved by these: a car moves by minus the mean of its drivers' moves; each event re-zeroed.
+    pub fn car_moved(&self, shift: &HashMap<&str, f64>) -> Vec<BTreeMap<String, f64>> {
         self.car
             .iter()
             .zip(&self.drivers)

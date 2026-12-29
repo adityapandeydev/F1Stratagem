@@ -98,11 +98,25 @@ less for the car and more for the driver's rain part.
 
 ## Between contests
 
-- From race to race a driver becomes less sure by 22.3 points and a car by 45, so a car can move up or down during a season. In a longer season each race adds a little
-  less, so that every season moves everybody as much.
-- Over a winter a driver becomes less sure by 42.2 points. A car keeps 0.8 of its distance to the average car.
+A driver's level is two numbers added up, as in the [driver skill](driver-skills.md#between-weekends): the **lasting level** and the **form** they are in. The rating shows
+their sum.
+
+```mermaid
+flowchart LR
+    lasting["<b>Lasting level</b><br/>less sure by 11 points a race<br/>and 41.8 a winter"] --> sum(("+")) --> rating["<b>Rating</b>"]
+    form["<b>Form</b><br/>up to 90 points either way (SD),<br/>half of it gone after a winter"] --> sum
+    rating -- "off the usual level, and moving back to it<br/>race after race: 8 % of the way" --> lasting
+```
+
+- **The lasting level** becomes less sure by 11 points from race to race and by 41.8 over a winter.
+- **Form** fades towards nought, 0.5 % from race to race and by half over a winter, and can be 90 points up or down (one standard deviation). That is twice as much
+  as in the skill: results swing further than lap times.
+- **The way back to the usual level** works as in the skill. It is added to a driver's gain before the rules below and before the gains are balanced, so what
+  one driver wins by it the others lose, and the race still adds up to zero.
+- **A car** becomes less sure by 45 points from race to race, so it can move up or down during a season, and keeps 0.8 of its distance to the average car over a winter. In a
+  longer season each race adds a little less, so that every season moves everybody as much.
 - How far apart cars are is taken as the same in every season, 257 points (one standard deviation). How quick a car is shows in its own races only.
-- Before every season all drivers are moved by the same amount, so that the average driver on the grid of the season before is at 1500 again, not counting
+- Before every season all drivers, their lasting and their usual level, are moved by the same amount, so that the average driver on the grid of the season before is at 1500 again, not counting
   what new drivers have still to learn.
 - A driver who was away for more than three seasons returns with the level and the uncertainty held at the last race.
 
@@ -161,7 +175,8 @@ the ratings then best foretell the next contest, on one half of the seasons at a
 | New car, against the average | -154 | forecast: new teams start behind |
 | How far apart cars are (SD); one-lap extra | 257; 200 | measured from the speeds of all seasons |
 | Car: from race to race; kept over a winter | 45; 0.8 | measured |
-| Driver: from race to race; over a winter; one-lap extra over a winter | 22.3; 42.2; 20 | forecast |
+| Lasting level: from race to race; over a winter; one-lap extra over a winter | 11; 41.8; 20 | forecast |
+| Form: spread (SD) | 90 | forecast |
 | Weight of the field; of each teammate | 1.34; 0.105 | forecast |
 | Difference between two cars at which a result counts half | 500 | forecast; from 350 to 1000 it hardly matters |
 | Qualifying, sprint, against a race | 0.99, 0.686 | forecast |
@@ -174,7 +189,7 @@ the ratings then best foretell the next contest, on one half of the seasons at a
 | Limit for a newcomer, and for how many races | 60, 5 | a judgement |
 | Teammate rule, 20 races before a peak, 25 for a place | | a judgement |
 
-The remaining settings, how speeds are measured and turned into points, are those of the [driver skill](driver-skills.md#settings).
+The remaining settings, how speeds are measured and turned into points, how form fades and the way back, are those of the [driver skill](driver-skills.md#settings).
 
 ## What the rating does not show
 

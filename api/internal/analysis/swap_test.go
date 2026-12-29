@@ -3,6 +3,7 @@ package analysis
 import (
 	"context"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -63,7 +64,7 @@ func TestCarRacesTakeTheDriversOut(t *testing.T) {
 	if math.Abs(c.raw-0.75) > 1e-12 || math.Abs(c.coef[0]+0.5) > 1e-12 || math.Abs(c.coef[1]+0.5) > 1e-12 {
 		t.Fatalf("raw %v coef %v", c.raw, c.coef)
 	}
-	v, coef, ok := inCar(c, f, "race", "x", 2026)
+	v, coef, ok := inCar(c, 1, f, "race", "x", 2026)
 	if !ok || math.Abs(v-0.25) > 1e-12 || coef[2] != 1 {
 		t.Fatalf("in car %v %v %v", v, coef, ok)
 	}
@@ -72,6 +73,46 @@ func TestCarRacesTakeTheDriversOut(t *testing.T) {
 	c = carRaces(f, nz, "race", 2026, measured, "t")[1]
 	if c.raw >= 0.75 || c.raw <= 0.7 {
 		t.Fatalf("weighted raw %v", c.raw)
+	}
+}
+
+// Every race with the skill of that race, both of the car's own drivers and of the one put in.
+func TestEveryRaceUsesTheSkillOfThatRace(t *testing.T) {
+	f := &fullFit{skill: map[string]map[dseason]fullParam{"race": {
+		{"a", 2025}: {idx: 0, sd: 0.1, at: map[int]float64{1: 0, 2: 0.1, 3: 0.2}}, {"x", 2025}: {idx: 1, sd: 0.1, at: map[int]float64{1: -0.1, 2: -0.2, 3: -0.6}},
+	}}, wet: map[string]map[string]fullParam{"race": {}}}
+	cars := carRaces(f, noiseSet{}, "race", 2025, map[seatKey][]pacePoint{{"a", "t"}: {{round: 1, gap: 0.5}, {round: 2, gap: 0.5}, {round: 3, gap: 0.5}}}, "t")
+	// the car: 0.5, 0.4, 0.3; with x: 0.4, 0.2, -0.3
+	cp, ok := carPace(cars, []int{1, 2, 3}, nil, f, "race", "x", 2025)
+	if !ok || math.Abs(cp.value-0.2) > 1e-12 || len(cp.rounds) != 3 {
+		t.Fatalf("%+v %v", cp, ok)
+	}
+	if v := f.skill["race"][dseason{"x", 2025}].over(cp.rounds); math.Abs(v+0.3) > 1e-12 {
+		t.Fatalf("average %v", v)
+	}
+}
+
+func TestMissedRacesAndAnotherSeason(t *testing.T) {
+	some := func(v ...float64) []*float64 {
+		out := []*float64{}
+		for _, x := range v {
+			if math.IsNaN(x) {
+				out = append(out, nil)
+			} else {
+				out = append(out, &x)
+			}
+		}
+		return out
+	}
+	no := math.NaN()
+	if got := everyRace(some(no, 1, no, no, 4, no)); !slices.Equal(got, []float64{1, 1, 2, 3, 4, 4}) {
+		t.Fatal(got)
+	}
+	if got := carried(some(0, no, 1, 4), 5); !slices.Equal(got, []float64{0, 0.5, 1, 2.5, 4}) {
+		t.Fatal(got)
+	}
+	if got := carried(some(no, 2), 3); !slices.Equal(got, []float64{2, 2, 2}) {
+		t.Fatal(got)
 	}
 }
 

@@ -31,10 +31,10 @@ marked. The Indianapolis 500 is left out.
 ## A season's figure
 
 - **Session.** The median over the Grands Prix of a car's distance ahead of the middle car, divided by the usual gap between two
-  teammates (median of the three seasons before it), then drawn towards the middle by how unsure it is:
+  teammates (median of the three seasons before it), then drawn towards the middle by how unsure the session's cars are:
 
   ```math
-  a = \frac{m - c}{u} \cdot \frac{s^2}{s^2 + e^2}
+  a = \frac{m - c}{u} \cdot \frac{s^2}{s^2 + \overline{e^2}}
   ```
 
   - $c$ is the car's gap to the quickest and $m$ that of the middle car, both in % of a lap; $u$ is the usual gap between two teammates.
@@ -42,13 +42,19 @@ marked. The Indianapolis 500 is left out.
   - **Why divided by $u$.** Fields were once much wider than today. Two teammates drive the same car in every year, so the
     gap between them is a measure that means the same in 1955 and in 2025.
   - **Why the middle car.** The quickest car's own rivals may be good or poor; the middle of the field stands still.
-  - **Why drawn in.** $s$ is how far apart cars usually are, 1.34 usual gaps in every season (the 257 points of the [driver skill](driver-skills.md#settings)), and $e$ the
-    error of this figure. The most extreme of many unsure figures is
-    usually also the luckiest; the second factor takes about that luck out. A figure without error keeps all of its lead.
+  - **Why drawn in.** $s$ is how far apart cars usually are, 1.34 usual gaps in every season (the 257 points of the [driver skill](driver-skills.md#settings)), and $\overline{e^2}$
+    the average squared error of the season's cars in that session. The most extreme of many unsure figures is
+    usually also the luckiest; the second factor takes about that luck out. Figures without error keep all of their lead.
+  - **Why the same factor for every car.** Drawn in each by its own error, a car could be passed by one that was measured slower, only because its
+    drivers are known less well.
 - **Season.** Qualifying and race count the same: no reason makes a quick lap say more of a car than a quick race. A car needs both,
   each from at least half of the Grands Prix.
 - **Lead.** To the second best car and to the middle car. The lead in one session is over the best other car there.
-- **Range.** 80 % of 1,000 draws of the season's Grands Prix; the chance of being the best car is its share of the draws.
+- **Range.** 80 % of 1,000 draws of the season; the chance of being the best car is its share of the draws. In each draw the Grands Prix are drawn
+  with replacement, and every driver's skill is moved by as much as it is unsure. It is moved **once for the whole season, in qualifying and race together, and
+  together with the drivers it is linked to**: a driver who is better than thought is so at every race of the year, and that car is then worse than
+  thought at every race. Drawn anew for each session, such errors would cancel out and the best car would look surer than it is. How the errors of two
+  drivers hang together is taken from the Grand Prix nearest the middle of the season that both took part in.
 
 ## Grand Prix by Grand Prix
 

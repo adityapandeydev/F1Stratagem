@@ -90,8 +90,8 @@ Fifty-one kinds of output.
 | `pace.combined` | [Combined pace](../../design/analysis/combined-pace.md) | 2018 |
 | `teammates.qualifying`, `.sprint_qualifying`, `.race_history`, `.race_modern`, `.unified` | Teammate gaps and the one table that joins them | 1996 |
 | `skills.speeds` | The measured speeds of every driver behind the [driver skill](../../design/analysis/driver-skills.md), one output per season | 1950 |
-| `skills.weekend`, `skills.full` | The driver skill as known before each weekend, and over the whole career | 1996 |
-| `skills.season_end`, `swap.season` | [Driver swap](../../design/analysis/driver-swap.md): skills as known at the end of each season; every driver in every car, simulated lap by lap | 1996, 2018 |
+| `skills.weekend`, `skills.full` | The driver skill as known before each weekend, and one figure per season as known at its end | 1996 |
+| `skills.season_end`, `swap.season` | [Driver swap](../../design/analysis/driver-swap.md): skills race by race as known at the end of each season; every driver in every car, simulated lap by lap | 1996, 2018 |
 | `skills.rookies` | [Rookies](../../design/analysis/rookies.md) | 1980 |
 
 **Champions, careers and ratings**
@@ -122,8 +122,8 @@ Fifty-one kinds of output.
 | `pace`, `held_up`, `sprint_runs` | The race pace fit; what the laps behind other cars say; sprints on dry and wet tyres |
 | `tyre_history` | Tyre wear by layout and physical tyre, for races that cannot measure their own |
 | `corners`, `envelope`, `pass_places`, `race_laps`, `circuit_maps` | Telemetry measurements |
-| `level::*` | Drivers and cars solved together: `speeds` what was measured, `skill` the driver skill of the site, `results` what the all-time rating also hears |
-| `teammates::*`, `skills`, `weekend_skills`, `season_skills`, `full_skills` | Teammate gaps; the driver skill before each weekend, at the end of each season and over the career |
+| `level::*` | Drivers and cars solved together: `speeds` what was measured, `skill` the driver skill of the site, `course` a season looked back on from its end, `results` what the all-time rating also hears |
+| `teammates::*`, `skills`, `weekend_skills`, `season_skills`, `full_skills` | Teammate gaps; the driver skill before each weekend, race by race as known at a season's end, and one figure per season |
 | `swap::*` | Driver swaps on the prediction engine's race simulator, a path dependency |
 | `team_quali`, `car_quali`, `car_race`, `combined` | Qualifying, car-only and combined pace |
 | `champions`, `champion_pace`, `title_odds` | Champions and their cars |

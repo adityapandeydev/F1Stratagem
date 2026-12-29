@@ -36,8 +36,8 @@ Percent of lap time, plus = the rookie is slower.
 - **1980-1995** each driver's best qualifying time of the weekend (f1data's `qualifying_times_early`) against the drivers of the
   same entrant and constructor.
 - **Two teammates** at one Grand Prix: the mean of the counted gaps.
-- **Against the average driver**: the gap plus the teammate's [skill](driver-skills.md#the-skill) against the average driver of that season, as the whole career shows it.
-  A later season can therefore move an earlier figure slightly.
+- **Against the average driver**: the gap plus the teammate's [skill](driver-skills.md#the-skill) against the average driver of that season, as known at its end.
+  A later season never moves an earlier figure.
 
 A gap is counted when the session was dry and the two were no more than 5 % apart. The others are stored and drawn with their
 reason (`wet`, `unclear`, `apart`). There is no weather record before 1996: every session counts. In the wet a gap says as much of the

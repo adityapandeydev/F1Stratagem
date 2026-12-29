@@ -7,15 +7,21 @@
 //!
 //! Season. A car's figure in a session: the median of its Grand Prix figures ahead of the middle car's, divided by the usual gap
 //! between two teammates of the three seasons before ([`speeds::usual`]), so that every year is on one scale; drawn towards the middle by
-//! how unsure it is against how far apart cars usually are ([`crate::level::CARS_APART`]). Sessions count the same. Only cars measured in every session used. Ranges:
-//! 80 % of the season's draws ([`champions::measure`]).
+//! how unsure the session's cars are on average against how far apart cars usually are ([`crate::level::CARS_APART`]): the same part for
+//! every car of it, so that the order stays the measured one. Sessions count the same. Only cars measured in every session used.
+//!
+//! How sure. Draws of the whole season ([`champions::measure`]): its Grands Prix with replacement, and every driver's skill moved by its
+//! uncertainty, once for the season and in both sessions together, because a driver who is better than thought is so in every car and
+//! session of the year ([`Shifts`]). Ranges are 80 % of the draws, the chance to be the best car the share of them it leads.
 //!
 //! Grand Prix by Grand Prix. The same distances of one weekend, not drawn towards the middle, each behind the weekend's best car; and
 //! a line through the season ([`crate::rookies::line`]) for each car, behind the best line.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use anyhow::{Context, Result};
+use nalgebra::SymmetricEigen;
 use postgres::Transaction;
 
 use crate::all_time::contests::{self, median, Contest, Upstream};
@@ -25,8 +31,10 @@ use crate::champion_pace::{self, Pace};
 use crate::champions::{self, output_ids, MIN_LINKED, MIN_SHARE};
 use crate::history::reliability::Reliability;
 use crate::history::results::EventTable;
-use crate::level::{CARS_APART, RACE_WORTH};
+use crate::level::skill::Weekend;
 use crate::level::speeds::{self, Source, FULL, LAP_TIMES};
+use crate::level::{CARS_APART, M, RACE_WORTH};
+use crate::normals::Normals;
 use crate::pipeline::fingerprint::{fingerprint, Inputs};
 use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
 
@@ -51,13 +59,17 @@ struct Part {
 
 /// `name`: the session's name in the draws' seed; `mates`: the usual gap between two teammates (%); `spread`: how far apart cars are, in
 /// those gaps.
-fn part(name: &str, season: i64, p: &Pace, mates: f64, spread: f64) -> Option<Part> {
+fn part(name: &str, season: i64, p: &Pace, mates: f64, spread: f64, shifts: &Shifts) -> Option<Part> {
     let n = p.team.len();
-    let car = champions::measure(&format!("champions/{name}/car/{season}"), n, &p.car, &mut |rng| p.car_draw(rng));
+    let mut draw = 0;
+    let car = champions::measure(&format!("dominant/{name}/car/{season}"), n, &p.car, &mut |_| {
+        draw += 1;
+        p.car_moved(&shifts.of(draw - 1, usize::from(name == "qualifying"), &p.sd))
+    });
     let teams = p.team.iter().flat_map(|t| t.keys()).collect::<BTreeSet<_>>().into_iter().filter(|t| p.team.iter().filter(|e| e.contains_key(*t)).count() * 2 >= n).count();
     let linked = car.regular.iter().filter(|t| p.linked.iter().filter(|l| l.contains(*t)).count() * 2 >= n).count();
     let driven = linked < MIN_LINKED || (linked as f64) < MIN_SHARE * teams as f64 || car.regular.len() < 3;
-    let m = if driven { champions::measure(&format!("champions/{name}/team/{season}"), n, &p.team, &mut |_| p.team.clone()) } else { car };
+    let m = if driven { champions::measure(&format!("dominant/{name}/team/{season}"), n, &p.team, &mut |_| p.team.clone()) } else { car };
     if m.regular.len() < 3 {
         return None;
     }
@@ -68,15 +80,60 @@ fn part(name: &str, season: i64, p: &Pace, mates: f64, spread: f64) -> Option<Pa
     };
     let pct = keep(&m.cars);
     let raw: Vec<Cars> = m.draws.iter().map(|d| ahead(&keep(d))).collect();
-    // drawn to the middle by the draws' variance against the usual spread of the cars
-    let sure: Cars = pct.keys().map(|t| {
+    // drawn to the middle by the cars' average variance in the draws against the usual spread of the cars
+    let var = pct.keys().map(|t| {
         let v: Vec<f64> = raw.iter().filter_map(|d| d.get(t).copied()).collect();
         let mean = v.iter().sum::<f64>() / v.len() as f64;
-        let var = v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / v.len() as f64;
-        (t.clone(), 1.0 / (1.0 + var / spread.powi(2)))
-    }).collect();
-    let drawn = |c: Cars| -> Cars { c.into_iter().map(|(t, v)| (sure[&t] * v, t)).map(|(v, t)| (t, v)).collect() };
+        v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / v.len() as f64
+    }).sum::<f64>() / pct.len() as f64;
+    let sure = 1.0 / (1.0 + var / spread.powi(2));
+    let drawn = |c: Cars| -> Cars { c.into_iter().map(|(t, v)| (t, sure * v)).collect() };
     Some(Part { race: name != "qualifying", driven, ahead: drawn(ahead(&pct)), draws: raw.into_iter().map(drawn).collect(), pct })
+}
+
+/// Per draw of a season how far every driver's skill is moved, in SDs of it: in both sessions, and together with those of the drivers it is
+/// tied to through teammates.
+#[derive(Default)]
+struct Shifts {
+    at: HashMap<String, usize>,
+    /// Two rows a driver, race and one lap; one column a draw.
+    by: M,
+}
+
+impl Shifts {
+    /// How two drivers' errors hang together comes from the Grand Prix nearest the middle of the season that has both.
+    fn new(season: i64, weekends: &[(Arc<Weekend>, BTreeSet<String>)]) -> Shifts {
+        let at: HashMap<String, usize> = weekends.iter().flat_map(|w| w.1.iter().cloned()).collect::<BTreeSet<_>>().into_iter().zip(0..).collect();
+        let n = 2 * at.len();
+        let mut together = M::identity(n, n);
+        let mut known: HashSet<(usize, usize)> = HashSet::new();
+        let mut order: Vec<usize> = (0..weekends.len()).collect();
+        order.sort_by_key(|i| (2 * i + 1).abs_diff(weekends.len()));
+        for (w, names) in order.into_iter().map(|i| &weekends[i]) {
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            let r = w.together(&names);
+            for (i, a) in names.iter().map(|d| at[*d]).enumerate() {
+                for (j, b) in names.iter().map(|d| at[*d]).enumerate() {
+                    if known.insert((a, b)) {
+                        together.view_mut((2 * a, 2 * b), (2, 2)).copy_from(&r.view((2 * i, 2 * j), (2, 2)));
+                    }
+                }
+            }
+        }
+        // put together from several weekends: tiny negative values are cut
+        let eigen = SymmetricEigen::new((&together + together.transpose()) / 2.0);
+        let mut root = eigen.eigenvectors;
+        for (mut col, value) in root.column_iter_mut().zip(eigen.eigenvalues.iter()) {
+            col *= value.max(0.0).sqrt();
+        }
+        let mut rng = Normals::new(&format!("dominant/skills/{season}"));
+        Shifts { at, by: root * M::from_fn(n, champions::DRAWS, |_, _| rng.normal()) }
+    }
+
+    /// `kind`: 0 the race, 1 one lap; `sd`: every driver's uncertainty in it.
+    fn of<'a>(&self, draw: usize, kind: usize, sd: &'a BTreeMap<String, f64>) -> HashMap<&'a str, f64> {
+        sd.iter().filter_map(|(d, sd)| Some((d.as_str(), sd * self.by[(2 * self.at.get(d)? + kind, draw)]))).collect()
+    }
 }
 
 /// The best other car's figure: the highest of the rest.
@@ -288,10 +345,19 @@ impl Product for DominantCars {
             // per session used: (race, per event each car ahead of the middle one)
             let mut weekends: Vec<(bool, HashMap<String, Cars>)> = vec![];
             let spread = CARS_APART / RACE_WORTH;
+            // the skills before every Grand Prix used, of the drivers taken out there
+            let mut taken: BTreeMap<&String, BTreeSet<String>> = BTreeMap::new();
+            for p in pace.iter().filter_map(|x| x.1.get(&y)) {
+                for (e, d) in p.events.iter().zip(&p.drivers) {
+                    taken.entry(e).or_default().extend(d.values().flatten().cloned());
+                }
+            }
+            let known = taken.into_iter().map(|(e, names)| Ok((data.skills.weekend(data, tx, e)?, names))).collect::<Result<Vec<_>>>()?;
+            let shifts = Shifts::new(y, &known);
             for (name, of, source) in &pace {
                 let Some(p) = of.get(&y).filter(|p| !p.team.is_empty() && !champions::weak(name, y)) else { continue };
                 let mates = speeds::usual(&years, *source, y)?;
-                let Some(x) = part(name, y, p, mates, spread) else { continue };
+                let Some(x) = part(name, y, p, mates, spread, &shifts) else { continue };
                 let (keys, cars) = if x.driven { (&p.team_events, &p.team) } else { (&p.events, &p.car) };
                 weekends.push((x.race, keys.iter().zip(cars).map(|(e, c)| {
                     let c: Cars = c.iter().filter(|t| x.pct.contains_key(t.0)).map(|t| (t.0.clone(), *t.1)).collect();
