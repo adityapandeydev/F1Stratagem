@@ -644,6 +644,20 @@ def test_the_current_scores_follow_the_result_observed_last_even_a_reinstated_on
     assert len(Ledger(tmp_path / "forecasts").read("scores", 2027)) == 18
 
 
+def test_an_earlier_race_is_scored_again_once_its_result_changed(tmp_path, monkeypatch):
+    state, said = _scorable(tmp_path, monkeypatch), []
+    weekend.score(tmp_path, "2027-05", fetch=False, log=said.append)
+    observed = lambda: weekend.observed_results(tmp_path, 2027)[("2027-05", "Q")]["result_version"]
+    first = observed()
+    attempt = weekend.score(tmp_path, "2027-06", fetch=False, log=said.append)        # the next event: nothing changed
+    assert attempt["scored"] == 0 and attempt["corrected"] == [] and observed() == first
+    state["target"] = state["B"]
+    assert weekend.score(tmp_path, "2027-04", fetch=False, log=said.append)["corrected"] == []       # a later event is left alone
+    attempt = weekend.score(tmp_path, "2027-06", fetch=False, log=said.append)
+    assert attempt["corrected"] == ["2027-05 Q"] and attempt["scored"] == 6 and observed() != first
+    assert any("the result changed since it was scored" in line for line in said)
+
+
 def test_a_failed_result_refresh_scores_the_archive_and_asks_for_a_retry(tmp_path, monkeypatch):
     """With a valid older result on disk, a refresh that
     failed must not pass as success."""
@@ -761,11 +775,12 @@ def test_what_each_stage_downloads(tmp_path, monkeypatch):
                                                               documents.index("--retry-failed-after")])
     after = _steps(tmp_path, "2026-20", 120, False, "supplementary")
     assert names(after) == ["jolpica download", "openmeteo download", *fia] and "--categories" not in after[3]
-    # a score: every classified session again, then every source; never the facts kept with the code
+    # a score: every classified session of the event and of the one before it again, then every source;
+    # never the facts kept with the code
     score = _steps(tmp_path, "2026-20", 180, True, "all")
     refreshed = [argv[argv.index("--session-id") + 1] for argv in score if "--refresh" in argv]
     plan = live.schedule(tmp_path, 2026)
-    assert refreshed == sorted(plan[(plan.event_key == "2026-20") & plan.session_type.isin(["Q", "SQ", "S", "R"])].session_id)
+    assert refreshed == sorted(plan[plan.event_key.isin(["2026-19", "2026-20"]) & plan.session_type.isin(["Q", "SQ", "S", "R"])].session_id)
     assert names(argv for argv in score if "--refresh" not in argv) == ["fastf1 ingest", "jolpica download",
                                                                          "openmeteo download", *fia]
 
@@ -780,14 +795,15 @@ def test_the_fetch_records_each_step_of_the_download(tmp_path, monkeypatch):
         seen.update(argv=argv, timeout=timeout)
         report = argv[argv.index("--report") + 1]
         Path(report).write_text(json.dumps({"steps": [
+            {"step": "fastf1 refresh 2026-19-4", "ok": True, "seconds": 3, "detail": ""},
             {"step": "fastf1 refresh 2026-20-4", "ok": False, "seconds": 3, "detail": "HTTP 503"},
             {"step": "fastf1 sessions", "ok": True, "seconds": 60, "detail": ""}], "running": None, "finished": True}))
         return 1, "", False
     from pathlib import Path
     monkeypatch.setattr(weekend, "run_process_tree", fake)
     steps = weekend.LiveFetch(tmp_path).run("2026-20", None, holdback=180, results=True)
-    assert [s["step"] for s in steps] == ["fastf1 refresh Q", "fastf1 sessions"]
-    assert not steps[0]["ok"] and steps[0]["detail"] == "HTTP 503" and seen["timeout"] == weekend.FETCH_TIMEOUT_S
+    assert [s["step"] for s in steps] == ["fastf1 refresh 2026-19 Q", "fastf1 refresh Q", "fastf1 sessions"]
+    assert not steps[1]["ok"] and steps[1]["detail"] == "HTTP 503" and seen["timeout"] == weekend.FETCH_TIMEOUT_S
     assert seen["argv"][1:4] == ["-m", "f1data", "race"] and "--refresh-results" in seen["argv"]
     assert weekend.retry_steps({"fetch": steps}) == ["fastf1 refresh Q: HTTP 503"]
 

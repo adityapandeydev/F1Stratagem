@@ -25,7 +25,7 @@ predictor = "predictor.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-predictor = ["race_learning.csv", "qualifying_form.csv"]
+predictor = ["race_learning.csv", "qualifying_form.csv", "season_values.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

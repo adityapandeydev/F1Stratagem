@@ -73,7 +73,7 @@ def test_the_facts_are_the_earlier_qualifyings_of_the_driver_the_car_and_the_cir
     assert new.new_driver == 1 and np.isnan(new.driver_gap_8) and np.isnan(new.car_place)
 
 
-def test_later_seasons_use_the_latest_weights_and_none_apply_before_the_first():
+def test_a_season_uses_its_own_weights_none_apply_before_the_first_and_a_later_one_is_refused():
     weights = form.weights()
     assert set(weights) == {"pre_weekend", "after_FP1", "after_FP2", "after_SQ", "last"}
     assert all(set(weights[m]) == set(weights["pre_weekend"]) for m in ("last", "after_FP1", "after_FP2"))
@@ -82,7 +82,10 @@ def test_later_seasons_use_the_latest_weights_and_none_apply_before_the_first():
     known = form.correction(View(), _example(), np.array([-0.3, 0.1, 0.2]), EVENTS.get)
     assert np.isfinite(known).all() and np.ptp(known) > 0 and abs(known - known.mean()).max() < 0.5
     later = _example()
-    later.season = 2040                                             # the latest weights
+    later.season = 2040
+    with pytest.raises(ValueError, match="no weights of the qualifying correction for 2040"):
+        form.correction(View(), later, np.zeros(3), EVENTS.get)
+    later.season = max(weights["pre_weekend"])                      # its own weights
     row = weights["pre_weekend"][max(weights["pre_weekend"])]
     values = form.facts(View(), later, np.zeros(3), EVENTS.get)
     values = np.where(np.isnan(values), row.missing, values)

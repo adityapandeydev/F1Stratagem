@@ -46,7 +46,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import conditions, live, rehearsal, routes
+from . import conditions, live, rehearsal, routes, season_values
 from .archive import Archive, ArchiveView
 from .ledger import Ledger, backup as backup_files, canonical, key_of, sha256_bytes, sha256_file
 from .rehearsal import is_rehearsal
@@ -90,7 +90,7 @@ def clock(data_root, now=None):
 # ----------------------------------------------------------------------------- fingerprints
 OPERATIONS = frozenset({"weekend.py", "ledger.py", "live.py", "cli.py", "publish.py", "__main__.py", "race_runner.py",
                         "season_table.py", "season.py", "replay_rules.py", "calendar_races.py", "title_chances.py",
-                        "rehearsal.py"})   # fit nothing
+                        "rehearsal.py", "yearly.py"})   # fit nothing
 
 
 def source_hash(path):
@@ -264,6 +264,12 @@ def _share(router):
     return router
 
 
+def lacking(season):
+    """The values measured once a year that `season` has none of ([] when it has them all): it is neither fitted nor forecast."""
+    names = season_values.missing(season)
+    return [f"{season} lacks {', '.join(names)}: run `predictor yearly-values {season}`"] if names else []
+
+
 class SeasonPack:
     def __init__(self, data_root, season):
         self.root = forecasts_root(data_root) / "packs" / str(season)
@@ -310,6 +316,9 @@ class SeasonPack:
         revised() then names any part that differs)."""
         from .evaluation import git_revision
         from .models import model_registry
+        problems = lacking(self.season)
+        if problems:
+            raise LookupError("; ".join(problems))
         source = Path(source) if source is not None else self.data_root
         archive = Archive(source)
         package, parts = package_fingerprint(models_only=True), preseason_parts(source, self.season)
@@ -362,7 +371,7 @@ class SeasonPack:
         manifest = self.manifest()
         if manifest is None:
             return [f"no season pack for {self.season}: run `predictor weekend prepare-season {self.season}`"]
-        out = []
+        out = lacking(self.season)
         if manifest["package_fingerprint"] != package_fingerprint(models_only=True):
             out.append("the predictor's model code changed since the season pack was built")
         missing = sorted(self.wanted() - set(manifest["files"]))
@@ -417,7 +426,8 @@ class LiveFetch:
 
     def _step_name(self, event_key):
         """The download's step names as the ledger records them: a refresh by its session
-        type ("fastf1 refresh Q"), so a score can tell which result was refreshed."""
+        type ("fastf1 refresh Q"), so a score can tell which result was refreshed; one of the
+        race before with its event too."""
         try:
             plan = live.schedule(self.data_root, int(event_key[:4]))
             kinds = dict(zip(plan.session_id, plan.session_type))
@@ -427,7 +437,8 @@ class LiveFetch:
         def name(step):
             if step and step.startswith("fastf1 refresh "):
                 session_id = step.split(" ", 2)[2]
-                return f"fastf1 refresh {kinds.get(session_id, session_id)}"
+                kind = kinds.get(session_id, session_id)
+                return f"fastf1 refresh {kind}" if session_id.startswith(event_key) else f"fastf1 refresh {session_id[:7]} {kind}"
             return step
         return name
 
@@ -900,8 +911,8 @@ def retry_steps(attempt):
 
 
 def learn(data_root, event_key, archive, attempt, log=print, now=None):
-    """Measure the event's race, and any earlier race of the season not measured yet, for
-    the race day values of later forecasts (race_learning). A failure is recorded and never
+    """Measure the event's race, and any earlier race of the season not measured yet or
+    whose result changed since, for the race day values of later forecasts (race_learning). A failure is recorded and never
     stops the scores: the values then stay as the measured races leave them until
     `predictor weekend score` runs again."""
     from . import race_learning
@@ -909,8 +920,13 @@ def learn(data_root, event_key, archive, attempt, log=print, now=None):
     try:
         races = {e.event_key: e for e in history(archive, "R", "last", season, before=pd.Timestamp.max.tz_localize("UTC"))}
         known = race_learning.measurements(data_root).set_index("event_key")
+
+        def corrected(key):                            # measured on another result than the archive has now
+            version, rows = known.result_version[key], archive.sessions
+            session = rows[(rows.event_key == key) & (rows.session_type == "R")].session_id.iloc[0]
+            return isinstance(version, str) and version != snapshot_identity(data_root, session)
         wanted = [e for k, e in races.items() if e.season == season and k <= event_key
-                  and (k == event_key or k not in known.index)]
+                  and (k == event_key or k not in known.index or corrected(k))]
         if not wanted:
             return []
         pack = SeasonPack(data_root, season)
@@ -945,7 +961,8 @@ def score(data_root, event_key, now=None, fetch=True, log=print):
     current scores are those of the version observed last, even one seen before (a
     correction reverted). A failed fetch step (a result refresh above all) still scores
     what the archive holds, marks the observation and returns it under attempt["retry"]:
-    the command exits non-zero and says what to run again."""
+    the command exits non-zero and says what to run again. The earlier events of the season
+    whose stored result is not the one observed last are scored again too (attempt["corrected"])."""
     from .evaluation import score as score_forecast
     from .laps import wet_session
     from .targets import session_target
@@ -954,7 +971,7 @@ def score(data_root, event_key, now=None, fetch=True, log=print):
     ledger = Ledger(forecasts_root(data_root))
     started = clock(data_root, now)
     attempt = {"event_key": event_key, "command": "score", "started_utc": started.isoformat(), "fetch": [],
-               "scored": 0, "waiting": [], "errors": []}
+               "scored": 0, "corrected": [], "waiting": [], "errors": []}
     if fetch:
         fetcher = RehearsalFetch(data_root) if is_rehearsal(data_root) else LiveFetch(data_root)
         attempt["fetch"] = fetcher.run(event_key, started, holdback=RESULTS_HOLDBACK_MINUTES, results=True)
@@ -962,30 +979,41 @@ def score(data_root, event_key, now=None, fetch=True, log=print):
     failed_steps = {s["step"] for s in attempt["fetch"] if not s["ok"]}
     archive = Archive(data_root)
     done = {(*[s.get(k) for k in SCORE_KEY], s["result_version"]) for s in ledger.read("scores", season)}
-    entries = ledger.entries(season, event_key)
-    for session_type in sorted({e["session_type"] for e in entries}):
-        target = session_target(archive, event_key, session_type, allow_holdout=True)
+    observed, forecasts = observed_results(data_root, season), {}
+    for entry in ledger.entries(season):
+        if entry["event_key"] <= event_key:
+            forecasts.setdefault((entry["event_key"], entry["session_type"]), []).append(entry)
+    for (event, session_type), entries in sorted(forecasts.items(), key=lambda item: (item[0][0] != event_key, item[0])):
+        earlier = event != event_key
+        target = session_target(archive, event, session_type, allow_holdout=True)
         if target is None or target.empty:
-            attempt["waiting"].append(f"{session_type}: no classification in the archive yet")
+            if not earlier:
+                attempt["waiting"].append(f"{session_type}: no classification in the archive yet")
             continue
         session_id = target.session_id.iloc[0]
         try:
             laps = archive._table(session_id, "laps")
         except FileNotFoundError:
-            attempt["waiting"].append(f"{session_id}: no lap table to determine the realised condition yet")
+            if not earlier:
+                attempt["waiting"].append(f"{session_id}: no lap table to determine the realised condition yet")
             continue
         realised = "wet" if wet_session(laps) else "dry"
         version = ledger.store_json(scoring_target(target, realised))    # kept: an earlier version stays auditable
-        refresh_failed = f"fastf1 refresh {session_type}" in failed_steps
+        if earlier:
+            if observed.get((event, session_type), {}).get("result_version") == version:
+                continue
+            attempt["corrected"].append(f"{event} {session_type}")
+            log(f"{event} {session_type}: the result changed since it was scored; scored again")
+        refresh_failed = not earlier and f"fastf1 refresh {session_type}" in failed_steps
         ledger.log("results", season, {
-            "event_key": event_key, "session_type": session_type, "result_session": session_id,
+            "event_key": event, "session_type": session_type, "result_session": session_id,
             "result_version": version, "realised_condition": realised,
             "observed_utc": clock(data_root, now).isoformat(), "refresh_failed": refresh_failed,
             "fetch_failed": sorted(failed_steps)})
         if refresh_failed:
             log(f"RESULT REFRESH FAILED for {session_type}: scored the archived classification "
                 f"({version[:12]}); a provider correction may be missing")
-        for entry in (e for e in entries if e["session_type"] == session_type):
+        for entry in entries:
             key = tuple(entry.get(k) for k in SCORE_KEY) + (version,)
             if key in done:
                 continue

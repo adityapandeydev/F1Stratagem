@@ -53,7 +53,6 @@ def test_race_day_values_come_from_the_season_or_the_latest_before_it():
     assert race_day.race_day(2020) is None
     assert race_day.race_day(2021).exit_shift == 0 and race_day.race_day(2021).pace_spread == 1
     assert race_day.race_day(2024) is race_day.RACE_DAY[2024]
-    assert race_day.race_day(2031) is race_day.RACE_DAY[max(race_day.RACE_DAY)]
 
 
 def test_race_day_changes_the_simulator_only_through_its_three_values():
@@ -94,7 +93,7 @@ def test_retirement_by_starting_slot_moves_only_what_it_may():
     assert tight[3:].sum() > 0.2 and tight[2] == 0 and tight.sum() == pytest.approx(1)   # no room left: points give way
     np.testing.assert_allclose(out[2:], table[2:])                              # not starting, or no risk at all
     np.testing.assert_allclose(race_day.outcomes_by_slot(table, [1, 20, 19, 5], 0.0, 0.0), table)
-    assert race_day.slot_risk(2019) is None and race_day.slot_risk(2030) == race_day.SLOT_RISK[max(race_day.SLOT_RISK)]
+    assert race_day.slot_risk(2019) is None and race_day.slot_risk(2024) == race_day.SLOT_RISK[2024]
 
 
 def test_each_mixture_of_a_known_grid_forecasts_only_at_its_own_cutoff():

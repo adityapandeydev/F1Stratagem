@@ -42,7 +42,7 @@ WEEKENDS, DRAWS, SEED = 42, 2000, 1
 # chance of a wet qualifying per chance of a rainy day: 193 qualifyings 2018 to 2026, 19 wet
 WET_QUALIFYING = 0.304
 CHECK_RACES = 24
-CODE = ("calendar_races.py", "season.py", "season_table.py", "race_runner.py", "race.py", "race_sim.py", "race_day.py",
+CODE = ("calendar_races.py", "season.py", "season_table.py", "race_runner.py", "race.py", "race_sim.py", "race_day.py", "season_values.csv",
         "retirements.py", "qualifying_form.py", "qualifying_form.csv", "pace.py", "championship.py", "rules.py")
 
 

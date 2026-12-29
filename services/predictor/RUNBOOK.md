@@ -1,7 +1,7 @@
-# Running a race weekend
+# Running a season
 
-How the forecasts of a live weekend are captured, scored and checked, by hand, with
-three commands. Everything runs from the repository root with the project's Python
+How a season is prepared, and how the forecasts of a live weekend are captured, scored and
+checked, by hand. Everything runs from the repository root with the project's Python
 environment (`predictor` and `f1data` on the path).
 
 What gets forecast, and when, is fixed in `src/predictor/routes.py`: at every moment of
@@ -9,12 +9,35 @@ the weekend, the qualifying order and the race result, for a dry session and for
 rain, each from three sets of random numbers (seed batches 3, 4 and 5). You never name a
 model.
 
+## At the end of a season
+
+Once the last race is scored and the season's results were fetched again on 31 December
+(`f1data race sweep 2027`), in this order:
+
+1. `predictor yearly-values 2028`: measures what changes from year to year (tyre wear, passes
+   after a stop, how sure a race pace is, retirements by starting place, the weights of the
+   qualifying correction) on the seasons before 2028 and stores it in the package. It ends with
+   `values of 2028 stored`. `--dry-run` shows the values and stores nothing. From this moment
+   the pack of 2027 is refused, so score the last race first.
+2. `predictor weekend prepare-season 2028`: the season pack, the models fitted on data before
+   1 January (hours, once). It ends with `season pack ready`.
+3. `predictor race-settings 2027`: how the races of the finished season run, for the driver
+   swaps (hours).
+4. `predictor calendar prepare 2028`: the race model of the fan calendars (hours).
+
+Commit the changed tables `season_values.csv` and `qualifying_form.csv` in
+`services/predictor/src/predictor/`.
+
+The first step keeps what it worked out about past races in `data/yearly-values/`, so a year
+adds only its own races. Without that folder it works out every season again.
+
 ## Once before the season
 
 1. Download the season's schedule and the winter's data:
    `f1data fastf1 discover --years 2027`, then `f1data reference build`.
-2. Build the season pack (the models fitted on data before 1 January; hours, once):
-   `predictor weekend prepare-season 2027`. It ends with `season pack ready`.
+2. Check the season pack: `predictor weekend status 2027-01` says `season pack: ready`. If it
+   names missing values, run `predictor yearly-values 2027` and then
+   `predictor weekend prepare-season 2027`: without them no forecast is made.
    Do not change the predictor's code during the season: a changed code refuses the
    pack (`status` says so) and the season's forecasts stop.
 3. The backup folder is `D:\Aditya\F1_forecasts` (another disk), set for your user as
@@ -138,7 +161,8 @@ not missing.
 
 Stewards can change a classification after the race. Run `score` again: it fetches
 the event's qualifying and race again from the provider and scores against what it
-finds. Each score names the result version it read (stored in `inputs/`); the version
+finds. A race before it whose stored result changed is scored and measured again at the same
+time, so the next `score` picks up a correction of the race before. Each score names the result version it read (stored in `inputs/`); the version
 observed by the latest `score` is the current one (`status`: `result R: version ...`),
 earlier versions stay listed. If the refetch failed, `status` says `REFRESH FAILED`
 and `score` exits non-zero: run it again.

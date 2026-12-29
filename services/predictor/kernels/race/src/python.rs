@@ -134,6 +134,8 @@ fn simulate<'py>(
     out.set_item("time", numpy::ndarray::Array3::from_shape_vec(shape, time).map_err(wrong)?.into_pyarray_bound(py))?;
     out.set_item("event", numpy::ndarray::Array3::from_shape_vec(shape, event).map_err(wrong)?.into_pyarray_bound(py))?;
     out.set_item("wear_age", numpy::ndarray::Array3::from_shape_vec(shape, wear_age).map_err(wrong)?.into_pyarray_bound(py))?;
+    let pass: Vec<f64> = records.iter().flat_map(|r| r.pass.iter().copied()).collect();
+    out.set_item("pass", numpy::ndarray::Array4::from_shape_vec((draws, laps, n, 4), pass).map_err(wrong)?.into_pyarray_bound(py))?;
     out.set_item("run", records.iter().map(|r| r.run as i64).collect::<Vec<i64>>())?;
     Ok(out.into_py(py))
 }

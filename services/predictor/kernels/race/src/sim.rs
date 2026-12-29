@@ -128,6 +128,7 @@ fn lap_of_draw(
     defence: &[f64],
     exit_shift: f64,
     recent: &[[i8; 4]],
+    mut decided: Option<&mut [[f64; 4]]>,
 ) {
     let n = time.len();
     sort(order, time);
@@ -157,6 +158,9 @@ fn lap_of_draw(
         } else {
             chance
         };
+        if let Some(d) = decided.as_deref_mut() {
+            d[order[k]] = [order[k - 1] as f64, gap, chance, luck.of(k)];
+        }
         let passed = chance > 0.0 && luck.of(k) < chance; // by position in the running order
         ahead_held = !passed;
         let (t_ahead, t_behind) = (after[k - 1], after[k]);
@@ -449,19 +453,28 @@ fn rank(time: &[f64], positions: &mut [i64]) {
 /// What happened in one draw, lap by lap (`lap * n + car`): race time at the lap's
 /// end, the stop made at its end (0 none, 1 green, 2 under a neutralisation) and the
 /// tyre age the wear used on the lap (its start; neutralised laps do not count; NaN on
-/// neutralised laps and in races without pit stops). `run`: laps run (a red flag can
+/// neutralised laps and in races without pit stops). `pass`: of the decision whether a car passes on
+/// the lap, four numbers: the car ahead, the gap, the chance and the luck drawn (NaN: none). `run`: laps run (a red flag can
 /// end the race early).
 pub struct Trace {
     pub n: usize,
     pub time: Vec<f64>,
     pub event: Vec<i64>,
     pub wear_age: Vec<f64>,
+    pub pass: Vec<f64>,
     pub run: usize,
 }
 
 impl Trace {
     pub fn new(laps: usize, n: usize) -> Self {
-        Trace { n, time: vec![0.0; laps * n], event: vec![0; laps * n], wear_age: vec![f64::NAN; laps * n], run: 0 }
+        Trace {
+            n,
+            time: vec![0.0; laps * n],
+            event: vec![0; laps * n],
+            wear_age: vec![f64::NAN; laps * n],
+            pass: vec![f64::NAN; laps * n * 4],
+            run: 0,
+        }
     }
 
     fn record(&mut self, lap: usize, time: &[f64], event: &[i64], wear_age: Option<&[f64]>) {
@@ -563,6 +576,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, mut tr
             }
             continue;
         }
+        let mut decided = trace.is_some().then(|| vec![[f64::NAN; 4]; n]);
         for (car, value) in noise.iter_mut().enumerate() {
             *value = rng.normal(P_NOISE, lap, car);
         }
@@ -598,6 +612,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, mut tr
             &race.defence,
             race.exit_shift,
             &recent,
+            decided.as_deref_mut(),
         );
         // the age the wear used on this lap, before the stops and the age update below (traced only)
         let used_age: Option<Vec<f64>> = if trace.is_some() && pits { Some(age.clone()) } else { None };
@@ -615,6 +630,9 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, mut tr
         }
         if let Some(t) = trace.as_deref_mut() {
             t.record(lap, &time, &event, used_age.as_deref());
+            for (car, row) in decided.iter().flatten().enumerate() {
+                t.pass[(lap * n + car) * 4..(lap * n + car + 1) * 4].copy_from_slice(row);
+            }
         }
         for car in 0..n {
             recent[car].rotate_left(1);
@@ -843,7 +861,7 @@ mod tests {
         let (mut held_gap, mut held_ahead) = (vec![f64::NAN; 2], vec![usize::MAX; 2]);
         lap_of_draw(&mut time, &[0.0, 0.0], &[0.0, 0.0], Chances::Drawn(&[0.0, luck1]), &[0.0; 6], 0.0, 1.0, 2.0, 0.2,
                     &mut order, &mut before, &mut after, &mut own, &[], Chances::Drawn(&[]), &mut held_gap, &mut held_ahead, Chances::Drawn(&[]), 0.0,
-                    attack, defence, 0.0, &[]);
+                    attack, defence, 0.0, &[], None);
         time
     }
 

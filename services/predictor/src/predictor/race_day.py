@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .season_values import columns, known
 from .targets import OUTCOMES
 
 
@@ -33,42 +34,25 @@ class RaceDay:
         return pace, passes, strategy
 
 
-# Per season, from the races before it only: the wear that gives the measured gain of a new
+# Per season, from the races before it only (season_values.csv): the wear that gives the measured gain of a new
 # set, the passes made on the first flying lap after a green stop, and the race pace spread
-# that matches the pace errors. A later season uses the latest row.
-RACE_DAY = {
-    2021: RaceDay(wear_scale=2.622),
-    2022: RaceDay(2.331, 1.4354003320384623, 0.85),
-    2023: RaceDay(2.513, 1.8802345185758147),
-    2024: RaceDay(2.134, 1.7922815641064127, 0.85),
-    2025: RaceDay(2.003, 1.70092117666643, 0.85),
-    2026: RaceDay(1.93, 1.70092117666643, 0.85),
-}
+# that matches the pace errors.
+RACE_DAY = {season: RaceDay(*values) for season, values in columns("wear_scale", "exit_shift", "pace_spread").items()}
 
 
 def race_day(season):
-    """The season's values (None before the first season they were measured for)."""
-    known = [year for year in RACE_DAY if year <= season]
-    return RACE_DAY[max(known)] if known else None
+    """The season's values; None before the first season they were measured for. A season after the last is an error."""
+    return RACE_DAY[season] if known(RACE_DAY, season, "race day values") else None
 
 
 # Retirement by starting slot: (level, slope per ten slots from the middle of the grid) on
 # the log-odds of retiring, fitted per season on the races before it.
-SLOT_RISK = {
-    2020: (-0.2084090908631705, 0.25303027462768585),
-    2021: (-0.12269826845551352, 0.3096095981993919),
-    2022: (-0.13978310823814022, 0.3597420870447844),
-    2023: (-0.09234065293186354, 0.2723781996221773),
-    2024: (-0.11140642765983531, 0.2988358258419312),
-    2025: (-0.14930904200738676, 0.3836400338480005),
-    2026: (-0.15300247326900746, 0.3998236410111126),
-}
+SLOT_RISK = columns("slot_level", "slot_slope")
 
 
 def slot_risk(season):
-    """The season's (level, slope), or the latest before it (None before the first)."""
-    known = [year for year in SLOT_RISK if year <= season]
-    return SLOT_RISK[max(known)] if known else None
+    """The season's (level, slope); None before the first. A season after the last is an error."""
+    return SLOT_RISK[season] if known(SLOT_RISK, season, "retirement chances by starting place") else None
 
 
 def outcomes_by_slot(outcomes, slots, level, slope):

@@ -8,8 +8,8 @@ counts only through the pace model: the weights learned on practice fitted those
 
 `correction` adds one weighted sum of these facts to each entrant's mean pace (% of a lap). The
 weights of a season and cutoff are fitted on the misses of this same forecast in the dry
-qualifyings of the seasons before it, pulled towards none (ridge); a later season uses the latest
-rows of qualifying_form.csv. The settings and saved fits of the pace model are the ones of the model
+qualifyings of the seasons before it, pulled towards none (ridge): the season's rows of
+qualifying_form.csv. The settings and saved fits of the pace model are the ones of the model
 without the correction."""
 from functools import lru_cache
 from pathlib import Path
@@ -22,6 +22,7 @@ from .baselines import dense_ranks, rank_championship
 from .laps import wet_session
 from .pace import PaceModel
 from .practice_facts import PRACTICE_FACTS, practice_facts
+from .season_values import known
 
 FIRST_SEASON = 2019             # qualifyings read
 SLOWEST = 1.07                  # of a segment's best: slower times are not a pace
@@ -156,10 +157,9 @@ def correction(view, example, mean, circuit_of):
     """Added to each entrant's mean pace (none before the first season of the table, or at a
     moment it has no rows for)."""
     seasons = weights().get(moment(view, example), {})
-    known = [season for season in seasons if season <= example.season]
-    if not known:
+    if not seasons or not known(seasons, example.season, "weights of the qualifying correction"):
         return np.zeros(len(mean))
-    row = seasons[max(known)]
+    row = seasons[max(season for season in seasons if season <= example.season)]
     values = facts(view, example, mean, circuit_of)
     if len(row) > len(FACTS):
         values = np.hstack([values, practice_facts(view, example)])

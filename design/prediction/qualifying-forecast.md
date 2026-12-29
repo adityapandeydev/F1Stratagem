@@ -108,8 +108,8 @@ order. The limit of 1.5 % is a judgement and keeps one spoilt lap from setting a
 
 The 300 pulls every weight towards zero, so a fact needs many qualifyings of support before it moves a forecast. A fact
 on its own, seen in $n$ results, keeps the share $n / (n + 300)$ of its weight: half after 300 results, which is 15
-qualifyings of 20 cars. The number is a judgement. The weights are stored in `qualifying_form.csv`. A season without its
-own rows uses the latest ones.
+qualifyings of 20 cars. The number is a judgement. The weights are stored in `qualifying_form.csv`, one set
+per season. A season without its own set gets no forecast.
 
 ## The knockout
 

@@ -36,6 +36,7 @@ def test_recent_races_count_more():
     changed = rows(60, 0.8)
     changed.loc[50:, "gain"] = 1.6
     assert 1.45 < learning.wear_scale(changed) < 1.55                         # ten races back counts half
+    assert learning.wear_scale(changed, recent=False) == pytest.approx((0.8 * 50 + 1.6 * 10) / 60 / 0.8)      # every race the same
     wider = rows(60)
     wider.loc[50:, "pace_error"] = 9.0
     assert learning.spread_ratio(wider) == learning.SPREAD_LIMITS[1]

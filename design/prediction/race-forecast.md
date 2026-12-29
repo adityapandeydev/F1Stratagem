@@ -115,19 +115,19 @@ cannot win. The forecasts after practice use the settings of the forecast before
 ## Race day values
 
 Three things in real races differ from what the simulator's inputs give. They are set per season from the races before
-it (`predictor/race_day.py`) and put on the simulator when a forecast is made, never while settings are fitted. A season
-without values of its own uses the latest ones, so 2027 runs on those of 2026.
+it (`predictor yearly-values`, stored in `season_values.csv`) and put on the simulator when a forecast is made, never
+while settings are fitted. A season without values of its own gets no forecast.
 
-| Value | 2026 | Meaning |
+| Value | 2027 | Meaning |
 |---|---|---|
-| Wear scale | 1.93 | Times the field's tyre wear, so that a new set gains the time it gains in real races |
-| Exit shift | 1.70 | Added to the log-odds of a pass on the first flying lap after a green-flag stop |
+| Wear scale | 1.87 | Times the field's tyre wear, so that a new set gains the time it gains in real races |
+| Exit shift | 1.71 | Added to the log-odds of a pass on the first flying lap after a green-flag stop |
 | Pace spread | 0.85 | Times the spread of each car's race pace, from qualifying on |
 
 - **Wear scale.** The simulator's gain from a new set is measured at several wear rates; the scale is the one at which
   it equals the gain in real races.
-- **Exit shift.** With it the simulator has as many passes on that lap as real races. On the log-odds 1.70 multiplies
-  the odds by $e^{1.70} = 5.5$.
+- **Exit shift.** With it the simulator has as many passes on that lap as real races. On the log-odds 1.71 multiplies
+  the odds by $e^{1.71} = 5.5$.
 - **Pace spread.** 0.85 gave the best score of the values tried. Below 1 means that the pace is known a little better
   than the pace model says.
 
@@ -147,10 +147,10 @@ often. The outcome table is moved on the log-odds:
 \text{logit}\, P_i^{\text{new}} = \text{logit}\, P_i + a + b \cdot \frac{\text{slot}_i - 10.5}{10}
 ```
 
-with $a$ and $b$ fitted per season on the races before it (2026, and 2027 until it has its own: $-0.153$ and $0.400$).
+with $a$ and $b$ fitted per season on the races before it (2027: $-0.107$ and $0.538$).
 $\text{logit}(P) = \ln \frac{P}{1 - P}$ is the logarithm of the odds; moved on this scale, a chance always stays between
 0 and 1. 10.5 is the middle of 20 starting places and 10 makes $b$ the change over ten places: from the front to the
-back half the odds rise by $e^{0.400} = 1.5$ times. The chance to win and the split between mechanical failures and
+back half the odds rise by $e^{0.538} = 1.7$ times. The chance to win and the split between mechanical failures and
 incidents stay as they were. The positions do not move here, and points follow the position, so the chance to score
 stays as well: what the retirements gain or lose is taken from or given to finishing outside the points.
 

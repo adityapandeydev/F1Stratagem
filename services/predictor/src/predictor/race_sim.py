@@ -208,7 +208,8 @@ def simulate(pace, grid, passes, circuit_term, laps, lap_seconds, start_noise, r
     runs with different settings share their scenarios. `trace`: a dict of positions and
     lap-by-lap arrays instead (draws x laps x entrants: time, wear_age, event: 0 none /
     1 green stop / 2 neutralised / 3 called in for the race's stop / 4 new set under a red
-    flag) and the laps run per draw."""
+    flag; pass: car ahead, gap, chance and luck of the decision whether each car passes) and
+    the laps run per draw."""
     laps = int(laps)
     if neutral is None:
         neutral = {"hazard": np.zeros(laps), "kinds": np.array([1.0, 0.0, 0.0]),

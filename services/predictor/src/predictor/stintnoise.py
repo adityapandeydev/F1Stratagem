@@ -18,29 +18,25 @@ import numpy as np
 import pandas as pd
 
 from . import laps as L
+from .season_values import columns, known
 
 CUT_LAPS = (5, 7, 10, 14, 20)
 MIN_REST_LAPS = 10           # the driver's laps in his other stints
 DRIVERS_PER_RACE = 4
 # How much a race pace's estimation variance understates its real error, by the season
-# forecast, measured on dry races of earlier seasons only (`cut_stint_rows`, seed 7): the
-# estimate assumes independent laps, while a stint shares its fuel and tyre phase,
-# management and traffic. Each new season is measured once its predecessor is complete.
-STINT_SCALE = {2019: 5.868, 2020: 7.639, 2021: 7.186, 2022: 7.118, 2023: 7.212, 2024: 7.328, 2025: 7.544,
-               2026: 7.996, 2027: 8.302}
+# forecast, measured on dry races of earlier seasons only (`cut_stint_rows`, seed 7;
+# season_values.csv): the estimate assumes independent laps, while a stint shares its fuel
+# and tyre phase, management and traffic.
+STINT_SCALE = {season: value for season, (value,) in columns("stint_scale").items()}
 REST = "~rest"               # suffix of the pseudo-driver holding a split driver's other stints
 
 
 def stint_scale(season):
     """The estimation-variance scale for forecasts of `season` (earlier seasons' cut stints);
     2018 (no earlier rows) takes 2019's. A later season than the table holds is an error,
-    never the last value carried forward: measure it first."""
+    never the last value carried forward."""
     season = int(season)
-    if season in STINT_SCALE:
-        return STINT_SCALE[season]
-    if season < min(STINT_SCALE):
-        return STINT_SCALE[min(STINT_SCALE)]
-    raise ValueError(f"no stint scale for {season}: measure it on the seasons before it (scale_by_season)")
+    return STINT_SCALE[season] if known(STINT_SCALE, season, "stint scale") else STINT_SCALE[min(STINT_SCALE)]
 
 
 def split_difference(laps, driver, cut, rest, read):

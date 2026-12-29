@@ -86,12 +86,13 @@ def _weights(count):
     return 0.5 ** (np.arange(count)[::-1] / HALF_LIFE)
 
 
-def wear_scale(rows):
-    """The wear whose simulated gain equals the measured one, recent races first (None: too few races)."""
+def wear_scale(rows, recent=True):
+    """The wear whose simulated gain equals the measured one (None: too few races). `recent`: recent races count more, as
+    during a season; False: every race the same, as in the season's value (yearly.py)."""
     rows = rows.dropna(subset=["gain", "gain_half", "gain_normal", "gain_double"])
     if len(rows) < MIN_RACES:
         return None
-    w = _weights(len(rows))
+    w = _weights(len(rows)) if recent else np.ones(len(rows))
     simulated = np.average(rows[["gain_half", "gain_normal", "gain_double"]].to_numpy(), axis=0, weights=w)
     real = np.average(rows.gain.to_numpy(), weights=w)
     if not (np.diff(simulated) > 0).all():
@@ -182,21 +183,29 @@ class _InputsOnly(SimulatedRace):
         raise _Inputs(self, race, grid, setting, context, seed)
 
 
-def measure(mixture, view, example, laps):
-    """The Measured of a finished race. `mixture`: the after-qualifying KnownGridMixture,
-    fitted as for its forecast; `view` at that forecast's cutoff; `laps` of the race."""
+def simulator_inputs(mixture, view, example):
+    """(lap simulator, race pace draws, grid, setting, context, seed) of the race's forecast after qualifying, without
+    the values of the race day. `mixture`: the after-qualifying KnownGridMixture, fitted as for its forecast; `view` at
+    that forecast's cutoff."""
     probe = copy(mixture)
     probe.learns = probe.slot_risk = probe.known_grid = False       # as the values so far were measured
     probe.components = list(mixture.components)
     simulator = copy(mixture.components[0])
     simulator.__class__ = _InputsOnly
-    simulator.race_day = None
     probe.components[0] = simulator
     try:
         probe.predict(view, example)
-        raise RuntimeError("the simulator was not reached")
     except _Inputs as taken:
-        part, race, grid, setting, context, seed = taken.args
+        part = taken.args[0]
+        part.__class__, part.race_day = type(mixture.components[0]), None     # the simulator itself again
+        return taken.args
+    raise RuntimeError("the simulator was not reached")
+
+
+def measure(mixture, view, example, laps):
+    """The Measured of a finished race. `mixture`: the after-qualifying KnownGridMixture,
+    fitted as for its forecast; `view` at that forecast's cutoff; `laps` of the race."""
+    part, race, grid, setting, context, seed = simulator_inputs(mixture, view, example)
     if race.shape[1] != len(example.driver_ids):
         raise ValueError(f"{example.event_key}: the simulator ran {race.shape[1]} of {len(example.driver_ids)} cars")
     finished = np.array([o in ("win", "other_points", "outside_points") for o in example.outcomes]) & ~example.excluded
@@ -231,7 +240,7 @@ def measure(mixture, view, example, laps):
 
 
 def store(data_root, row):
-    """Append the race's row unless the last one stored for it measured the same; whether it was written.
+    """Append the race's row unless the last one stored for it measured the same on the same result; whether it was written.
     A row that replaces another one is known from the time it was measured."""
     path = learned_path(data_root, row.event_key[:4])
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -240,7 +249,7 @@ def store(data_root, row):
         stored = [json.loads(old) for old in path.read_text(encoding="utf-8").splitlines() if old.strip()]
         before = [old for old in stored if old["event_key"] == row.event_key]
         measured = lambda r: {k: v for k, v in r.items() if k not in RECORD}
-        if before and measured(before[-1]) == measured(line):
+        if before and measured(before[-1]) == measured(line) and before[-1].get("result_version") == line["result_version"]:
             return False
         if before:
             line["available_utc"] = line["measured_utc"]

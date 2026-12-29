@@ -174,6 +174,10 @@ def main(argv=None):
     settings.add_argument("season", type=int)
     settings.add_argument("--saved", action="store_true", help="write the settings fitted before again, without a fit")
     settings.add_argument("--data-root", type=Path, help="archive (default: $F1_DATA_ROOT, else <repository>/data)")
+    yearly = commands.add_parser("yearly-values", help="measure the values a new season needs, before its season pack")
+    yearly.add_argument("season", type=int, help="the new season: measured on every season before it")
+    yearly.add_argument("--dry-run", action="store_true", help="show the values, store nothing")
+    yearly.add_argument("--data-root", type=Path, help="archive (default: $F1_DATA_ROOT, else <repository>/data)")
     calendar = commands.add_parser("calendar", help="every circuit on every weekend with today's cars (contracts/import/v1, "
                                                     "calendar-races)")
     calendar.add_argument("action", choices=["prepare", "simulate"],
@@ -189,6 +193,11 @@ def main(argv=None):
         return _calendar(args, calendar)
     if args.command == "race-settings":
         return _race_settings(args)
+    if args.command == "yearly-values":
+        from f1data.paths import default_data_root
+        from . import yearly
+        return yearly.run((args.data_root or default_data_root()).resolve(), args.season,
+                          FitCache(SERVICE_ROOT / "data" / "fits"), args.dry_run, log=lambda line: print(line, flush=True))
     if args.command == "weekend":
         return _weekend(args, weekend)
     if args.command == "calibrate":
@@ -265,6 +274,10 @@ def _weekend(args, parser):
         print(f"removed {root}")
         return 0
     if args.action == "prepare-season":
+        lacking = weekend.lacking(int(args.target))
+        if lacking:
+            print(f"ERROR: {lacking[0]}")
+            return 1
         pack = weekend.SeasonPack(root, int(args.target))
         pack.build(FitCache(SERVICE_ROOT / "data" / "fits"), source=args.source and args.source[0])
         problems = pack.problems()

@@ -68,6 +68,7 @@ flowchart LR
 | `models` | Which model serves which moment, and how each is built |
 | `evaluation`, `calibration` | Forecasts of past seasons, scores and comparisons |
 | `fitcache` | Saved settings |
+| `season_values`, `yearly` | The values measured once a year: reading them, and measuring them for a new season |
 | `routes`, `live`, `weekend` | What is forecast and when; cutoffs and windows; season pack, captures and scores |
 | `ledger`, `publish` | The forecast ledger; the documents for the website |
 | `rehearsal` | Past weekends run again with a set clock |
@@ -79,9 +80,11 @@ flowchart LR
 |---|---|
 | `qualifying_form.csv` | Weights of the qualifying correction, by season and moment |
 | `race_learning.csv` | Measurements of finished races |
+| `season_values.csv` | The values measured once a year, by season |
 
-Some values are measured once a year, on the seasons before the new one: `stintnoise.STINT_SCALE`, `race_day.RACE_DAY`,
-`race_day.SLOT_RISK` and the rows of `qualifying_form.csv`. A season without its own uses the latest.
+Some values are measured once a year, on the seasons before the new one: the rows of `season_values.csv` and
+`qualifying_form.csv`. `predictor yearly-values 2028` measures and stores them. Without its own values a season is neither
+fitted nor forecast: the command stops and names what is missing.
 
 ## Install
 
