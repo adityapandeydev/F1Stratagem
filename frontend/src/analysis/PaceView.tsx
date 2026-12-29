@@ -15,7 +15,9 @@ import { eventKey } from '../seasons/shared'
 import type { PaceSeasonRow } from '../api/types/analysis-pace-season'
 import { tip } from '../ui/tip'
 
-const paceChip = 'px-3 py-2 ml-auto rounded-[99px] border border-line text-muted text-[12.5px] whitespace-nowrap'
+const paceChip = 'px-3 py-2 rounded-[99px] border border-line text-muted text-[12.5px] whitespace-nowrap'
+
+const controls = 'pace-controls gap-x-3 gap-y-3 flex flex-wrap items-end'
 
 type Session = 'race' | 'qualifying'
 
@@ -24,7 +26,7 @@ const measures = (session: Session) => session === 'race'
   : { team: 'team-qualifying-pace', car: 'car-qualifying-pace', skill: 'driver-qualifying-skill' }
 
 /** Race or qualifying pace for a season or one race: the race's gaps with their ranges (or the season average) beside
- *  every race at a glance, the gap race by race under them, and each car with an average driver against the same car with its own. */
+ *  the gap race by race, every race at a glance under them, and each car with an average driver against the same car with its own. */
 export function PaceView({ session, year, round, codes }: { session: Session; year: number; round?: number; codes: Map<string, string> }) {
   const m = measures(session)
   const [view, setView] = useState<'Team pace' | 'Car only'>('Team pace')
@@ -32,6 +34,7 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
   const [unit, setUnit] = useState<Unit>('Percent')
   const [scale, setScale] = useState<'As measured' | 'Rebased to 0'>('As measured')
   const [races, setRaces] = useState<'All races' | 'Common races'>('All races')
+  const common = session === 'race' && races === 'Common races'  // qualifying has no such choice
   const [shows, setShows] = useState<Shows>('Gap to the fastest')
   const measure = view === 'Car only' ? m.car : m.team
   const key = round ? eventKey(year, round) : undefined
@@ -40,7 +43,7 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
   const events = useApi(signal => api.paceSeasonEvents(measure, year, signal), [measure, year])
 
   const seasonRows: PaceSeasonRow[] = season.status === 'ok'
-    ? season.data.views.find(v => v.view === (races === 'All races' ? 'all events' : 'common events'))?.rows ?? [] : []
+    ? season.data.views.find(v => v.view === (common ? 'common events' : 'all events'))?.rows ?? [] : []
   // form: each team's plain average over its last five measured races (up to the race picked)
   const last5 = new Map<string, number>(), last5n = new Map<string, number>()
   if (events.status === 'ok') {
@@ -93,30 +96,30 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
   const bars = round ? raceRows ?? [] : seasonRows.flatMap(r => { const v = seasonValue(r); return v == null ? [] : [{ team: r.team.name, value: v }] })
   const picture = pacePicture({ title: `${session === 'race' ? 'Race pace' : 'One-lap pace'}, team by team`, year, rows: bars, show: v => fmtGap(v, unit),
     when: [round ? `${year} · Round ${round}` : `${year} season`, round && event.status === 'ok' && event.data ? event.data.event.name : session === 'race' ? 'Race pace' : 'Qualifying pace'],
-    sub: [round ? 'Gap to the fastest car' : average === 'Last 5' ? 'Average gap over the last five races' : `${average} gap to the fastest car`, round ? view : `${view} · ${races.toLowerCase()}`],
+    sub: [round ? 'Gap to the fastest car' : average === 'Last 5' ? 'Average gap over the last five races' : `${average} gap to the fastest car`, round || session !== 'race' ? view : `${view} · ${races.toLowerCase()}`],
     line: view === 'Car only' ? "An estimate, with the drivers' part taken out." : session === 'race' ? 'Fuel, tyres and traffic taken out; the quicker driver of each team.' : "Each team's quickest lap." })
   const table = round ? event.status === 'ok' && event.data ? sheet(event.data.rows, { Team: r => teamDisplayName(r.team.name, year), 'Gap (%)': r => r.gap_pct, 'Gap (s)': r => r.gap_s, '80 % range from (%)': r => r.lo80_pct, 'to (%)': r => r.hi80_pct }) : false
     : sheet(order.flatMap(id => seasonRows.find(r => r.team.id === id) ?? []), { Team: r => teamDisplayName(r.team.name, year), 'Races measured': measured, 'Mean gap (%)': r => r.mean_pct, 'Median gap (%)': r => r.median_pct,
       'Mean gap (s)': r => r.mean_s, 'Median gap (s)': r => r.median_s, 'Mean gap, rebased to 0 (%)': r => r.rebased_mean_pct, [`Average of the last 5 races (${unit === 'Percent' ? '%' : 's'})`]: r => last5.get(r.team.id) ?? null })
 
   return <>
-    <CardKit share={picture} table={table}>{tools => <section className="card champ-full pace-board gap-4 grid">
-      <header className="card-head pace-board-head"><div><p className="eyebrow">{round ? 'This race' : `${year} season`} · {noun} · each team against the fastest</p>
+    <CardKit share={picture} table={table}>{tools => <section className="card champ-full pace-board gap-4 grid grid-cols-[minmax(0,1fr)]">
+      <header className="card-head pace-board-head [&&]:gap-x-6 [&&]:gap-y-4 flex-wrap [&&]:items-end"><div><p className="eyebrow">{round ? 'This race' : `${year} season`} · {noun} · each team against the fastest</p>
         <h2>{session === 'race' ? 'Race pace' : 'One-lap pace'}, team by team</h2></div>
-        {season.status === 'ok' && season.data.publication && <span className={paceChip} {...tip({ who: 'When a team is published', text: season.data.publication.rule })}>
-          {season.data.publication.published_team_events} team {session === 'race' ? 'races' : 'sessions'} measured · {season.data.publication.teams_published} teams</span>}</header>
-      <div className="pace-controls gap-x-3 gap-y-3 flex flex-wrap items-end">
-        <label><span>View</span><Segments label="View" options={['Team pace', 'Car only'] as const} value={view} change={setView}/></label>
-        <label><span>Average</span><Segments label="Average" options={['Mean', 'Median', 'Last 5'] as const} value={average} change={setAverage}/></label>
-        <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
-        <label><span>Scale</span><Segments label="Scale" options={['As measured', 'Rebased to 0'] as const} value={scale} change={setScale}/></label>
-        <label><span>Races</span><Segments label="Races" options={['All races', 'Common races'] as const} value={races} change={setRaces}/></label>
-        <label><span>Colours show</span><Segments label="Colours show" options={['Gap to the fastest', 'Against their own average'] as const} value={shows} change={setShows}/></label>
-      </div>
+        <div className={controls}>
+          <label><span>View</span><Segments label="View" options={['Team pace', 'Car only'] as const} value={view} change={setView}/></label>
+          <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
+          {season.status === 'ok' && season.data.publication && <span className={paceChip} {...tip({ who: 'When a team is published', text: season.data.publication.rule })}>
+            {season.data.publication.published_team_events} team {session === 'race' ? 'races' : 'sessions'} measured · {season.data.publication.teams_published} teams</span>}</div></header>
       {(round ? event : season).status === 'loading' || events.status === 'loading' ? <Loading shape="matrix"/> : events.status === 'error' ? <Empty>No {noun} pace measured for {year}.</Empty>
         : !board.length ? <Empty>{view === 'Car only' && session === 'qualifying' && year < 2008
           ? 'Not shown before 2008: the drivers’ skill on one lap is not known surely enough to take it out of the car’s pace.' : `No ${view === 'Car only' ? 'car-only ' : ''}${noun} pace to show for ${year}.`}</Empty>
-        : <PaceBoard rows={board} events={events.data.events} unit={unit} year={year} codes={codes} selected={key} shows={shows} head={head}/>}
+        : <PaceBoard rows={board} events={events.data.events} unit={unit} year={year} codes={codes} selected={key} shows={shows} head={head} noun={noun}
+          average={<div className={controls}>
+            <label><span>Average</span><Segments label="Average" options={['Mean', 'Median', 'Last 5'] as const} value={average} change={setAverage}/></label>
+            <label><span>Scale</span><Segments label="Scale" options={['As measured', 'Rebased to 0'] as const} value={scale} change={setScale}/></label>
+            {session === 'race' && <label><span>Races</span><Segments label="Races" options={['All races', 'Common races'] as const} value={races} change={setRaces}/></label>}</div>}
+          colours={<div className={controls}><label><span>Colours show</span><Segments label="Colours show" options={['Gap to the fastest', 'Against their own average'] as const} value={shows} change={setShows}/></label></div>}/>}
       <Method m={session === 'race' ? (view === 'Car only' ? paceCarRace : paceTeamRace) : (view === 'Car only' ? paceCarQuali : paceTeamQuali)} lead={events.status === 'ok' && <BoardKey shows={shows} uncounted={events.data.events.some(e => e.rows.some(r => !r.counted && r.gap_pct != null))}/>} notes={notes}/>
       {tools}
     </section>}</CardKit>
