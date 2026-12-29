@@ -122,6 +122,72 @@ bun run dev                                 # http://localhost:5173
 The archive is not distributed with the repository. Building it from scratch takes one to two days and needs an F1TV account
 for FastF1; see [packages/f1data/README.md](packages/f1data/README.md).
 
+## Running it through a year
+
+With `WEEKEND_JOBS=yes` in `.env`, and the API and the job runner running, the race weekends and the two checks below run
+by themselves ([design/backend.md](design/backend.md)). Every command can also be started by hand, stopped, and run again.
+The examples are for the season 2027.
+
+### Before the first race
+
+```powershell
+python -m fastf1 auth f1tv --authenticate       # sign in to F1 TV (in the browser)
+f1data fastf1 discover --years 2027             # the season's schedule
+f1data reference build
+predictor weekend status 2027-01                # must say "season pack: ready"
+```
+
+If the season pack is missing or names missing values, run the steps of [the end of the year](#at-the-end-of-the-year).
+
+### A race weekend
+
+```powershell
+predictor weekend capture 2027-05               # before the weekend, after every session, after the final grid
+predictor weekend status 2027-05                # what is made, what is due, what went wrong
+predictor weekend score 2027-05                 # from three hours after the race; also scores the race before again if its result changed
+predictor weekend titles 2027                   # who becomes champion, from the new standings
+f1data race download 2027-05 --refresh-results  # three and ten days after the race: the whole weekend, and the race before it
+f1data race check 2027-05                       # what the archive still lacks
+predictor calendar simulate 2027-05 --out data/simulations/calendar      # the races of the fan calendars, with today's cars
+cd services/analysis; cargo run --release -- generate --no-cloud-sync    # every figure whose data changed
+cd ../../api
+go run ./cmd/manage forecasts 2027-05           # forecasts and scores into the database
+go run ./cmd/manage calendar-races ../data/simulations/calendar/calendar-races.json
+```
+
+Every block starts in the repository's folder. [The runbook](services/predictor/RUNBOOK.md) says when to run each forecast
+command and what every message means.
+
+### The two checks of a season
+
+In the middle of the summer break and on 31 December every race of the season is fetched again, because a result can
+change weeks after its race.
+
+```powershell
+f1data race sweep 2027                          # hours: it waits when FastF1's hourly limit is reached
+predictor weekend score 2027-14                 # the last race so far: every race whose result changed is scored again
+cd services/analysis
+cargo run --release -- generate --no-cloud-sync
+cargo run --release -- standings-check          # the final standings against the results source
+cargo run --release -- record-sweep --kind summer --season 2027 --no-cloud-sync      # on 31 December: --kind year_end
+```
+
+The fan calendars are then simulated and stored again with the two commands of a race weekend.
+
+### At the end of the year
+
+After the check of 31 December, in this order:
+
+```powershell
+predictor yearly-values 2028                    # the values that change from year to year
+predictor weekend prepare-season 2028           # the season pack: everything the forecasts of 2028 need (hours)
+predictor race-settings 2027                    # how the races of 2027 run, for the driver swaps (hours)
+predictor calendar prepare 2028                 # the race model of the fan calendars (hours)
+cd services/analysis; cargo run --release -- generate --kind swap.season --no-cloud-sync     # the driver swaps of 2027
+```
+
+A season without its yearly values or its season pack gets no forecast: the command stops and names what is missing.
+
 ### Tests
 
 ```powershell
