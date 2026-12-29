@@ -172,6 +172,7 @@ analysis calibration-values [--all-seasons]
 - `record-sweep` marks a season's cards as covered by a full re-download of its data ([card
   status](../../design/analysis/published-tables.md)). From 2027 on, the year-end check also opens the season for driver swaps: run
   `generate` after it.
-- `calibration-values` prints the settings derived from the data so far, to pin for the next season.
+- `calibration-values` prints the settings derived from the data so far, to pin for the next season. They are measured against the driver skill, so a change of
+  the skill's method sets all of them again (`--all-seasons`).
 - `standings-check` passes when every difference from the results source is recorded with its sources, and every car of every event
   has an engine.

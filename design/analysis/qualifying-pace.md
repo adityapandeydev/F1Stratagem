@@ -83,17 +83,18 @@ c = g - (s + w)
 $c$ is the car estimate, $g$ the gap of the moved lap, $s$ the driver's skill on one lap and $w$ what the rain adds to it, which counts only in a wet
 segment. Both are as known before the weekend ([driver skills](driver-skills.md)); how well the car suited the driver is counted with the car. A team's car combines its
 drivers by generalised least squares, as in [car-only race pace](car-only-race-pace.md#the-teams-car). The uncertainty includes the
-skills' joint uncertainty, single-lap variation ($0.45^2 / 2$ dry, $1.40^2 / 2$ wet), and the shared uncertainty of the segment
+skills' joint uncertainty, single-lap variation ($\tau_q^2 / 2$), and the shared uncertainty of the segment
 improvements both drivers were moved through. The quickest car is 0. The 80 % range, the chance of being the quickest car and the rank
 range come from 4,000 joint draws keyed by the session.
 
-0.45 % and 1.40 % are how far one qualifying gap between teammates usually lies from what their skills say; in the wet, with the track
-changing by the minute, it is three times as much. Half the variance belongs to each driver.
+$\tau_q$ is how far one qualifying gap between teammates usually lies from what their skills say, measured anew for every season from the three before it
+([how](driver-skills.md#teammate-gaps)): 0.47 to 0.59 % in the dry since 2018, and about 1.4 % in the wet, with the track
+changing by the minute. Half the variance belongs to each driver.
 
-Publication follows the strong-link rule of [car-only race pace](car-only-race-pace.md#which-teams-are-published) with a limit of 0.35 % in place of
-0.25 %. A one-lap skill is less sure than a race skill, because a weekend gives one lap to compare and not a whole race. The value is a judgement: at 0.35 %
-nearly every car of 2024 to 2026 has a figure, and the wider doubt shows in its 80 % range.
+Publication follows the strong-link rule of [car-only race pace](car-only-race-pace.md#which-teams-are-published) and the same limit of
+0.25 %. Nearly every car of 2024 to 2026 passes it. Those that do not are mostly cars of a new driver in the first races, known through a single
+teammate only.
 
-Before 2008 no car has a figure: teammates were usually further apart then, so a one-lap skill is less sure. A fifth
-to a third of the field would be missing, on some days the quickest car, and the order of the others would mislead. The cars of those seasons show the
+Before 2008 no car has a figure: teammates were usually further apart then, so a one-lap skill is less sure. Almost
+no car would pass, about one in three in 2007 and hardly any before, and a list of those few would mislead. The cars of those seasons show the
 reason instead of a figure. Dry sessions count in the season tables.

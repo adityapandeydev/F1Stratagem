@@ -197,7 +197,7 @@ export const paceCarQuali = method({ id: 'pace-car-quali', area: 'Car', card: 'O
   ['Knocked out early', "A driver knocked out early has their lap moved to the final part of qualifying by how much the track improved for the drivers who went through."],
   ['Against their own average', "Each race against the team's own mean over the season's races that count in its average. Teal: closer to the fastest than usual for them; rose: further away."],
   ['80 % range', 'It, the chance of being the quickest car and the rank range include the uncertainty of the driver estimates and of that track improvement.'],
-  ['Seasons before 2008', 'Not shown. Teammates were usually further apart on one lap then, so how much of a lap was the driver and how much the car is not known surely enough. A fifth to a third of the cars would be missing, on some days the quickest one, and the order would mislead.'],
+  ['Seasons before 2008', 'Not shown. Teammates were usually further apart on one lap then, so how much of a lap was the driver and how much the car is not known surely enough. Almost no car could be shown, about one in three in 2007 and hardly any before, and a list of those few would mislead.'],
   sameAsDominant('qualifying')] })
 
 export const paceSplit = method({ id: 'pace-split', area: 'Car', card: 'What the car could do, and what the drivers made of it', at: at('race-pace'), parts: () => [

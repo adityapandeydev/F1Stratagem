@@ -24,10 +24,10 @@ use nalgebra::{DMatrix, DVector};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub const DRAWS: usize = 4000;
-/// How unsure a one-lap skill may be for a published car, in % (the race keeps its own limit). Before 2008 no car is published: a fifth to
-/// a third of the field would not be sure enough, on some days the quickest car, and the list would mislead.
+/// How unsure a one-lap skill may be for a published car, in %: the limit of the race. Before 2008 no car is published: almost none would be
+/// sure enough, and a list of the few would mislead.
 pub fn strong_sd(event: &str) -> f64 {
-    if event[..4].parse::<i32>().is_ok_and(|y| y < 2008) { 0.0 } else { 0.35 }
+    if event[..4].parse::<i32>().is_ok_and(|y| y < 2008) { 0.0 } else { crate::car_race::STRONG_SD }
 }
 pub const MIN_WET: i32 = 3;
 
