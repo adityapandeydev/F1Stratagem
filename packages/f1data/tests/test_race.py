@@ -202,3 +202,20 @@ def test_a_sealed_round_and_whole_season_sources_are_refused(root, monkeypatch):
     assert run_download(root, "2027-02", "--sources", "fastf1", "fia", "--no-previous")[0] == 0
     (root / sealed.MARK).write_text("kept apart")             # the folder that holds sealed rounds
     assert run_download(root, "2027-03")[0] == 0
+
+
+def test_an_empty_schedule_is_never_stored(root, monkeypatch, capsys):
+    """FastF1 gives an empty schedule when no source answers: the stored one stays, and one stored empty is fetched again."""
+    import fastf1
+    from f1data.sessions import discover
+    path = root / "schedules" / "2027.parquet"
+    before = path.read_bytes()
+    monkeypatch.setattr(fastf1, "get_event_schedule", lambda *a, **k: schedule_frame().iloc[:0])
+    with pytest.raises(LookupError):
+        discover({"years": [2027]}, root)
+    assert path.read_bytes() == before
+    schedule_frame().iloc[:0].to_parquet(path)
+    status, calls = run_download(root, "2027-02")
+    assert status == 1 and calls == [] and "no schedule of 2027" in capsys.readouterr().out
+    monkeypatch.setattr(fastf1, "get_event_schedule", lambda *a, **k: schedule_frame())
+    assert run_download(root, "2027-02")[0] == 0 and len(pd.read_parquet(path)) == 4

@@ -290,6 +290,15 @@ class MemorySampler:
         self.thread.join()
 
 
+def season_schedule(year):
+    """FastF1's schedule of a season with its testing. FastF1 gives an empty one when no source answered or none has
+    the season yet: an error here, so that it never takes the place of a stored schedule."""
+    schedule = fastf1.get_event_schedule(year, include_testing=True)
+    if not len(schedule) or not (schedule.RoundNumber >= 1).any():
+        raise LookupError(f"FastF1 has no schedule of {year} now")
+    return schedule
+
+
 def retry(call, attempts):
     for attempt in range(attempts):
         try:
@@ -393,7 +402,7 @@ def discover(config, root, attempts=3):
     items = []
     for year in years:
         # The stored schedule always includes testing rows so later runs see the full season.
-        schedule = retry(lambda: fastf1.get_event_schedule(year, include_testing=True), attempts)
+        schedule = retry(lambda: season_schedule(year), attempts)
         write_table(schedule, root / "schedules" / f"{year}.parquet", {})
         holdback = config.get("holdback_minutes")
         found, excluded = select_schedule_sessions(

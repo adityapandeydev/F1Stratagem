@@ -90,14 +90,15 @@ def parse_event(text):
 
 
 def load_schedule(root, season):
-    """The stored season schedule, fetched (and stored) when there is none."""
+    """The stored season schedule, fetched (and stored) when there is none with a round in it."""
     path = root / "schedules" / f"{season}.parquet"
     if path.is_file():
-        return pd.read_parquet(path)
-    import fastf1
+        stored = pd.read_parquet(path)
+        if len(stored) and (stored.RoundNumber >= 1).any():
+            return stored
+    from .sessions import season_schedule
     from .storage import write_table
-    schedule = fastf1.get_event_schedule(season, include_testing=True)
-    write_table(schedule, path, {})
+    write_table(season_schedule(season), path, {})
     return pd.read_parquet(path)
 
 
@@ -230,7 +231,11 @@ def run(args, runner=run_step):
         args.parser.error(str(error))
     root = args.data_root
     root.mkdir(parents=True, exist_ok=True)
-    schedule = load_schedule(root, season)
+    try:
+        schedule = load_schedule(root, season)
+    except LookupError as error:
+        print(f"race download {args.event}: {error}; run it again later", flush=True)
+        return 1
     try:
         selection = weekends(schedule, season, round_number, previous=not args.no_previous)
     except ValueError as error:
