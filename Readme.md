@@ -202,7 +202,7 @@ cd frontend; bun run build                  # type check and production build
 | [FastF1](https://github.com/theOehrly/Fast-F1) | Timing, telemetry, weather and race control, 2018 on; live timing | Library MIT; data subject to Formula 1's terms |
 | [Jolpica](https://github.com/jolpica/jolpica-f1) | Results, standings and lap times, 1950 on; the season schedule | CC BY-NC-SA 4.0 |
 | [F1DB](https://github.com/f1db/f1db) | Circuit facts and drawings, engines, retirement causes, early qualifying times and fastest laps | CC BY 4.0 |
-| [OpenF1](https://openf1.org/) | Laps missing from the main source, 2023 on; the next season's schedule until Jolpica has it | Data subject to Formula 1's terms |
+| [OpenF1](https://openf1.org/) | Laps missing from the main source, 2023 on | Data subject to Formula 1's terms |
 | [Open-Meteo](https://open-meteo.com/) | Observed weather, climate and forecasts | CC BY 4.0 |
 | [FIA](https://www.fia.com/documents) | Car presentations, entry lists, tyre nominations, penalties | All rights reserved; documents are not redistributed |
 | [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) | Circuit locations and outlines | MIT |

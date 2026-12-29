@@ -18,7 +18,7 @@ What each source provides, what is measured from it, and where the website shows
 | FastF1 live timing | The same during a session, shown and not stored | Live |
 | Jolpica | Results, qualifying, sprints, standings, lap times, pit stops; the season schedule | 1950 on |
 | F1DB | Circuit facts and drawings, engines, retirement causes, early qualifying times and fastest laps | 1950 on |
-| OpenF1 | Laps missing from the main source; the next season's schedule until Jolpica has it | 2023 on |
+| OpenF1 | Laps missing from the main source | 2023 on |
 | Open-Meteo | Observed weather, 30 years of climate, forecasts | 1950 on |
 | FIA documents | Car updates, entry lists, tyre nominations, grid penalties | 2019 on |
 | bacinger/f1-circuits | Circuit locations and outlines | All circuits |
