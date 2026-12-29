@@ -132,9 +132,7 @@ The builder looks for the order of venues with the least travel (great-circle ki
    longer be placed before the cold closes it.
 2. **Branch and bound.** Depth first, nearest venue first. A partial route is dropped when
 
-   ```math
-   D + M + \ell \ge D_{\text{best}}
-   ```
+   $\displaystyle D + M + \ell \ge D_{\text{best}}$
 
    $D$ is the travel so far, $M$ the length of the minimum spanning tree of the venues left, $\ell$ the cheapest link to them and
    $D_{\text{best}}$ the best route found. The tree is the shortest net that joins the venues at all. A route through them can never be

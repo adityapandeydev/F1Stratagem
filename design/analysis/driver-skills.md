@@ -176,15 +176,10 @@ flowchart LR
 - **The lasting level** stays the same from race to race. Over a winter it becomes less sure by 20.9 points.
 - **Form** fades towards nought, a little from race to race and by half over a winter:
 
-  ```math
-  F \to \varphi F,
-  \qquad
-  \sigma_F^2 \to \varphi^2 \sigma_F^2 + 45^2 \left( 1 - \varphi^2 \right),
-  \qquad
-  \varphi = \begin{cases} 0.995^{16/n} & \text{from race to race} \\ 0.5 & \text{over a winter} \end{cases}
-  ```
+  $F \to \varphi F$ and
+  $\sigma_F^2 \to \varphi^2 \sigma_F^2 + 45^2 \left( 1 - \varphi^2 \right)$
 
-  $n$ is the number of races of the season before, so that form fades as much in a season of 8 races as in one of 24. The second part keeps form open
+  $\varphi$ is $0.995^{16/n}$ from race to race and $0.5$ over a winter, and $n$ is the number of races of the season before, so that form fades as much in a season of 8 races as in one of 24. The second part keeps form open
   to change: as long as nothing is measured, it can be 45 points up or down (one standard deviation).
 - **A car** becomes less sure by 45 points from race to race, so it can move up or down during a season; in a longer season by less each time, $\sqrt{16 / n}$.
   Over a winter it keeps 0.8 of its distance to the average car, and its spread stays that of all cars.
@@ -199,18 +194,14 @@ were. The lasting level then goes a part of the way at once, in both directions.
 
 - $z$ is what the race moved $R + F$ by, divided by how much surer it became, cut at 3 in either direction. The surprises of the last races add up in
 
-  ```math
-  q \to 0.85\,q + \sqrt{1 - 0.85^2}\;z
-  ```
+  $\displaystyle q \to 0.85 q + \sqrt{1 - 0.85^2} z$
 
   Without a pattern $q$ stays around nought with a spread of 1. It grows when the surprises keep pointing the same way.
 - $p$ is the usual level: the running average of $R + F$ over the last 60 races at most, less what a new driver still lacks. $d = p - (R + F)$ is
   how far the driver is off it.
-- When $q$ and $d$ point the same way and $|q| > 0.5$, the lasting level gains
+- When $q$ and $d$ point the same way and $|q| \gt 0.5$, the lasting level gains
 
-  ```math
-  0.08 \, d \, \min\big(1, \; |q| - 0.5\big)
-  ```
+  $\displaystyle 0.08 d \min\big(1, |q| - 0.5\big)$
 
 A driver at their usual level gains nothing by it, and neither does one who moves away from it. It never goes past the usual level.
 
@@ -264,7 +255,7 @@ Rauch-Tung-Striebel smoother):
 G_t = P'_t \, A^{\top} P_{t+1}^{-1}
 ```
 
-- $x'_t$ is what was known after race $t$, $x_{t+1}$ what was expected before the next one, $\hat{x}$ what is known at the season's end. $A$ holds what
+- $x_t'$ is what was known after race $t$, $x_{t+1}$ what was expected before the next one, $\hat{x}$ what is known at the season's end. $A$ holds what
   stays from one race to the next: all of a level, $\varphi$ of the form, nothing of what starts again after a change of team. The way back counts
   as a change that happened between two races and is taken off when looking back over them.
 - Each race is then given against the average driver of the season's races. The **figure of a season** is the average over the races the driver
@@ -314,14 +305,12 @@ described [above](#what-is-measured), kept only when it can tell the two drivers
 
 **Scatter of a gap from one session to the next.** The ranges of the car-only figures and the simulated swaps need it:
 
-- *Race:* $2.5\,(\sigma_A^2 + \sigma_B^2) + 0.18^2$ with the variances of both drivers' stated ranges. Measured on 2018 to 2025: teammates' gaps scatter
+- *Race:* $2.5 (\sigma_A^2 + \sigma_B^2) + 0.18^2$ with the variances of both drivers' stated ranges. Measured on 2018 to 2025: teammates' gaps scatter
   around their level of the season 2.5 times as much as the ranges say, and by another 0.18 % from their form on the day.
 - *Qualifying:* one spread for the dry and one for the wet, starting at 0.45 % and 1.40 % and set again after every season from the gaps of the three
   seasons before against what the skills expected:
 
-  ```math
-  \sigma^2 = \frac{n\,\sigma_{\text{measured}}^2 + 300\,\sigma_{\text{start}}^2}{n + 300}
-  ```
+  $\displaystyle \sigma^2 = \frac{n \sigma_{\text{measured}}^2 + 300 \sigma_{\text{start}}^2}{n + 300}$
 
   With $n$ gaps the measured value counts $n$ times and the starting one 300 times, so about a season and a half of dry gaps weighs as much as
   the start. In the wet, with few gaps, the spread stays close to it. A new spread applies from the next season on and never backwards.

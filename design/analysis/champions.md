@@ -166,9 +166,7 @@ Every two drivers with 15 or more counted sessions together since 1996, in dry q
 
 - **Gap:** the mean $\bar g$ over their sessions, pulled towards level by its uncertainty:
 
-  ```math
-  \text{gap} = \bar g \cdot \frac{v}{v + e}
-  ```
+  $\displaystyle \text{gap} = \bar g \cdot \frac{v}{v + e}$
 
   $v$ is how much the true gaps of all pairs vary, $e$ the variance of the error of this one. A pair with many sessions keeps nearly
   all of its gap, one with few less of it. Without the pull the largest gaps would partly be luck.

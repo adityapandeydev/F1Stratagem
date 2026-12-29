@@ -16,9 +16,7 @@ A car's place counts the stops it still had to make: a car that has not stopped 
 2. Before: when the neutralisation started, each car's gap to the first car on its last completed lap, plus every stop it
    still made afterwards at that cost:
 
-   ```math
-   \text{gap}_{\text{counted}} = \text{gap} + n_{\text{stops to come}} \cdot \text{cost}
-   ```
+   $\displaystyle \text{counted gap} = \text{gap} + \text{stops to come} \cdot \text{cost}$
 
    A car 15 s ahead that still owes a stop of 22 s is really 7 s behind.
 3. After: the same at the end of the first green lap after it, with only the stops it made from then on.

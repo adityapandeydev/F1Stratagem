@@ -78,9 +78,7 @@ Shown as km/h, or percent, slower than the best. Top speed shows the average of 
 1. **One lap:** two readings of the same moment are averaged; their errors have different causes and partly cancel. One is the first brake signal after the throttle was last open (half a step before it); the other is where the
    falling speed, drawn back, meets the speed before it. Under steady braking the square of the speed falls evenly with distance,
 
-   ```math
-   v^2 = v_0^2 - 2\,b\,x
-   ```
+   $\displaystyle v^2 = v_0^2 - 2 b x$
 
    with $v_0$ the speed before, $b$ the braking and $x$ the distance since it began, so $v^2$ against distance is a straight line that can be drawn back to $v_0^2$; the
    speed itself would be a curve. Looked for up to 600 m back, never past the turn before; a car still braking from that turn has no braking point.

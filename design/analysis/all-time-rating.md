@@ -64,9 +64,7 @@ flowchart TB
 1. **Compare.** Every driver is compared with every other, in the race and in qualifying, by the chance $p$ above.
 2. **Weigh.** What a comparison counts:
 
-   ```math
-   w = \frac{1.34}{n - 1} \cdot \frac{1}{1 + (\Delta / 500)^2} + 0.105\,[\text{teammate}]
-   ```
+   $\displaystyle w = \frac{1.34}{n - 1} \cdot \frac{1}{1 + (\Delta / 500)^2} + 0.105 [\text{teammate}]$
 
    - $n$ is the number of drivers and $\Delta$ how many points the two cars were apart before the race.
    - The first part is shared equally by all opponents, so a large field does not count more than a small one. The further two cars are
@@ -76,9 +74,7 @@ flowchart TB
 3. **Size the win.** At the flag a win counts more when the gap was large and less when it was small. The gap $g$ is taken in % of the winner's race (whole
    laps when lapped) against the usual gap $\bar g$ of the three seasons before:
 
-   ```math
-   \text{win} = 1 + \frac{k}{2}\left(\frac{2\,g}{g + \bar g} - 1\right)
-   ```
+   $\displaystyle \text{win} = 1 + \frac{k}{2}\left(\frac{2 g}{g + \bar g} - 1\right)$
 
    with $k = 0.365$ against a teammate and $0.326$ against the others. The usual gap changes nothing, a dead heat takes $k/2$ off, and however large a gap is, it never
    adds more than $k/2$: a race won by a lap is not twenty wins.
@@ -136,10 +132,10 @@ because the car was slow; beating somebody who was expected to lose proves less.
 everyone who finished, a collision 0.127.
 
 **Places lost before the start.** A driver who starts further back than the place in qualifying (a penalty, a start from the pit lane) has a harder race:
-$50\,\sqrt{\text{places}}$ points. The root, because the first places lost cost the most: from there on the cars around are slower and easier to pass. Qualifying does not
+$50 \sqrt{\text{places}}$ points. The root, because the first places lost cost the most: from there on the cars around are slower and easier to pass. Qualifying does not
 count for a driver whose heavy penalty was known before it.
 
-**Newcomers.** A new driver is weaker at first and learns with every race: after $n$ races $200\,e^{-n/30}$ points are still missing
+**Newcomers.** A new driver is weaker at first and learns with every race: after $n$ races $200 e^{-n/30}$ points are still missing
 ([the curve](driver-skills.md#between-weekends)). What is missing is taken off wherever a result or a speed is expected, so beating a newcomer earns less and losing to
 one costs more. The published rating is the level driven at right now; the level to be reached is not shown.
 

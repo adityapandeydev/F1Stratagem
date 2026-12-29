@@ -31,9 +31,7 @@ A new front wing in an ordinary stop and a car held for traffic cannot be told a
 - **Share of slow stops:** over every season since 2018, with Wilson's 80 % range, from 100 stops on. One season has three or
   so per crew, too few to compare crews by. With the share $p$ of $n$ stops and $z = 1.2816$:
 
-  ```math
-  \frac{p + \frac{z^2}{2n} \pm z\sqrt{\frac{p(1-p)}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}
-  ```
+  $\displaystyle \frac{p + \frac{z^2}{2n} \pm z\sqrt{\frac{p(1-p)}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}$
 
   1.2816 standard deviations either way hold 80 % of a normal distribution. The simpler $p \pm z\sqrt{p(1-p)/n}$ goes wrong for a rare
   thing like a slow stop: it can fall below zero, and for a crew without one it would claim to be certain.

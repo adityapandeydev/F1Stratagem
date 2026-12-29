@@ -16,9 +16,7 @@ Grands prix only.
 2. **Time lost.** The lap's time $t$ less $\hat t$, what the race pace fit gives for that driver, on that lap and those tyres, in clear
    air. In seconds and as % of the race's median racing lap $\tilde t$:
 
-   ```math
-   \text{lost} = 100 \cdot \frac{t - \hat t}{\tilde t}
-   ```
+   $\displaystyle \text{lost} = 100 \cdot \frac{t - \hat t}{\tilde t}$
 
    Tyres, fuel and the driver are in $\hat t$ already, so what remains is the car ahead. Percent makes a short lap and a long one
    comparable.

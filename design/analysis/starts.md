@@ -15,9 +15,7 @@ GET /api/v1/seasons/{season}/starts                  every driver's and team's u
    position feed: about four samples a second, to a decimetre.
 3. Its time $t$ is when that distance reaches 50 m, read between two samples. Its launch is that time less the middle car's:
 
-   ```math
-   \text{launch} = t_{50} - \mathrm{median}(t_{50})
-   ```
+   $\displaystyle \text{launch} = t_{50} - \mathrm{median}(t_{50})$
 
    Minus is quicker. Against the middle car, because the moment of the lights is not known: whatever is wrong in it is the same for
    every car and falls out.

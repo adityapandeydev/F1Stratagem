@@ -83,9 +83,7 @@ each direction.
 - **The gain**: the median of those rookies' own change from the first stage to the last, with its 80 % range by rank: the changes in
   order, from place
 
-  ```math
-  \frac{n}{2} - 1.2816\,\frac{\sqrt{n}}{2} \quad\text{to}\quad \frac{n}{2} + 1.2816\,\frac{\sqrt{n}}{2}
-  ```
+  $\displaystyle \frac{n}{2} - 1.2816 \frac{\sqrt{n}}{2} \quad\text{to}\quad \frac{n}{2} + 1.2816 \frac{\sqrt{n}}{2}$
 
   Every rookie's change lies above or below the true middle like a coin toss, so $n/2$ of them are expected below it, give or take
   $\sqrt{n}/2$; 1.2816 of these steps either way hold 80 %. No shape of the changes is assumed. The page claims a gain only when the

@@ -19,9 +19,7 @@ Worked out in the API (`api/internal/analysis/development.go`) from the current 
    race against the last, because one circuit can suit a car or not; the middle third is left out, because it holds the change itself.
 4. **80 % range.** Student's t with unequal spreads (Welch), from how much the team's gap moves from race to race in each third:
 
-   ```math
-   (\bar g_2 - \bar g_1) \pm t \sqrt{\frac{s_1^2}{n_1} + \frac{s_2^2}{n_2}}
-   ```
+   $\displaystyle (\bar g_2 - \bar g_1) \pm t \sqrt{\frac{s_1^2}{n_1} + \frac{s_2^2}{n_2}}$
 
    $\bar g$ is the average gap of a third, $s$ its spread from race to race, $n$ its number of races. The factor $t$ is wider than the
    1.28 of a normal distribution, because a spread measured on six to eight races is itself unsure. The two spreads stay apart because a

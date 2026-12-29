@@ -33,9 +33,7 @@ marked. The Indianapolis 500 is left out.
 - **Session.** The median over the Grands Prix of a car's distance ahead of the middle car, divided by the usual gap between two
   teammates (median of the three seasons before it), then drawn towards the middle by how unsure the session's cars are:
 
-  ```math
-  a = \frac{m - c}{u} \cdot \frac{s^2}{s^2 + \overline{e^2}}
-  ```
+  $\displaystyle a = \frac{m - c}{u} \cdot \frac{s^2}{s^2 + \overline{e^2}}$
 
   - $c$ is the car's gap to the quickest and $m$ that of the middle car, both in % of a lap; $u$ is the usual gap between two teammates.
     The result is written 1x: one such gap.

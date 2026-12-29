@@ -71,9 +71,7 @@ trust the weekend alone. It is at least 0.6 of the usual one, so that a very clo
 
 - **Trend**: the team's figures of the earlier races of the season, each with the weight
 
-  ```math
-  w_k = e^{-k/5}
-  ```
+  $\displaystyle w_k = e^{-k/5}$
 
   - $k$ is how many races back it was: 0 for the latest race, 1 for the one before.
   - $e \approx 2.718$ is the base of the natural logarithm. A weight of this form shrinks by the same share with every race, here by 18 %, so no race drops out from one weekend to the next.
