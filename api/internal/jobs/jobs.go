@@ -258,6 +258,7 @@ func (s *Service) Get(ctx context.Context, id int64) (*Job, error) {
 type Filter struct {
 	Status  string
 	Command string
+	Without string // leaves this command out
 	Before  int64
 	Limit   int
 }
@@ -268,8 +269,8 @@ func (s *Service) List(ctx context.Context, f Filter) ([]*Job, error) {
 	}
 	rows, err := s.pool.Query(ctx, `
 		select `+jobCols+` from ops.jobs
-		where ($1 = '' or status = $1) and ($2 = '' or command = $2) and ($3 = 0 or id < $3)
-		order by id desc limit $4`, f.Status, f.Command, f.Before, f.Limit)
+		where ($1 = '' or status = $1) and ($2 = '' or command = $2) and ($3 = 0 or id < $3) and command <> $5
+		order by id desc limit $4`, f.Status, f.Command, f.Before, f.Limit, f.Without)
 	if err != nil {
 		return nil, err
 	}

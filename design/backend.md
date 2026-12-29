@@ -279,6 +279,7 @@ through a shell.
 | `predictor.score` | `predictor weekend score EVENT`, then `predictor.titles` | 1 | 8 h |
 | `predictor.titles` | `predictor weekend titles`, then `forecasts.publish` | 2 | 1 h |
 | `predictor.calendar` | `predictor calendar simulate EVENT`, then `calendar.import` | 2 | 2 h |
+| `predictor.yearly-state` | What of the four yearly steps is done, needed or outdated | 2 | 5 min |
 | `predictor.yearly-values` | `predictor yearly-values SEASON` | 1 | 24 h |
 | `predictor.season-fit` | `predictor weekend prepare-season SEASON` | 1 | 24 h |
 | `predictor.race-settings` | `predictor race-settings SEASON`, then `analysis.generate kind=swap.season` | 1 | 12 h |
@@ -347,6 +348,11 @@ for each other, not for the scores, which change none of their figures. The reco
 After the year-end check four commands prepare the new season, in this order: `predictor.yearly-values` and `predictor.season-fit` with
 the new season, `predictor.race-settings` with the finished one, `predictor.calendar-prepare` with the new one. They take hours and are
 started by an administrator, never by the timetable. The season fit refuses to start without the yearly values.
+
+`predictor.yearly-state` says which of the four are needed. The season pack names the model code and the data it was fitted on. While both
+are the same as now, the values and the fit are done, and so are race settings and calendar model made after the pack. A change of the
+model code or of an earlier season's data makes the values and the fit needed again, and the other two after them. It also names the long
+prediction commands that run on the computer, so that none is started beside another.
 
 ### The runner
 

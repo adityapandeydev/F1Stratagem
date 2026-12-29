@@ -132,7 +132,7 @@ func (s *Service) list(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
 	limit, _ := strconv.Atoi(q.Get("limit"))
-	list, err := s.List(r.Context(), Filter{Status: q.Get("status"), Command: q.Get("command"), Before: before, Limit: limit})
+	list, err := s.List(r.Context(), Filter{Status: q.Get("status"), Command: q.Get("command"), Without: q.Get("without"), Before: before, Limit: limit})
 	if err != nil {
 		web.Fail(w, r, err)
 		return

@@ -83,6 +83,11 @@ export type SeasonChecks = { checks: SeasonCheck[]; automatic: boolean; finished
 export const statusName = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export type Runner = { name: string; commands: string[]; started_at: string; last_seen_at: string }
 
+export const STATE = 'predictor.yearly-state'
+type Step = 'yearly-values' | 'season-fit' | 'race-settings' | 'calendar-prepare'
+/** What of the yearly steps is needed (`predictor.yearly-state`); `why` is a code, `at` when the stored one was made. */
+export type YearlyState = { season: number; running: string[]; steps: Record<Step, { state: 'done' | 'needed' | 'waits'; why: string; at: string | null }> }
+
 export const control = {
   async me(): Promise<boolean> {
     const r = await read<{ signed_in: boolean; csrf_token?: string }>('/api/v1/control/me')
@@ -105,7 +110,8 @@ export const control = {
     send<ControlRatingsRace>('PUT', `/api/v1/control/ratings/${y}/${round}/${driver}`, { category, reason, score, note }),
   approve: (y: number, round: number, note: string) => send<ControlRatingsRace>('POST', `/api/v1/control/ratings/${y}/${round}/approval`, { note }),
   withdraw: (y: number, round: number) => send<ControlRatingsRace>('DELETE', `/api/v1/control/ratings/${y}/${round}/approval`),
-  jobs: (signal?: AbortSignal) => get<{ jobs: Job[] }>('/api/v1/admin/jobs?limit=25', signal),
+  jobs: (signal?: AbortSignal) => get<{ jobs: Job[] }>(`/api/v1/admin/jobs?limit=25&without=${STATE}`, signal),
+  job: (id: number) => get<Job>(`/api/v1/admin/jobs/${id}`),
   runners: (signal?: AbortSignal) => get<{ runners: Runner[] }>('/api/v1/admin/runners', signal),
   run: (command: string, args: Record<string, string>) => send<{ job: Job; joined: boolean }>('POST', '/api/v1/admin/jobs', { command, args }),
   checks: (signal?: AbortSignal) => get<SeasonChecks>('/api/v1/admin/season-checks', signal),

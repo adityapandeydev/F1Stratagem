@@ -539,9 +539,15 @@ func Yearly() []Command {
 			},
 		}
 	}
+	state := yearly("predictor.yearly-state", "What of these is done, needed or outdated: compares the stored files with the code and the data now.", "the new season", 5*time.Minute)
+	state.Group, state.Once = "", false // it only reads: also while another job runs
+	state.Argv = func(root string, a map[string]string) []string {
+		return []string{predictorPython(), filepath.Join(root, "api", "internal", "commands", "yearly_state.py"), dataRoot(root), a["season"]}
+	}
 	settings := yearly("predictor.race-settings", "How a finished season's races run, then its driver swaps.", "the finished season", 12*time.Hour, "race-settings")
 	settings.Then = []FollowUp{{Command: "analysis.generate", Args: map[string]string{"kind": "swap.season"}}}
 	return []Command{
+		state,
 		yearly("predictor.yearly-values", "Measure and store the values a new season needs, on the seasons before it.", "the new season", 24*time.Hour, "yearly-values"),
 		yearly("predictor.season-fit", "Fit everything a new season's forecasts need (hours; stopped, it goes on where it was).", "the new season", 24*time.Hour, "weekend", "prepare-season"),
 		settings,

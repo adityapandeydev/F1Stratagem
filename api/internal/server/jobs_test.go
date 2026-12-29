@@ -572,7 +572,7 @@ func TestAnalysisCommands(t *testing.T) {
 		t.Fatal("dedupe keys collide")
 	}
 	if names := strings.Join(reg.Names(), " "); names != "analysis.driver-swap analysis.generate analysis.record-check analysis.standings-check "+
-		"calendar.import f1data.race-download f1data.season-sweep forecasts.publish predictor.calendar predictor.calendar-prepare predictor.capture predictor.race-settings predictor.score predictor.season-fit predictor.titles predictor.yearly-values" {
+		"calendar.import f1data.race-download f1data.season-sweep forecasts.publish predictor.calendar predictor.calendar-prepare predictor.capture predictor.race-settings predictor.score predictor.season-fit predictor.titles predictor.yearly-state predictor.yearly-values" {
 		t.Fatalf("commands %v", names)
 	}
 }
