@@ -1,6 +1,6 @@
 import { useTitle } from '../ui/title'
-import { useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, Loaded } from '../ui/States'
@@ -12,34 +12,16 @@ import { SeasonStrip, StripKey, ViewSwitch, km, type Row, type View } from './Se
 import { calendarApi } from './builderApi'
 import { nameVenues } from './names'
 import { fromDocument, raceKm, yearRaces, yearsOf, type Venues } from './plan'
-import type { CalendarListItem } from '../api/types/calendar-list'
 import { SimulatedSeason, useSimulation } from './Simulated'
-import { TEAM_TONE } from '../analysis/picked'
-import { colour } from '../championship/standings'
 
 const day = (s: string) => new Date(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
-/** Who would be champion most often in a calendar's first year, with the cars of today. */
-export function ChampionLine({ c }: { c: CalendarListItem }) {
-  const x = c.champion
-  if (!x) return <small className="text-quiet text-[12px]">Simulated once its first year is complete</small>
-  return <small className={`${TEAM_TONE} flex items-center gap-2 text-[12.5px] text-muted`} style={colour(x.team, x.season)}><i className="h-4 w-1 rounded-[2px] bg-(--c)"/><span><b className="text-ink text-[13px]">{x.driver}</b> most often champion, {Math.round(x.chance * 100)} %</span></small>
-}
-
-/** A list of saved calendars: author, shape, season simulation, and (status) whether each is a draft or published. */
-export function CalendarList({ items, empty, href, status = false }: { items: CalendarListItem[]; empty: string; href: (c: CalendarListItem) => string; status?: boolean }) {
-  if (!items.length) return <Empty>{empty}</Empty>
-  return <ul className="fan-list gap-2 grid">{items.map(c => <li key={c.id}><Link className="px-3 py-3 gap-0.5 rounded-xl border border-line grid text-ink no-underline hover:border-muted" to={href(c)}>
-    <b className="gap-2 flex items-baseline">{c.title}{status && <em className={'fan-status px-2 py-0.5 ml-auto rounded-pill border border-line not-italic text-[11px] font-[650] text-muted ' + c.status}>{c.status === 'published' ? 'published' : 'draft'}</em>}</b>
-    <span className="text-muted text-[13px]">by {c.author}{c.featured ? ' · featured' : ''}</span>
-    <small className="text-muted text-[13px]">{c.races} races a season · {c.venues} circuits{c.rotations ? ` · ${c.rotations} shared weekend${c.rotations > 1 ? 's' : ''}` : ''} · updated {day(c.updated)}</small>
-    <ChampionLine c={c}/>
-  </Link></li>)}</ul>
-}
-
 /** The calendar raced with today's cars: every year at once, so another year is there at once. */
 function FanSimulation({ rows, year, venues, pick }: { rows: Row[]; year: number; venues: Venues; pick: ReactNode }) {
-  return <SimulatedSeason state={useSimulation(rows)} year={year} venues={venues} pick={pick}/>
+  // "My simulations" opens the page here
+  const ref = useRef<HTMLDivElement>(null), asked = useLocation().hash === '#simulation', state = useSimulation(rows)
+  useEffect(() => { if (asked) ref.current?.scrollIntoView() }, [asked, state.status])
+  return <div ref={ref} className="scroll-mt-[90px]"><SimulatedSeason state={state} year={year} venues={venues} pick={pick}/></div>
 }
 
 /** A published calendar, read only: a year's route on the globe with its figures, every year of the turns weekend by weekend,

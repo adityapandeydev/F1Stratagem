@@ -7,7 +7,7 @@ import { WEEKENDS, calendarApi, type Venue } from '../calendar/builderApi'
 import { vColour } from '../calendar/names'
 import type { CalendarListItem } from '../api/types/calendar-list'
 import type { CalendarSaved } from '../api/types/calendar-saved'
-import { ChampionLine } from '../calendar/FansPage'
+import { ChampionLine } from '../calendar/SavedCalendars'
 import { tip } from '../ui/tip'
 
 type Sort = 'Newest' | 'Fewest km' | 'Most races' | 'Most rotation'

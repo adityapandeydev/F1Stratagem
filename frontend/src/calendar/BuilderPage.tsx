@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useBlocker, useLocation, useNavigate, useParams } from 'react-router'
-import { openAccount, signedIn, useAccount } from '../account/account'
+import { signedIn } from '../account/account'
 import { ApiError } from '../api/client'
 import type { Rules } from '../api/types/calendar-venues'
 import { useApi } from '../api/useApi'
@@ -12,7 +12,7 @@ import { BuilderCheck } from './BuilderCheck'
 import { BuilderPlace } from './BuilderPlace'
 import { BuilderStart } from './BuilderStart'
 import { calendarApi, withoutRealYears, type CalendarDocument, type CalendarOrder, type Venue } from './builderApi'
-import { CalendarList } from './FansPage'
+import { SavedCalendars } from './SavedCalendars'
 import { useLatestCalendar } from './latest'
 import { nameVenues } from './names'
 import { primary } from './Stepper'
@@ -164,7 +164,7 @@ function Builder({ rules, list, savedId, initial, initialStatus }: { rules: Rule
       <div className="gap-4 grid justify-items-end [&&]:upto-1080:justify-items-start">
         <Steps step={step} filled={plan.slots.length > 0} whole={plan.slots.length >= plan.races} go={b.go}/>
         <div className="gap-2 flex items-center flex-wrap">
-          <MyCalendars/>
+          <InfoDialog buttonClass="b-btn" icon={false} label="My calendars" eyebrow="Builder" title="My calendars"><SavedCalendars of="calendars"/></InfoDialog>
           {step > 1 && <><button type="button" className="b-btn" disabled={!past.length} {...tip(!past.length && { who: 'Nothing to undo', why: 'No change yet.' })} onClick={undo}>↶ Undo</button>
             <button type="button" className="b-btn" disabled={saving || (!!savedId && !dirty)} {...tip(!!savedId && !dirty && { who: 'Nothing to save', why: 'No change since the last save.' })} onClick={() => save()}>Save</button></>}
         </div></div>
@@ -183,16 +183,4 @@ function Steps({ step, filled, whole, go }: { step: Step; filled: boolean; whole
       <button type="button" aria-current={on ? 'step' : undefined} disabled={n === 3 && !filled} {...tip(n === 3 && !filled && { who: name, why: 'Place a race first.' })} onClick={() => go(n)} className={`flex items-center gap-2 text-[14.5px] font-[650] cursor-pointer disabled:cursor-default ${on ? 'text-ink' : 'text-quiet enabled:hover:text-ink'}`}>
         <span className={`size-7.5 rounded-full grid place-items-center text-[13px] font-bold border ${on ? 'border-transparent bg-(image:--tab-ink) text-tab-ink-text' : done ? 'border-[color-mix(in_srgb,var(--better)_45%,transparent)] text-better' : 'border-line'}`}>{done && !on ? '✓' : n}</span>
         <span className={on ? '' : 'upto-700:hidden'}>{name}</span></button></li> })}</ol>
-}
-
-/** The signed-in reader's saved calendars, drafts first. */
-function MyCalendars() {
-  const account = useAccount()
-  const mine = useApi(signal => account.status === 'in' ? calendarApi.mine(signal) : Promise.resolve(null), [account.status])
-  return <InfoDialog buttonClass="b-btn" icon={false} label="My calendars" eyebrow="Builder" title="My calendars">
-    {account.status !== 'in'
-      ? <div className="gap-3 grid justify-items-start"><p className="text-muted">Sign in to see the calendars you saved.</p>
-        <button type="button" className={primary} onClick={() => openAccount({ reason: 'Sign in to see the calendars you saved.' })}>Sign in</button></div>
-      : <Loaded state={mine}>{m => <CalendarList items={[...(m?.calendars ?? [])].sort((a, b) => (a.status === 'draft' ? 0 : 1) - (b.status === 'draft' ? 0 : 1))} empty="No calendar saved yet: build one and save it." href={c => `/calendar/build/${c.id}`} status/>}</Loaded>}
-  </InfoDialog>
 }

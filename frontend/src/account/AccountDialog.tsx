@@ -204,7 +204,7 @@ function Aside() {
       <li className={acctAsideLi}>{icon('M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17')}
         <div><b className="block font-semibold">Publish to the Community</b><span className={acctAsideSpan}>Your name beside the calendars you share</span></div></li>
       <li className={acctAsideLi}>{icon('M5 21V4h11l-2 4 2 4H5')}
-        <div><b className="block font-semibold">Run your season <em className="px-2 py-px ml-1.5 rounded-pill border border-line not-italic text-[10.5px] font-bold tracking-[.04em] uppercase text-quiet align-[1px]">Soon</em></b><span className={acctAsideSpan}>Simulate the championship on your calendar</span></div></li>
+        <div><b className="block font-semibold">Run your season</b><span className={acctAsideSpan}>See who would win the championship on your calendar</span></div></li>
     </ul>
     <p className="text-quiet text-[12px] leading-[1.5]">We keep your email, the name you choose and a hashed password. Nothing is sold, no newsletters.</p>
   </aside>

@@ -1,5 +1,5 @@
 // The account: who is signed in, the auth routes, and the account dialog any page can open ("sign in to save").
-// Accounts only keep calendars (and, later, run simulations); reading the site needs none.
+// Accounts only keep calendars; reading the site needs none.
 import { useSyncExternalStore } from 'react'
 import { ApiError, getJson } from '../api/client'
 
