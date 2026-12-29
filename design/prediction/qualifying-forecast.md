@@ -74,7 +74,7 @@ From the highest curve to the lowest: half-lives of 25, 8 and 2 qualifyings.
 
 ### Facts from this weekend's practice
 
-Once a session has run, 17 more facts are read from the dry practice sessions so far. All are measured against the field
+Once a session has run, 16 more facts are read from the dry practice sessions so far. All are measured against the field
 of the session.
 
 | Fact | Meaning |

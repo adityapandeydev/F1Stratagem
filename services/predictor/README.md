@@ -52,6 +52,7 @@ flowchart LR
 | `retirements` | Retirement chances by circuit and team |
 | `evidence` | What the weekend has shown about race pace |
 | `mixtures` | The race forecast pooled from two models, with the weekend's evidence and the values of the race day |
+| `race_runner` | One race run from a given pace and grid, for the title chances and the calendar |
 | `race_day`, `race_learning` | Values set per season from real races, and how they follow new races |
 | `conditions` | The dry and rain versions; the rain forecast |
 
@@ -59,13 +60,17 @@ flowchart LR
 
 | Module | Does |
 |---|---|
-| `championship`, `season` | Points and standings; the rest of a season simulated |
-| `forecast`, `baselines` | The forecast every model returns; the simple reference forecasts |
+| `championship`, `season`, `season_table` | Points and standings; the strength of cars and drivers through a season; the final tables of simulated seasons |
+| `title_chances` | Who becomes champion, from the standings as they are |
+| `calendar_races` | Every circuit on every weekend, simulated for the calendars on the website |
+| `replay_rules` | How the races of a finished season run, for the driver swaps of the analysis service |
+| `forecast`, `baselines`, `simulate` | The forecast every model returns; the simple reference forecasts and the orders drawn for them |
 | `models` | Which model serves which moment, and how each is built |
 | `evaluation`, `calibration` | Forecasts of past seasons, scores and comparisons |
 | `fitcache` | Saved settings |
 | `routes`, `live`, `weekend` | What is forecast and when; cutoffs and windows; season pack, captures and scores |
 | `ledger`, `publish` | The forecast ledger; the documents for the website |
+| `rehearsal` | Past weekends run again with a set clock |
 | `cli` | Commands |
 
 **Tables in the package**
@@ -76,7 +81,7 @@ flowchart LR
 | `race_learning.csv` | Measurements of finished races |
 
 Some values are measured once a year, on the seasons before the new one: `stintnoise.STINT_SCALE`, `race_day.RACE_DAY`,
-`race_day.SLOT_RISK` and the rows of `qualifying_form.csv`.
+`race_day.SLOT_RISK` and the rows of `qualifying_form.csv`. A season without its own uses the latest.
 
 ## Install
 

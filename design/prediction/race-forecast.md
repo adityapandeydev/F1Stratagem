@@ -109,13 +109,14 @@ moment.
 
 The values tried lie closer together near 0, so that a small effect is not missed; the lists are a judgement. $\kappa$
 and $\sigma$ are chosen together; $\beta$ and then $\rho$ with the others held. All candidates run on the same random
-numbers. Before the weekend a candidate is judged by the average of itself and its neighbours, so a single lucky value
+numbers, and each runs every earlier race 5,000 times. Before the weekend a candidate is judged by the average of itself and its neighbours, so a single lucky value
 cannot win. The forecasts after practice use the settings of the forecast before the weekend.
 
 ## Race day values
 
 Three things in real races differ from what the simulator's inputs give. They are set per season from the races before
-it (`predictor/race_day.py`) and put on the simulator when a forecast is made, never while settings are fitted.
+it (`predictor/race_day.py`) and put on the simulator when a forecast is made, never while settings are fitted. A season
+without values of its own uses the latest ones, so 2027 runs on those of 2026.
 
 | Value | 2026 | Meaning |
 |---|---|---|
@@ -146,7 +147,7 @@ often. The outcome table is moved on the log-odds:
 \text{logit}\, P_i^{\text{new}} = \text{logit}\, P_i + a + b \cdot \frac{\text{slot}_i - 10.5}{10}
 ```
 
-with $a$ and $b$ fitted per season on the races before it (2026: $-0.153$ and $0.400$).
+with $a$ and $b$ fitted per season on the races before it (2026, and 2027 until it has its own: $-0.153$ and $0.400$).
 $\text{logit}(P) = \ln \frac{P}{1 - P}$ is the logarithm of the odds; moved on this scale, a chance always stays between
 0 and 1. 10.5 is the middle of 20 starting places and 10 makes $b$ the change over ten places: from the front to the
 back half the odds rise by $e^{0.400} = 1.5$ times. The chance to win and the split between mechanical failures and
