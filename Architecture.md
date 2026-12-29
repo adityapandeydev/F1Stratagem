@@ -212,8 +212,9 @@ flowchart TB
 ```
 
 **As of the weekend.** A weekend's figures use only data that existed by that weekend: skills come from the speeds measured
-before it, season tables from the races up to it. A later race never changes an earlier one's card. Figures that describe
-whole careers or compare eras (driver comparison, champions, fastest drivers, careers) use every race up to the latest and say so. The all-time
+before it, season tables from the races up to it. A later race never changes an earlier one's card. Figures of a
+whole season (driver comparison, careers year by year, title odds, driver swap) use the races up to the end of that season and nothing later. Only the
+fastest drivers and the ages at which drivers are at their best look at whole careers: they use every race up to the latest and say so. The all-time
 rating is added up race by race, so a later race leaves every earlier rating as it was.
 
 ## Storage

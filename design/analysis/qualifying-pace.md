@@ -91,10 +91,10 @@ $\tau_q$ is how far one qualifying gap between teammates usually lies from what 
 ([how](driver-skills.md#teammate-gaps)): 0.47 to 0.59 % in the dry since 2018, and about 1.4 % in the wet, with the track
 changing by the minute. Half the variance belongs to each driver.
 
-Publication follows the strong-link rule of [car-only race pace](car-only-race-pace.md#which-teams-are-published) and the same limit of
-0.25 %. Nearly every car of 2024 to 2026 passes it. Those that do not are mostly cars of a new driver in the first races, known through a single
-teammate only.
+Publication follows the strong-link rule of [car-only race pace](car-only-race-pace.md#which-teams-are-published) with a limit of 0.35 % in place of
+0.25 %. A one-lap skill is less sure than a race skill, because a weekend gives one lap to compare and not a whole race. The value is a judgement: at 0.35 %
+nearly every car of 2024 to 2026 has a figure, and the wider doubt shows in its 80 % range.
 
-Before 2008 no car has a figure: teammates were usually further apart then, so a one-lap skill is less sure. Almost
-no car would pass, about one in three in 2007 and hardly any before, and a list of those few would mislead. The cars of those seasons show the
+Before 2008 no car has a figure: teammates were usually further apart then, so a one-lap skill is less sure. A fifth
+to a third of the field would be missing, on some days the quickest car, and the order of the others would mislead. The cars of those seasons show the
 reason instead of a figure. Dry sessions count in the season tables.

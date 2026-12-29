@@ -98,8 +98,8 @@ What is expected of a driver in the race and on one lap:
 ```
 
 - **$R + F$ is how good a driver is right now.** The two are never seen apart. They are told from each other by time: what stays through winter after
-  winter is lasting, what goes again was form. After one good month most of the gain is still open; the longer it holds, the more of it
-  becomes lasting.
+  winter is lasting, what goes again was form. A gain goes more to the one of the two that is known less surely: with a driver whose lasting level is well
+  known it counts mostly as form at first.
 - **1.4** is what a level counts on one lap against the race, $269 / 192$.
 - **In the rain** a car's lead counts 0.55 and a driver's level 0.7 of what they count in the dry: less grip brings the field together, and some
   drivers are much better in the wet than their usual level says.
@@ -297,8 +297,8 @@ gained on the first lap, pit-lane starts left out), overtaking (passes per race)
   drivers: it is worked out again with that assumption switched off.
 - **Never compared.** A driver without a teammate gap before the weekend has no skill to show. The calculation expects the average driver less what a
   new driver has still to learn.
-- **For a car-only figure** a skill may be unsure by at most 0.25 %, in the race ([why](car-only-race-pace.md#which-teams-are-published)) and on one
-  lap, there from 2008 ([why](qualifying-pace.md#car-only-qualifying-pace)).
+- **For a car-only figure** a skill may be unsure by at most 0.25 % in the race ([why](car-only-race-pace.md#which-teams-are-published)) and 0.35 % on one
+  lap from 2008 ([why](qualifying-pace.md#car-only-qualifying-pace)).
 
 ## Teammate gaps
 

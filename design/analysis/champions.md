@@ -67,7 +67,7 @@ For every title from 1996, the first season with race pace: the chance that the 
 with every rival, every car and the champion's teammate as they were.
 
 A driver's pace in a season, in % of lap time behind, with the car's gap $c$ and the driver's skill $s$ in qualifying ($q$) and in the
-race ($r$), both as known at the end of that season ([driver skills](driver-skills.md#the-skill)):
+race ($r$). The skill is the one known at the end of that season ([driver skills](driver-skills.md#the-skill)):
 
 ```math
 p = \frac{(c_q + s_q) + (c_r + s_r)}{2}
