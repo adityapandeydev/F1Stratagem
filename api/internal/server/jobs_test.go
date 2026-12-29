@@ -571,8 +571,8 @@ func TestAnalysisCommands(t *testing.T) {
 	if gen.DedupeKey(map[string]string{"kind": "standings"}) == gen.DedupeKey(nil) {
 		t.Fatal("dedupe keys collide")
 	}
-	if names := strings.Join(reg.Names(), " "); names != "analysis.driver-swap analysis.generate analysis.standings-check "+
-		"calendar.import f1data.race-download forecasts.publish predictor.calendar predictor.capture predictor.score predictor.titles" {
+	if names := strings.Join(reg.Names(), " "); names != "analysis.driver-swap analysis.generate analysis.record-check analysis.standings-check "+
+		"calendar.import f1data.race-download f1data.season-sweep forecasts.publish predictor.calendar predictor.calendar-prepare predictor.capture predictor.race-settings predictor.score predictor.season-fit predictor.titles" {
 		t.Fatalf("commands %v", names)
 	}
 }

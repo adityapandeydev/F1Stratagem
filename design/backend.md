@@ -50,7 +50,7 @@ api/
     circuits/         circuit maps
     calendar/         official calendar, calendar files, rules, route search, fan calendars
     forecast/         the prediction engine's forecasts, scores and title chances: import and routes
-    weekend/          the timetable of a race weekend: which jobs start when
+    weekend/          the timetable of a race weekend and the two checks of a season's results: which jobs start when
     auth/             accounts, passwords, sessions
     live/             live timing snapshot and stream
     commands/         the commands jobs may run
@@ -80,7 +80,7 @@ to the code that runs it.
 | `RUNNER_NAME`, `RUNNER_API_URL` | computer name, the local API | The runner's identity and where it finds the API |
 | `F1DATA_PYTHON` | `python` | The runner's Python with `f1data` installed |
 | `PREDICTOR_PYTHON` | `F1DATA_PYTHON` | The runner's Python with the prediction engine installed |
-| `WEEKEND_JOBS` | `no` | `yes`: the API starts the jobs of a race weekend by itself |
+| `WEEKEND_JOBS` | `no` | `yes`: the API starts the jobs of a race weekend and the two checks of a season by itself |
 
 Variables already in the environment win over the `.env` file. Secrets are never logged.
 
@@ -274,14 +274,19 @@ through a shell.
 | Command | Runs | Attempts | Timeout |
 |---|---|---|---|
 | `f1data.race-download` | `f1data race download EVENT`, then `analysis.generate` | 3, 15 min apart | 12 h |
+| `f1data.season-sweep` | `f1data race sweep SEASON` | 3, 15 min apart | 24 h |
 | `predictor.capture` | `predictor weekend capture EVENT`: every forecast that is due, then `forecasts.publish` and the sprint's result (`analysis.generate kind=results.sprint`), which counts on the Weekend page before its race | 1 | 8 h |
 | `predictor.score` | `predictor weekend score EVENT`, then `predictor.titles` | 1 | 8 h |
 | `predictor.titles` | `predictor weekend titles`, then `forecasts.publish` | 2 | 1 h |
 | `predictor.calendar` | `predictor calendar simulate EVENT`, then `calendar.import` | 2 | 2 h |
+| `predictor.season-fit` | `predictor weekend prepare-season SEASON` | 1 | 24 h |
+| `predictor.race-settings` | `predictor race-settings SEASON`, then `analysis.generate kind=swap.season` | 1 | 12 h |
+| `predictor.calendar-prepare` | `predictor calendar prepare SEASON` | 1 | 12 h |
 | `forecasts.publish` | `manage forecasts EVENT` | 3 | 15 min |
 | `calendar.import` | `manage calendar-races FILE` | 2 | 15 min |
 | `analysis.generate` | `analysis generate` | 2, 1 min apart | 6 h |
 | `analysis.standings-check` | `analysis standings-check` | 1 | 30 min |
+| `analysis.record-check` | `analysis record-sweep --kind KIND --season SEASON` | 2, 1 min apart | 5 min |
 | `analysis.driver-swap` | `analysis driver-swap` | 2, 5 s apart | 15 min |
 
 - **One at a time on the archive.** Downloads, analysis runs and the prediction engine belong to the group `archive`, and one job of a
@@ -317,6 +322,29 @@ session times of the official calendar.
 - Until 66 h after the race the analysis service holds the weekend back, so no figure is made from half of its data.
 
 `manage weekend-report EVENT` prints each step of a weekend with its jobs and how long they took.
+
+### The two checks of a season
+
+A result can change weeks after its race. From 2027 on, every race of the season so far is fetched again twice a year.
+
+| Check | Starts | Covers |
+|---|---|---|
+| Summer | 00:00 UTC of the day in the middle of the summer break, the longest gap between two races in July and August | Every race before the break |
+| Year end | 31 December, 00:00 UTC | The whole season |
+
+Each check is four jobs, each waiting for the one before it: `f1data.season-sweep`, `analysis.generate`, `predictor.calendar` with the
+last race, `analysis.record-check`. The record comes last, so a season never counts as checked while its figures are still the old ones.
+
+- With `WEEKEND_JOBS=yes` they start by themselves. An administrator can start them at any time (`POST /admin/season-checks`).
+- A check whose day passed while the computer was off is made up: the summer check until six days before the next race, when the jobs of
+  that weekend begin, the year-end check until the end of January.
+- A check that failed starts again after 12 hours. A sweep that finished less than 48 hours before is not repeated.
+
+### Between two seasons
+
+After the year-end check three commands prepare the new season, in this order: `predictor.season-fit` with the new season,
+`predictor.race-settings` with the finished one, `predictor.calendar-prepare` with the new one. Each takes hours and is started by an
+administrator, never by the timetable.
 
 ### The runner
 

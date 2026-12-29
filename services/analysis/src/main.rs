@@ -42,9 +42,9 @@ enum Command {
         kind: String,
         #[arg(long)]
         season: i32,
-        /// Last event the sweep covered (event key of the season, e.g. 2026-24).
+        /// Last event the sweep covered (event key of the season, e.g. 2026-24). Default: what `f1data race sweep` last finished.
         #[arg(long)]
-        through: String,
+        through: Option<String>,
         #[arg(long, default_value = "")]
         note: String,
         #[arg(long)]
@@ -291,6 +291,10 @@ fn main() -> Result<()> {
             println!("PASS: every difference is documented");
         }
         Command::RecordSweep { kind, season, through, note, no_cloud_sync } => {
+            let through = match through {
+                Some(t) => t,
+                None => analysis::sweeps::finished(Archive::locate(cli.data_root.as_deref())?.root(), season)?,
+            };
             anyhow::ensure!(through.starts_with(&format!("{season}-")) && through.len() == 7, "--through must be an event key of {season} (e.g. {season}-24)");
             let mut client = analysis::store::connect()?;
             client.execute("insert into analysis.data_sweeps (kind, season, through_event, note) values ($1, $2, $3, $4)",

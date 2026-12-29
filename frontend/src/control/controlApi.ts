@@ -76,6 +76,10 @@ export type Job = {
   attempt: number; max_attempts: number; progress: { done: number; total: number; message: string } | null
   summary: string | null; error: string | null; requested_at: string; started_at: string | null; finished_at: string | null
 }
+/** One of a season's two checks of its results; `through` is the last race it covers now, empty while it cannot be made. */
+export type SeasonCheck = { season: number; kind: 'summer' | 'year_end'; due: string; closes: string; through: string; recorded_at: string | null
+  state: 'waiting' | 'running' | 'failed' | 'done' }
+export type SeasonChecks = { checks: SeasonCheck[]; automatic: boolean; finished_season: number }
 export type Runner = { name: string; commands: string[]; started_at: string; last_seen_at: string }
 
 export const control = {
@@ -103,6 +107,8 @@ export const control = {
   jobs: (signal?: AbortSignal) => get<{ jobs: Job[] }>('/api/v1/admin/jobs?limit=25', signal),
   runners: (signal?: AbortSignal) => get<{ runners: Runner[] }>('/api/v1/admin/runners', signal),
   run: (command: string, args: Record<string, string>) => send<{ job: Job; joined: boolean }>('POST', '/api/v1/admin/jobs', { command, args }),
+  checks: (signal?: AbortSignal) => get<SeasonChecks>('/api/v1/admin/season-checks', signal),
+  startCheck: (season: number, kind: string) => send<SeasonChecks>('POST', '/api/v1/admin/season-checks', { season, kind }),
   cancel: (id: number) => send<Job>('POST', `/api/v1/admin/jobs/${id}/cancel`),
   log: (id: number, signal?: AbortSignal) => get<{ lines: { stream: string; line: string }[] }>(`/api/v1/admin/jobs/${id}/log?limit=400`, signal),
 }

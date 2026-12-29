@@ -284,6 +284,19 @@ func Analysis() []Command {
 				return []string{analysisBin(root), "standings-check"}
 			},
 		},
+		{
+			Name: "analysis.record-check",
+			Help: "Record that a season's results were fetched again and everything made from them computed (after f1data.season-sweep).",
+			Args: []Arg{{Name: "season", Help: "the season", Pattern: `\d{4}`, Required: true},
+				{Name: "kind", Help: "the check in the summer break or the one at the end of the year", Pattern: `summer|year_end`, Required: true}},
+			Group:       GroupArchive,
+			MaxAttempts: 2,
+			RetryDelay:  time.Minute,
+			Timeout:     5 * time.Minute,
+			Argv: func(root string, a map[string]string) []string {
+				return []string{analysisBin(root), "record-sweep", "--kind", a["kind"], "--season", a["season"], "--no-cloud-sync"}
+			},
+		},
 	}
 }
 
@@ -359,6 +372,25 @@ func F1data() []Command {
 			},
 			Progress: regexp.MustCompile(`step (\d+) of (\d+)`),
 			Then:     []FollowUp{{Command: "analysis.generate", Carry: map[string]string{"only": "analysis"}}},
+		},
+		{
+			Name: "f1data.season-sweep",
+			Help: "Fetch every race of a season so far again and name the sessions that changed (hours: it waits for FastF1's hourly limit).",
+			Args: []Arg{{Name: "season", Help: "the season", Pattern: `\d{4}`, Required: true}},
+			Check: func(a map[string]string) error {
+				if sealed.Season(a["season"]) {
+					return fmt.Errorf("season %s has sealed events: no download may run in it until they are unsealed", a["season"])
+				}
+				return nil
+			},
+			Group:       GroupArchive,
+			MaxAttempts: 3,
+			RetryDelay:  15 * time.Minute, // run again it goes on where it was
+			Timeout:     24 * time.Hour,
+			Argv: func(_ string, a map[string]string) []string {
+				return []string{f1dataPython(), "-m", "f1data", "race", "sweep", a["season"]}
+			},
+			Progress: regexp.MustCompile(`step (\d+) of (\d+)`),
 		},
 	}
 }
@@ -491,6 +523,31 @@ func Forecasts() []Command {
 	}
 }
 
+// Yearly are the predictor's commands between two seasons, in their order after the year-end check.
+func Yearly() []Command {
+	threads := os.Getenv("RAYON_NUM_THREADS")
+	if threads == "" {
+		threads = "10"
+	}
+	yearly := func(name, help, season string, timeout time.Duration, args ...string) Command {
+		return Command{
+			Name: name, Help: help, Args: []Arg{{Name: "season", Help: season, Pattern: `\d{4}`, Required: true}},
+			Group: GroupArchive, MaxAttempts: 2, RetryDelay: time.Minute, Once: true, Timeout: timeout,
+			Env: []string{"RAYON_NUM_THREADS=" + threads, "OPENBLAS_NUM_THREADS=2", "PYTHONUNBUFFERED=1", "PYTHONUTF8=1"},
+			Argv: func(_ string, a map[string]string) []string {
+				return append(append([]string{predictorPython(), "-m", "predictor"}, args...), a["season"])
+			},
+		}
+	}
+	settings := yearly("predictor.race-settings", "How a finished season's races run, then its driver swaps.", "the finished season", 12*time.Hour, "race-settings")
+	settings.Then = []FollowUp{{Command: "analysis.generate", Args: map[string]string{"kind": "swap.season"}}}
+	return []Command{
+		yearly("predictor.season-fit", "Fit everything a new season's forecasts need (hours; stopped, it goes on where it was).", "the new season", 24*time.Hour, "weekend", "prepare-season"),
+		settings,
+		yearly("predictor.calendar-prepare", "Fit the race model of a new season's fan calendars.", "the new season", 12*time.Hour, "calendar", "prepare"),
+	}
+}
+
 // calendarFolder is where the simulated races of fan calendars are written before their import.
 func calendarFolder(root string) string {
 	return filepath.Join(dataRoot(root), "simulations", "calendar")
@@ -500,4 +557,6 @@ func calendarFolder(root string) string {
 func PredictorPython() string { return predictorPython() }
 
 // Default is the registry the API and runner use.
-func Default() *Registry { return New(slices.Concat(Analysis(), Swaps(), F1data(), Forecasts())...) }
+func Default() *Registry {
+	return New(slices.Concat(Analysis(), Swaps(), F1data(), Forecasts(), Yearly())...)
+}

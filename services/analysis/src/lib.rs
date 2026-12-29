@@ -43,6 +43,7 @@ pub mod team_quali;
 pub mod weekend_skills;
 pub mod store;
 pub mod swap;
+pub mod sweeps;
 pub mod rows;
 pub mod threads;
 pub mod table;

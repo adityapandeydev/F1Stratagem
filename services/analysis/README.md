@@ -131,6 +131,7 @@ Fifty-one kinds of output.
 | `ratings`, `all_time` | Driver ratings of each race and season; the all-time rating |
 | `history::*` | Results, standings, groups, statistics, circuit facts, head-to-heads, reliability |
 | `calendar_climate`, `circuit_race_laps`, `car_updates` | Climate by weekend; laps and lap time of a race at every circuit; FIA car updates |
+| `sweeps` | What the last full re-download of a season covered |
 | `calibration` | Pinned settings with the first weekend each applies to |
 | `normals` | The fixed generator behind every range: the same inputs give the same draws |
 | `tables`, `site_copy` | Published tables; catalog and wording |
@@ -162,7 +163,7 @@ analysis driver-swap --season 2023 --driver hamilton --from 2016 [--car red_bull
 
 analysis standings-check                                        # final standings against the results source
 
-analysis record-sweep --kind summer|year_end --season 2026 --through 2026-14
+analysis record-sweep --kind summer|year_end --season 2027 [--through 2027-14] [--no-cloud-sync]
 analysis calibration-values [--all-seasons]
 ```
 
@@ -170,7 +171,8 @@ analysis calibration-values [--all-seasons]
 - `generate --again` computes everything, also what has the same inputs. It is run after a change to how a figure is worked out.
 - `race` prints the race pace of one race with the code behind the published figures.
 - `record-sweep` marks a season's cards as covered by a full re-download of its data ([card
-  status](../../design/analysis/published-tables.md)). From 2027 on, the year-end check also opens the season for driver swaps: run
+  status](../../design/analysis/published-tables.md)). Without
+  `--through` it takes the last race of the finished `f1data race sweep SEASON` and refuses while that is not finished. From 2027 on, the year-end check also opens the season for driver swaps: run
   `generate` after it.
 - `calibration-values` prints the settings derived from the data so far, to pin for the next season. They are measured against the driver skill, so a change of
   the skill's method sets all of them again (`--all-seasons`).

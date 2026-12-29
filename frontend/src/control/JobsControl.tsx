@@ -3,6 +3,7 @@ import { ApiError } from '../api/client'
 import { seasonCalendar } from '../weekend/calendar'
 import { Card } from '../ui/Card'
 import { control, type Job } from './controlApi'
+import { SeasonControl } from './SeasonControl'
 import { tip } from '../ui/tip'
 
 const ctlRow = 'gap-2 flex items-center flex-wrap'
@@ -15,6 +16,12 @@ const label: Record<string, string> = {
   'f1data.race-download': 'Race weekend download',
   'analysis.generate': 'Analysis',
   'analysis.standings-check': 'Standings check',
+  'analysis.record-check': 'Season check recorded',
+  'f1data.season-sweep': 'Season again',
+  'predictor.season-fit': 'Season fit',
+  'predictor.race-settings': 'Race settings for swaps',
+  'predictor.calendar-prepare': 'Fan calendars, new season',
+  'predictor.calendar': 'Fan calendars',
 }
 const tone = (s: string) => s === 'succeeded' ? 'on' : s === 'failed' || s === 'cancelled' ? 'bad' : s === 'running' ? 'run' : 'warn'
 
@@ -84,6 +91,7 @@ export function JobsControl() {
           <button type="button" className="ctl-btn" onClick={() => run('analysis.standings-check', {})}>Standings check</button>
         </div>
       </Card>
+      <SeasonControl run={run} say={setMsg}/>
       <Card className="ctl-action gap-3 grid" eyebrow="Predictions" title="Forecasts">
         <p className="ctl-hint">Not connected yet: these run once the predictor is.</p>
         <div className={`ctl-row ${ctlRow}`}>

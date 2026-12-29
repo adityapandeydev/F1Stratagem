@@ -288,7 +288,8 @@ func (s *Service) Tick(ctx context.Context, now time.Time) ([]string, error) {
 			}
 		}
 	}
-	return started, nil
+	checks, err := s.tickChecks(ctx, now)
+	return append(started, checks...), err
 }
 
 // start enters the turn first: only one of two programs that see the step due starts it.
