@@ -68,6 +68,38 @@ fn fresh_from_stop(behind: &[i8; 4], ahead: &[i8; 4]) -> bool {
     behind[2] == 1 && behind[1] == 0 && behind[3] == 0 && !stopped(behind[0]) && ahead[3] == 0 && !stopped(ahead[2])
 }
 
+/// Puts `order`, every car once, into the order of `time`; of equal times the lower index first. The
+/// running order of the lap before needs few moves.
+fn sort(order: &mut [usize], time: &[f64]) {
+    for i in 1..order.len() {
+        let car = order[i];
+        let mut k = i;
+        while k > 0 && time[order[k - 1]].partial_cmp(&time[car]).unwrap().then(order[k - 1].cmp(&car)).is_gt() {
+            order[k] = order[k - 1];
+            k -= 1;
+        }
+        order[k] = car;
+    }
+}
+
+/// The uniform numbers of one purpose on one lap, by car or place: drawn before the lap (`Seq`), or
+/// worked out from their key when one is asked for (`Keyed`).
+#[derive(Clone, Copy)]
+enum Chances<'a> {
+    Drawn(&'a [f64]),
+    Keyed(u64),
+}
+
+impl Chances<'_> {
+    #[inline]
+    fn of(self, i: usize) -> f64 {
+        match self {
+            Chances::Drawn(u) => u[i],
+            Chances::Keyed(lap_key) => Rand::unit(lap_key, i, 0),
+        }
+    }
+}
+
 /// One lap of one draw. `time`: each car's race time so far (updated in place);
 /// `seconds`, `noise`: per car (by entrant index); `luck`: per position in the
 /// running order.
@@ -76,21 +108,21 @@ fn lap_of_draw(
     time: &mut [f64],
     seconds: &[f64],
     noise: &[f64],
-    luck: &[f64],
+    luck: Chances,
     coef: &[f64; 6],
     term: f64,
     scale: f64,
     battle_gap: f64,
     min_follow: f64,
-    order: &mut Vec<usize>,
+    order: &mut [usize],
     before: &mut Vec<f64>,
     after: &mut Vec<f64>,
     own: &mut Vec<f64>,
     follow: &[f64],
-    follow_u: &[f64],
+    follow_u: Chances,
     held_gap: &mut [f64],
     held_ahead: &mut [usize],
-    attack_u: &[f64],
+    attack_u: Chances,
     release: f64,
     attack: &[f64],
     defence: &[f64],
@@ -98,9 +130,7 @@ fn lap_of_draw(
     recent: &[[i8; 4]],
 ) {
     let n = time.len();
-    order.clear();
-    order.extend(0..n);
-    order.sort_by(|&a, &b| time[a].partial_cmp(&time[b]).unwrap());
+    sort(order, time);
     before.clear();
     after.clear();
     own.clear();
@@ -127,7 +157,7 @@ fn lap_of_draw(
         } else {
             chance
         };
-        let passed = luck[k] < chance; // by position in the running order
+        let passed = chance > 0.0 && luck.of(k) < chance; // by position in the running order
         ahead_held = !passed;
         let (t_ahead, t_behind) = (after[k - 1], after[k]);
         let behind_car = order[k];
@@ -148,7 +178,7 @@ fn lap_of_draw(
             // released when it falls back on its own, passes, or another car is ahead
             let ahead_car = order[k - 1];
             let holding = !held_gap[behind_car].is_nan() && held_ahead[behind_car] == ahead_car;
-            if holding && attack_u[behind_car] < release {
+            if holding && attack_u.of(behind_car) < release {
                 // commits to an attack: leaves its gap and closes in (the battle model
                 // decides the pass from the next lap's gap)
                 held_gap[behind_car] = f64::NAN;
@@ -156,7 +186,7 @@ fn lap_of_draw(
             } else if holding && t_behind < t_ahead + held_gap[behind_car] {
                 (t_ahead, t_ahead + held_gap[behind_car])
             } else if !holding && t_behind < t_ahead + min_follow {
-                held_gap[behind_car] = quantile(follow, follow_u[behind_car]).max(min_follow);
+                held_gap[behind_car] = quantile(follow, follow_u.of(behind_car)).max(min_follow);
                 held_ahead[behind_car] = ahead_car;
                 (t_ahead, t_ahead + held_gap[behind_car])
             } else {
@@ -245,9 +275,27 @@ fn splitmix(mut z: u64) -> u64 {
 }
 
 impl Rand<'_> {
-    fn key(seed: u64, purpose: u64, lap: usize, car: usize, part: u64) -> f64 {
-        let h = splitmix(splitmix(splitmix(splitmix(seed ^ purpose) ^ lap as u64) ^ car as u64) ^ part);
+    fn lap_key(seed: u64, purpose: u64, lap: usize) -> u64 {
+        splitmix(splitmix(seed ^ purpose) ^ lap as u64)
+    }
+
+    #[inline]
+    fn unit(lap_key: u64, car: usize, part: u64) -> f64 {
+        let h = splitmix(splitmix(lap_key ^ car as u64) ^ part);
         ((h >> 11) as f64 + 0.5) / (1u64 << 53) as f64
+    }
+
+    fn key(seed: u64, purpose: u64, lap: usize, car: usize, part: u64) -> f64 {
+        Self::unit(Self::lap_key(seed, purpose, lap), car, part)
+    }
+
+    /// The numbers of a purpose for a whole lap; `drawn` holds them when they are drawn in sequence.
+    fn chances<'u>(&mut self, purpose: u64, lap: usize, drawn: &'u mut [f64]) -> Chances<'u> {
+        if let Rand::Keyed(seed) = self {
+            return Chances::Keyed(Self::lap_key(*seed, purpose, lap));
+        }
+        drawn.iter_mut().enumerate().for_each(|(i, u)| *u = self.uniform(purpose, lap, i));
+        Chances::Drawn(drawn)
     }
 
     fn uniform(&mut self, purpose: u64, lap: usize, car: usize) -> f64 {
@@ -382,10 +430,8 @@ pub struct Race {
 }
 
 /// Closes the field up behind the leader, `gap` seconds per place, order kept.
-fn close_up(time: &mut [f64], order: &mut Vec<usize>, gap: f64) {
-    order.clear();
-    order.extend(0..time.len());
-    order.sort_by(|&a, &b| time[a].partial_cmp(&time[b]).unwrap());
+fn close_up(time: &mut [f64], order: &mut [usize], gap: f64) {
+    sort(order, time);
     let leader = time[order[0]];
     for (place, &car) in order.iter().enumerate() {
         time[car] = leader + gap * place as f64;
@@ -438,8 +484,8 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, mut tr
         .map(|(car, &slot)| race.start_spacing * (slot - 1.0) + race.start_noise * rng.normal(P_START, 0, car))
         .collect();
     let (mut noise, mut luck) = (vec![0.0; n], vec![0.0; n]);
-    let (mut order, mut before, mut after, mut own) =
-        (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
+    let mut order: Vec<usize> = (0..n).collect();
+    let (mut before, mut after, mut own) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
     let strategy = &race.strategy;
     let pits = strategy.enabled();
     let mut event = vec![0i64; n];
@@ -520,15 +566,9 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, mut tr
         for (car, value) in noise.iter_mut().enumerate() {
             *value = rng.normal(P_NOISE, lap, car);
         }
-        for (k, value) in luck.iter_mut().enumerate() {
-            *value = rng.uniform(P_LUCK, lap, k);
-        }
-        for (car, value) in follow_u.iter_mut().enumerate() {
-            *value = rng.uniform(P_FOLLOW, lap, car);
-        }
-        for (car, value) in attack_u.iter_mut().enumerate() {
-            *value = rng.uniform(P_ATTACK, lap, car);
-        }
+        let luck = rng.chances(P_LUCK, lap, &mut luck);
+        let follow_u = rng.chances(P_FOLLOW, lap, &mut follow_u);
+        let attack_u = rng.chances(P_ATTACK, lap, &mut attack_u);
         if pits {
             for car in 0..n {
                 effective[car] = seconds[car] + wear[car] * age[car];
@@ -538,7 +578,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, mut tr
             &mut time,
             &effective,
             &noise,
-            &luck,
+            luck,
             &race.coef,
             race.term,
             race.scale,
@@ -549,10 +589,10 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, mut tr
             &mut after,
             &mut own,
             &race.follow,
-            &follow_u,
+            follow_u,
             &mut held_gap,
             &mut held_ahead,
-            &attack_u,
+            attack_u,
             race.follow_release,
             &race.attack,
             &race.defence,
@@ -799,10 +839,10 @@ mod tests {
     fn battle(attack: &[f64], defence: &[f64], luck1: f64) -> Vec<f64> {
         // two cars 0.5 s apart, equal pace, coefficients 0: chance 0.5 before the offsets
         let mut time = vec![0.0, 0.5];
-        let (mut order, mut before, mut after, mut own) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut order, mut before, mut after, mut own) = (vec![0, 1], Vec::new(), Vec::new(), Vec::new());
         let (mut held_gap, mut held_ahead) = (vec![f64::NAN; 2], vec![usize::MAX; 2]);
-        lap_of_draw(&mut time, &[0.0, 0.0], &[0.0, 0.0], &[0.0, luck1], &[0.0; 6], 0.0, 1.0, 2.0, 0.2,
-                    &mut order, &mut before, &mut after, &mut own, &[], &[], &mut held_gap, &mut held_ahead, &[], 0.0,
+        lap_of_draw(&mut time, &[0.0, 0.0], &[0.0, 0.0], Chances::Drawn(&[0.0, luck1]), &[0.0; 6], 0.0, 1.0, 2.0, 0.2,
+                    &mut order, &mut before, &mut after, &mut own, &[], Chances::Drawn(&[]), &mut held_gap, &mut held_ahead, Chances::Drawn(&[]), 0.0,
                     attack, defence, 0.0, &[]);
         time
     }
