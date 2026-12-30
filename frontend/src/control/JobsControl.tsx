@@ -12,6 +12,7 @@ const label: Record<string, string> = {
   'f1data.season-sweep': 'Season fetched again',
   'analysis.generate': 'Analysis',
   'analysis.standings-check': 'Standings check',
+  'analysis.results-check': 'Results check',
   'analysis.record-check': 'Season check recorded',
   'analysis.driver-swap': 'Driver swap',
   'predictor.capture': 'Forecasts',
@@ -112,6 +113,7 @@ export function JobsControl() {
           <Action name="Run the analysis" ask={`Computes every figure whose data or method changed and replaces it on the site. After a large change this takes hours.${cloud ? ' Then the database in the cloud is overwritten with this one.' : ''}`} start={() => run('analysis.generate', cloud ? { cloud: 'yes' } : {})}
             does={<>Every figure whose data changed.<label className="mt-1 gap-2 flex items-center"><input type="checkbox" checked={cloud} onChange={e => setCloud(e.target.checked)}/>Also copy the database to the cloud</label></>}/>
           <Action name="Standings check" does="The computed standings against the results source." start={() => run('analysis.standings-check', {})}/>
+          <Action name="Results check" does="Every race and sprint result against a second source." start={() => run('analysis.results-check', {})}/>
         </Actions>
       </div>
       <YearActions jobs={jobs ?? []} run={run} say={setMsg}/>

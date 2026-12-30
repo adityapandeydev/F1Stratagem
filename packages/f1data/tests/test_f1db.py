@@ -224,3 +224,20 @@ def test_nothing_is_updated_while_rounds_are_sealed(tmp_path, monkeypatch):
     from f1data import sealed
     monkeypatch.setattr(sealed, "ROUNDS", frozenset({"2027-03"}))
     assert f1db.update(tmp_path, get=None) == {"skipped": "rounds are sealed"}
+
+
+def test_race_results_keep_every_car_and_leave_out_closed_rounds(tmp_path):
+    columns = ["year", "round", "driverNumber", "driverId", "positionNumber", "positionText", "laps", "points", "reasonRetired"]
+    row = lambda *v: dict(zip(columns, v))  # noqa: E731
+    with zipfile.ZipFile(tmp_path / "x.zip", "w") as z:
+        z.writestr("f1db-drivers.csv", table([{"id": "jv", "lastName": "Villeneuve", "dateOfBirth": "1971-04-09"},
+                                              {"id": "prince", "lastName": "Bhanudej", "dateOfBirth": "1914-07-15"}],
+                                             ["id", "lastName", "dateOfBirth"]))
+        z.writestr(f1db.RESULTS["race"], table([row(1997, 2, 3, "jv", 1, "1", 72, 10, ""), row(1997, 2, 4, "prince", "", "DNF", "", "", "Engine"),
+                                                row(2026, 21, 3, "jv", 1, "1", 50, 25, "")], columns))
+        z.writestr(f1db.RESULTS["sprint"], table([], columns))
+    with zipfile.ZipFile(tmp_path / "x.zip") as z:
+        frame = f1db.race_result_rows(z, RESULTS_DRIVERS, closed={(2026, 21)})
+    assert frame[["event_key", "session", "driver_id", "car_number", "position_text", "points"]].astype(object).where(frame.notna(), None).values.tolist() == [
+        ["1997-02", "race", "villeneuve", "3", "1", 10.0], ["1997-02", "race", None, "4", "DNF", 0.0]]
+    assert frame.position.isna().tolist() == [False, True] and frame.laps.isna().tolist() == [False, True]

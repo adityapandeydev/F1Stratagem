@@ -22,6 +22,31 @@ flowchart LR
 | 1994 | Qualifying classifications |
 | 2021 | Sprints |
 
+## Results
+
+The results come from Jolpica. Two reviewed lists in `packages/f1data/src/f1data/config/history` put right what it has wrong
+(`result-corrections.csv`) or lacks (`missing-results.csv`); every line names the page where the right result is published. A
+correction names the place it was reviewed against and applies only while the source still says that, so it never changes a result the
+source has put right itself. Everything else, from the standings to the ratings, reads the results after that step.
+
+```mermaid
+flowchart LR
+    jolpica["Jolpica results"] --> apply["Corrections and<br/>missing cars"] --> results["Results"]
+    results --> check{"Same as F1DB?"}
+    f1db["F1DB results"] --> check
+    check -- "yes, or settled" --> pass["Check passes"]
+    check -- "no" --> list["Named, check fails"]
+```
+
+- **Who started.** A car that set off on the formation lap has started. That includes a car that stopped on that lap, went into the
+  pits after it, or took part in a first start and not in the second. A car that stopped earlier, on its way to the grid or on the
+  grid, has not. This is wider than the official "did not start", which counts only cars at the start itself.
+- **Who is classified.** A car that covered 90 % of the winner's laps, rounded down, also when it had stopped by then.
+- **The check.** `analysis results-check` compares every Grand Prix and sprint with F1DB, a second source: who started, in how many
+  cars, the place, the points, and the laps where they are more than three apart (the sources count the last lap of a stopped car
+  differently). A difference where ours is right is listed in `result-differences.csv` with its page. Any other
+  difference, and any settled one that is gone, makes the check fail and is named.
+
 ## Standings
 
 Standings are computed after every event from the results, with the rules of that season:
@@ -52,7 +77,7 @@ are their latest row at or before it.
 
 | Figure | Rule |
 |---|---|
-| Start | A Grand Prix row that is not a withdrawal. A driver who shared several cars in one race has one start, with the best result |
+| Start | A Grand Prix the car set off for, from the formation lap on ([results](#results)). A driver who shared several cars in one race has one start, with the best result |
 | Pole | The car that started from grid position 1. On the 2022 sprint weekends, the fastest qualifier |
 | Fastest lap | The results source from 2004, F1DB before. Ties are credited to each driver |
 | Points | As awarded at each race and sprint, before dropped results |

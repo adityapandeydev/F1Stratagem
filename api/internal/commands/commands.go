@@ -285,6 +285,16 @@ func Analysis() []Command {
 			},
 		},
 		{
+			Name:        "analysis.results-check",
+			Help:        "Compare every race and sprint result with a second source; fails on a difference that is not settled.",
+			Group:       GroupArchive,
+			MaxAttempts: 1,
+			Timeout:     10 * time.Minute,
+			Argv: func(root string, _ map[string]string) []string {
+				return []string{analysisBin(root), "results-check"}
+			},
+		},
+		{
 			Name: "analysis.record-check",
 			Help: "Record that a season's results were fetched again and everything made from them computed (after f1data.season-sweep).",
 			Args: []Arg{{Name: "season", Help: "the season", Pattern: `\d{4}`, Required: true},

@@ -300,6 +300,7 @@ through a shell.
 | `calendar.import` | `manage calendar-races FILE` | 2 | 15 min |
 | `analysis.generate` | `analysis generate` | 2, 1 min apart | 6 h |
 | `analysis.standings-check` | `analysis standings-check` | 1 | 30 min |
+| `analysis.results-check` | `analysis results-check` | 1 | 10 min |
 | `analysis.record-check` | `analysis record-sweep --kind KIND --season SEASON` | 2, 1 min apart | 5 min |
 | `analysis.driver-swap` | `analysis driver-swap` | 2, 5 s apart | 15 min |
 

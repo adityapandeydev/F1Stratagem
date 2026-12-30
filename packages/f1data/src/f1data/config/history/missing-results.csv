@@ -1,0 +1,32 @@
+event_key,Driver_driverId,Driver_code,Driver_givenName,Driver_familyName,Driver_nationality,Driver_dateOfBirth,number,Constructor_constructorId,Constructor_name,Constructor_nationality,positionText,grid,points,laps,status,source
+1950-03,agabashian,,Fred,Agabashian,American,1913-08-21,12,maserati,Maserati,Italian,R,21,0,112,Oil line,https://en.wikipedia.org/wiki/1950_Indianapolis_500
+1953-06,gerard,,Bob,Gerard,British,1914-01-19,17,cooper,Cooper,British,R,18,0,8,Suspension,https://en.wikipedia.org/wiki/1953_British_Grand_Prix
+1954-02,homeier,,Bill,Homeier,American,1918-08-31,43,nichels,Nichels,American,R,4,0,165,Retired,https://en.wikipedia.org/wiki/1954_Indianapolis_500
+1956-05,taruffi,,Piero,Taruffi,Italian,1906-10-12,8,maserati,Maserati,Italian,R,16,0,40,Engine,https://en.wikipedia.org/wiki/1956_French_Grand_Prix
+1956-07,castellotti,,Eugenio,Castellotti,Italian,1930-10-10,4,ferrari,Ferrari,Italian,R,5,0,11,Accident,https://en.wikipedia.org/wiki/1956_German_Grand_Prix
+1956-07,collins,,Peter,Collins,British,1931-11-06,5,ferrari,Ferrari,Italian,R,10,0,14,Accident,https://en.wikipedia.org/wiki/1956_German_Grand_Prix
+1964-09,spence,,Mike,Spence,British,1936-12-30,2,lotus-climax,Lotus-Climax,British,7,6,0,102,Out of fuel,https://en.wikipedia.org/wiki/1964_United_States_Grand_Prix
+1964-09,clark,,Jim,Clark,British,1936-03-04,2,lotus-climax,Lotus-Climax,British,7,6,0,102,Out of fuel,https://en.wikipedia.org/wiki/1964_United_States_Grand_Prix
+1964-09,clark,,Jim,Clark,British,1936-03-04,1,lotus-climax,Lotus-Climax,British,R,1,0,54,Injection,https://en.wikipedia.org/wiki/1964_United_States_Grand_Prix
+1964-09,spence,,Mike,Spence,British,1936-12-30,1,lotus-climax,Lotus-Climax,British,R,1,0,54,Injection,https://en.wikipedia.org/wiki/1964_United_States_Grand_Prix
+1966-06,beltoise,,Jean-Pierre,Beltoise,French,1937-04-26,34,matra,Matra,French,8,18,0,14,+1 Lap,https://en.wikipedia.org/wiki/1966_German_Grand_Prix
+1966-06,hahne,,Hubert,Hahne,German,1935-03-28,26,matra,Matra,French,9,27,0,14,+1 Lap,https://en.wikipedia.org/wiki/1966_German_Grand_Prix
+1966-06,jo_schlesser,,Jo,Schlesser,French,1928-05-18,33,matra,Matra,French,10,19,0,14,+1 Lap,https://en.wikipedia.org/wiki/1966_German_Grand_Prix
+1966-06,herrmann,,Hans,Herrmann,German,1928-02-23,28,brabham-ford,Brabham-Ford,British,11,22,0,14,+1 Lap,https://en.wikipedia.org/wiki/1966_German_Grand_Prix
+1966-06,rodriguez,,Pedro,Rodríguez,Mexican,1940-01-18,31,lotus-ford,Lotus-Ford,British,R,20,0,7,Engine,https://en.wikipedia.org/wiki/1966_German_Grand_Prix
+1966-06,rees,,Alan,Rees,British,1938-01-12,29,brabham-ford,Brabham-Ford,British,R,24,0,4,Engine,https://en.wikipedia.org/wiki/1966_German_Grand_Prix
+1966-06,courage,,Piers,Courage,British,1942-05-27,32,lotus-ford,Lotus-Ford,British,R,23,0,3,Accident,https://en.wikipedia.org/wiki/1966_German_Grand_Prix
+1966-06,ahrens,,Kurt,Ahrens,German,1940-04-19,25,brabham-ford,Brabham-Ford,British,R,21,0,3,Gearbox,https://en.wikipedia.org/wiki/1966_German_Grand_Prix
+1966-06,ickx,,Jacky,Ickx,Belgian,1945-01-01,27,matra,Matra,French,R,16,0,1,Accident,https://en.wikipedia.org/wiki/1966_German_Grand_Prix
+1967-07,mitter,,Gerhard,Mitter,German,1935-08-30,20,brabham-ford,Brabham-Ford,British,R,24,0,0,Engine,https://en.wikipedia.org/wiki/1967_German_Grand_Prix
+1969-07,pescarolo,,Henri,Pescarolo,French,1942-09-25,26,matra-ford,Matra-Ford,French,5,17,0,14,Finished,https://en.wikipedia.org/wiki/1969_German_Grand_Prix
+1969-07,attwood,,Richard,Attwood,British,1940-04-04,29,brabham-ford,Brabham-Ford,British,6,20,0,13,+1 Lap,https://en.wikipedia.org/wiki/1969_German_Grand_Prix
+1969-07,ahrens,,Kurt,Ahrens,German,1940-04-19,20,brabham-ford,Brabham-Ford,British,7,19,0,13,+1 Lap,https://en.wikipedia.org/wiki/1969_German_Grand_Prix
+1969-07,stommelen,,Rolf,Stommelen,German,1943-07-11,22,lotus-ford,Lotus-Ford,British,8,21,0,13,+1 Lap,https://en.wikipedia.org/wiki/1969_German_Grand_Prix
+1969-07,westbury,,Peter,Westbury,British,1938-05-26,31,brabham-ford,Brabham-Ford,British,9,18,0,13,+1 Lap,https://en.wikipedia.org/wiki/1969_German_Grand_Prix
+1969-07,perrot,,Xavier,Perrot,Swiss,1932-02-01,30,brabham-ford,Brabham-Ford,British,10,22,0,13,+1 Lap,https://en.wikipedia.org/wiki/1969_German_Grand_Prix
+1969-07,cevert,,François,Cevert,French,1944-02-25,28,tecno,Tecno,Italian,R,16,0,9,Gearbox,https://en.wikipedia.org/wiki/1969_German_Grand_Prix
+1969-07,gavin,,Johnny,Servoz-Gavin,French,1942-01-18,27,matra-ford,Matra-Ford,French,R,15,0,6,Engine,https://en.wikipedia.org/wiki/1969_German_Grand_Prix
+1971-04,galli,,Nanni,Galli,Italian,1940-10-02,18,march-alfa_romeo,March-Alfa Romeo,British,R,20,0,7,Accident,https://en.wikipedia.org/wiki/1971_Dutch_Grand_Prix
+1977-11,regazzoni,,Clay,Regazzoni,Swiss,1939-09-05,22,ensign,Ensign,British,R,22,0,0,Accident,https://en.wikipedia.org/wiki/1977_German_Grand_Prix
+1977-11,heyer,,Hans,Heyer,German,1943-03-16,35,penske,Penske,American,D,0,0,9,Disqualified,https://en.wikipedia.org/wiki/1977_German_Grand_Prix

@@ -36,6 +36,31 @@
     ]
   },
   {
+    "season": 1979,
+    "championship": "drivers",
+    "note": "Nelson Piquet and Elio de Angelis are level on 3 points with a fourth and two seventh places each; Piquet's eighth places put him ahead. One of his sevenths is Monaco, where he had stopped but had covered 90 percent of the distance. The results source has him as retired there and de Angelis ahead; other tables share fifteenth place.",
+    "sources": [
+      "https://www.grandprix.com/gpe/rr320.html",
+      "https://en.wikipedia.org/wiki/1979_Formula_One_season"
+    ],
+    "position_differences": [
+      {"id": "piquet", "ours": 15, "results_source": 16},
+      {"id": "angelis", "ours": 16, "results_source": 15}
+    ]
+  },
+  {
+    "season": 2013,
+    "championship": "drivers",
+    "note": "Neither Heikki Kovalainen nor Giedo van der Garde scored. Both have a fourteenth place as their best result, Kovalainen two of them and van der Garde one, so Kovalainen is ahead. The results source has them the other way round.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/2013_Formula_One_World_Championship"
+    ],
+    "position_differences": [
+      {"id": "kovalainen", "ours": 21, "results_source": 22},
+      {"id": "garde", "ours": 22, "results_source": 21}
+    ]
+  },
+  {
     "season": 1961,
     "championship": "constructors",
     "note": "The constructors' cup gave 8 points for a win (drivers received 9). The results source's standings table uses the drivers' scale.",

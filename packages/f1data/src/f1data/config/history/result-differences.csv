@@ -1,0 +1,101 @@
+event_key,session,driver_id,what,ours,second_source,source,note
+1952-04,race,whitehead,laps,17,26,https://en.wikipedia.org/wiki/1952_French_Grand_Prix,17 laps on the race page
+1954-01,race,marimon,laps,48,5,https://en.wikipedia.org/wiki/1954_Argentine_Grand_Prix,48 laps on the race page
+1956-06,race,trintignant,laps,74,70,https://en.wikipedia.org/wiki/1956_British_Grand_Prix,74 laps on the race page
+1960-03,race,russo,laps,90,84,https://en.wikipedia.org/wiki/1960_Indianapolis_500,the race report has his accident on lap 88: neither source has it
+1963-09,race,phil_hill,laps,46,40,https://en.wikipedia.org/wiki/1963_Mexican_Grand_Prix,46 laps on the race page
+1964-02,race,bandini,laps,20,25,https://en.wikipedia.org/wiki/1964_Dutch_Grand_Prix,20 laps on the race page
+1969-10,race,mclaren,start,not classified,did not start,https://www.oldracingcars.com/f1/results/1969/usa/,stopped on the formation lap
+1972-01,race,amon,start,not classified,did not start,https://en.wikipedia.org/wiki/1972_Argentine_Grand_Prix,stopped on the formation lap
+1973-07,race,wisell,start,not classified,did not start,https://www.formulaonehistory.com/1973-swedish-grand-prix/,stopped on the formation lap
+1973-09,race,purley,start,not classified,did not start,https://en.wikipedia.org/wiki/1973_British_Grand_Prix,took part in the first start
+1975-01,race,jarier,start,not classified,did not start,https://en.wikipedia.org/wiki/1975_Argentine_Grand_Prix,stopped on the formation lap
+1975-14,race,lombardi,start,not classified,did not start,https://www.oldracingcars.com/f1/results/1975/usa/,stopped on the formation lap
+1976-09,race,evans,laps,24,31,https://en.wikipedia.org/wiki/1976_British_Grand_Prix,24 laps on the race page
+1976-11,race,jones,laps,30,40,https://en.wikipedia.org/wiki/1976_Austrian_Grand_Prix,30 laps on the race page
+1978-02,race,leoni,start,not classified,did not start,https://en.wikipedia.org/wiki/Lamberto_Leoni,stopped on the formation lap
+1983-02,race,cheever,place,place 13,not classified,https://www.grandprix.com/gpe/rr375.html,"classified with 67 of 75 laps: 90 percent, rounded down"
+1983-10,race,lauda,laps,44,38,https://en.wikipedia.org/wiki/1983_German_Grand_Prix,44 laps on the race page
+1984-02,race,alboreto,place,place 11,place 12,https://www.grandprix.com/gpe/rr390.html,this order and Boutsen's 70 laps in two further sources
+1984-02,race,boutsen,place,place 12,place 9,https://www.grandprix.com/gpe/rr390.html,this order and Boutsen's 70 laps in two further sources
+1984-02,race,hesnault,place,place 10,place 11,https://www.grandprix.com/gpe/rr390.html,this order and Boutsen's 70 laps in two further sources
+1984-02,race,surer,place,place 9,place 10,https://www.grandprix.com/gpe/rr390.html,this order and Boutsen's 70 laps in two further sources
+1984-06,race,brundle,start,did not start,not classified,https://en.wikipedia.org/wiki/1984_Monaco_Grand_Prix,did not qualify; the second source lists the later exclusion of the team
+1984-09,race,brundle,start,did not start,not classified,https://en.wikipedia.org/wiki/1984_Dallas_Grand_Prix,did not qualify; the second source lists the later exclusion of the team
+1984-11,race,thackwell,start,did not start,not classified,https://en.wikipedia.org/wiki/1984_German_Grand_Prix,did not qualify; the second source lists the later exclusion of the team
+1984-12,race,johansson,start,did not start,not classified,https://en.wikipedia.org/wiki/1984_Austrian_Grand_Prix,did not qualify; the second source lists the later exclusion of the team
+1984-14,race,boutsen,place,place 10,not classified,https://www.grandprix.com/gpe/rr402.html,"classified with 45 of 51 laps: 90 percent, rounded down"
+1984-14,race,cheever,place,place 9,not classified,https://www.grandprix.com/gpe/rr402.html,"classified with 45 of 51 laps: 90 percent, rounded down"
+1984-14,race,manfred_winkelhock,start,not classified,did not start,https://en.wikipedia.org/wiki/1984_Italian_Grand_Prix,stopped on the formation lap
+1985-03,race,palmer,start,not classified,did not start,https://www.motorsportmagazine.com/archive/article/june-1985/24/the-san-marino-grand-prix-3/,went into the pits after the formation lap
+1985-05,race,piquet,start,not classified,did not start,https://en.wikipedia.org/wiki/1985_Canadian_Grand_Prix,"retired without a lap, listed as a retirement and not as a non-starter"
+1985-06,race,ghinzani,start,not classified,did not start,https://en.wikipedia.org/wiki/1985_Detroit_Grand_Prix,"retired without a lap, listed as a retirement and not as a non-starter"
+1985-08,race,ghinzani,start,not classified,did not start,https://en.wikipedia.org/wiki/1985_British_Grand_Prix,"retired without a lap, listed as a retirement and not as a non-starter"
+1985-09,race,cesaris,start,not classified,did not start,https://en.wikipedia.org/wiki/1985_German_Grand_Prix,"retired without a lap, listed as a retirement and not as a non-starter"
+1985-12,race,martini,start,not classified,did not start,https://en.wikipedia.org/wiki/1985_Italian_Grand_Prix,"retired without a lap, listed as a retirement and not as a non-starter"
+1986-03,race,alboreto,place,place 10,not classified,https://www.grandprix.com/gpe/rr423.html,classified with 56 of 60 laps
+1986-03,race,nannini,start,not classified,did not start,https://en.wikipedia.org/wiki/1986_San_Marino_Grand_Prix,"retired without a lap, listed as a retirement and not as a non-starter"
+1986-07,race,rothengatter,start,not classified,did not start,https://www.autosport.com/f1/feature/3780/grand-prix-gold-detroit-gp-1986,stopped on the formation lap
+1986-15,race,tambay,start,not classified,did not start,https://en.wikipedia.org/wiki/1986_Mexican_Grand_Prix,"retired without a lap, listed as a retirement and not as a non-starter"
+1987-08,race,prost,place,place 7,not classified,https://www.grandprix.com/gpe/rr444.html,"classified with 39 of 44 laps: 90 percent, rounded down"
+1987-10,race,streiff,place,not classified,place 25,https://www.grandprix.com/gpe/rr446.html,retired on the first lap
+1988-14,race,arnoux,place,not classified,place 19,https://www.grandprix.com/gpe/rr466.html,retired on the first lap
+1991-03,race,prost,start,not classified,did not start,https://en.wikipedia.org/wiki/1991_San_Marino_Grand_Prix,stopped on the formation lap
+1993-08,race,katayama,laps,16,9,https://en.wikipedia.org/wiki/1993_French_Grand_Prix,the race page has 12 laps: the sources do not agree
+1993-08,race,zanardi,laps,9,3,https://en.wikipedia.org/wiki/1993_French_Grand_Prix,9 laps on the race page
+1993-15,race,cesaris,place,not classified,place 18,https://www.grandprix.com/gpe/rr547.html,retired on the first lap
+1995-01,race,martini,start,not classified,did not start,https://en.wikipedia.org/wiki/1995_Brazilian_Grand_Prix,stopped on the formation lap
+1995-02,race,badoer,start,not classified,did not start,https://en.wikipedia.org/wiki/1995_Argentine_Grand_Prix,took part in the first start
+1995-05,race,schiattarella,start,not classified,did not start,https://en.wikipedia.org/wiki/1995_Monaco_Grand_Prix,took part in the first start
+1995-05,race,verstappen,start,not classified,did not start,https://en.wikipedia.org/wiki/1995_Monaco_Grand_Prix,took part in the first start; stopped on the second formation lap
+1995-06,race,berger,place,place 11,not classified,https://www.grandprix.com/gpe/rr570.html,"classified with 61 of 68 laps: 90 percent, rounded down"
+1995-06,race,brundle,place,place 10,not classified,https://www.grandprix.com/gpe/rr570.html,"classified with 61 of 68 laps: 90 percent, rounded down"
+1995-12,race,montermini,start,not classified,did not start,https://en.wikipedia.org/wiki/1995_Italian_Grand_Prix,took part in the first start
+1995-12,race,moreno,start,not classified,did not start,https://en.wikipedia.org/wiki/1995_Italian_Grand_Prix,took part in the first start
+1995-15,race,morbidelli,laps,63,53,https://en.wikipedia.org/wiki/1995_Pacific_Grand_Prix,63 laps on the race page
+1996-01,race,herbert,start,not classified,did not start,https://en.wikipedia.org/wiki/1996_Australian_Grand_Prix,took part in the first start
+1996-09,race,michael_schumacher,start,not classified,did not start,https://en.wikipedia.org/wiki/1996_French_Grand_Prix,stopped on the formation lap
+1997-01,race,damon_hill,start,not classified,did not start,https://en.wikipedia.org/wiki/1997_Australian_Grand_Prix,stopped on the formation lap
+1997-02,race,magnussen,start,not classified,did not start,https://en.wikipedia.org/wiki/1997_Brazilian_Grand_Prix,took part in the first start
+1997-16,race,damon_hill,place,place 11,place 12,https://www.grandprix.com/gpe/rr613.html,the second source leaves eleventh place empty after the disqualification of Villeneuve
+1997-16,race,diniz,place,place 12,place 13,https://www.grandprix.com/gpe/rr613.html,the second source leaves eleventh place empty after the disqualification of Villeneuve
+1997-16,race,verstappen,place,place 13,place 14,https://www.grandprix.com/gpe/rr613.html,the second source leaves eleventh place empty after the disqualification of Villeneuve
+1998-13,race,barrichello,start,not classified,did not start,https://en.wikipedia.org/wiki/1998_Belgian_Grand_Prix,took part in the first start
+1998-13,race,panis,start,not classified,did not start,https://en.wikipedia.org/wiki/1998_Belgian_Grand_Prix,took part in the first start
+1998-13,race,rosset,start,not classified,did not start,https://en.wikipedia.org/wiki/1998_Belgian_Grand_Prix,took part in the first start
+1998-13,race,salo,start,not classified,did not start,https://en.wikipedia.org/wiki/1998_Belgian_Grand_Prix,took part in the first start
+1999-01,race,herbert,start,not classified,did not start,https://en.wikipedia.org/wiki/1999_Australian_Grand_Prix,drove the formation lap; the car caught fire on the grid after it
+1999-08,race,michael_schumacher,start,not classified,did not start,https://en.wikipedia.org/wiki/1999_British_Grand_Prix,took part in the first start
+1999-15,race,trulli,start,not classified,did not start,https://au.motorsport.com/f1/news/malaysian-gp-prost-race-notes/1777267/,stopped on the formation lap
+2000-07,race,rosa,start,not classified,did not start,https://en.wikipedia.org/wiki/2000_Monaco_Grand_Prix,took part in the first start
+2003-06,race,frentzen,start,not classified,did not start,https://en.wikipedia.org/wiki/2003_Austrian_Grand_Prix,stopped on the third formation lap
+2005-09,race,alonso,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2005-09,race,button,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2005-09,race,coulthard,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2005-09,race,fisichella,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2005-09,race,heidfeld,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2005-09,race,klien,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2005-09,race,massa,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2005-09,race,montoya,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2005-09,race,raikkonen,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2005-09,race,sato,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2005-09,race,trulli,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2005-09,race,villeneuve,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2005-09,race,webber,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2005-09,race,zonta,start,not classified,did not start,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,drove the formation lap and then into the pits
+2010-16,race,grassi,start,not classified,did not start,https://en.wikipedia.org/wiki/2010_Japanese_Grand_Prix,accident on the formation lap
+2014-14,race,kobayashi,start,not classified,did not start,https://en.wikipedia.org/wiki/2014_Singapore_Grand_Prix,stopped on the formation lap
+2015-11,race,hulkenberg,start,not classified,did not start,https://en.wikipedia.org/wiki/2015_Belgian_Grand_Prix,stopped on the formation lap
+2016-01,race,kvyat,start,not classified,did not start,https://en.wikipedia.org/wiki/2016_Australian_Grand_Prix,stopped on the formation lap
+2016-02,race,jolyon_palmer,start,not classified,did not start,https://en.wikipedia.org/wiki/2016_Bahrain_Grand_Prix,stopped on the formation lap
+2016-02,race,vettel,start,not classified,did not start,https://en.wikipedia.org/wiki/2016_Bahrain_Grand_Prix,stopped on the formation lap
+2017-04,race,alonso,start,not classified,did not start,https://en.wikipedia.org/wiki/2017_Russian_Grand_Prix,stopped on the formation lap
+2017-10,race,jolyon_palmer,start,not classified,did not start,https://en.wikipedia.org/wiki/2017_British_Grand_Prix,stopped on the formation lap
+2021-14,race,tsunoda,start,not classified,did not start,https://www.formula1.com/en/latest/article.tsunoda-says-lots-of-positives-to-take-from-monza-despite-failing-to-start.4L6KyhiBYuj52yoAOGMJcV.html,stopped on the formation lap
+2023-14,race,tsunoda,start,not classified,did not start,https://en.wikipedia.org/wiki/2023_Italian_Grand_Prix,stopped on the formation lap
+2023-20,race,leclerc,start,not classified,did not start,https://en.wikipedia.org/wiki/2023_S%C3%A3o_Paulo_Grand_Prix,stopped on the formation lap
+2024-12,race,gasly,start,not classified,did not start,https://www.si.com/onsi/f1/news/f1-news-pierre-gasly-reveals-why-he-did-not-start-british-grand-prix-01j27mkvydhg,stopped on the formation lap
+2024-21,race,stroll,start,not classified,did not start,https://en.wikipedia.org/wiki/2024_S%C3%A3o_Paulo_Grand_Prix,stopped on the formation lap
+2025-11,race,sainz,start,not classified,did not start,https://en.wikipedia.org/wiki/2025_Austrian_Grand_Prix,stopped on the formation lap
+2025-16,race,hulkenberg,start,not classified,did not start,https://en.wikipedia.org/wiki/2025_Italian_Grand_Prix,stopped on the formation lap
+2026-05,race,arvid_lindblad,start,not classified,did not start,https://en.wikipedia.org/wiki/2026_Canadian_Grand_Prix,stopped on the formation lap

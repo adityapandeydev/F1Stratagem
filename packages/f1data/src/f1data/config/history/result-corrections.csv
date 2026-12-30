@@ -1,0 +1,206 @@
+event_key,session,driver_id,car_number,was,place,points,laps,status,source,note
+1950-05,race,claes,24,8,,,32,,https://en.wikipedia.org/wiki/1950_Belgian_Grand_Prix,laps driven
+1951-02,race,scarborough,73,R,,,100,,https://en.wikipedia.org/wiki/1951_Indianapolis_500,laps driven
+1952-01,race,macklin,20,W,R,,,,https://en.wikipedia.org/wiki/1952_Swiss_Grand_Prix,started: withdrew during the race
+1952-01,race,moss,46,W,R,,,,https://en.wikipedia.org/wiki/1952_Swiss_Grand_Prix,started: withdrew during the race
+1954-02,race,daywalt,43,R,-,,,,https://en.wikipedia.org/wiki/1954_Indianapolis_500,the third driver of this car was Homeier
+1954-02,race,hartley,31,23,R,,,,https://en.wikipedia.org/wiki/1954_Indianapolis_500,the car stopped after 168 laps: its other driver is retired too
+1956-02,race,castellotti,20,4,,,94,+6 Laps,https://en.wikipedia.org/wiki/1956_Monaco_Grand_Prix,laps driven
+1956-02,race,fangio,20,4,,0,94,+6 Laps,https://en.wikipedia.org/wiki/1956_Monaco_Grand_Prix,only his second place counted; 94 laps
+1956-05,race,ramos,8,R,-,,,,https://en.wikipedia.org/wiki/1956_French_Grand_Prix,Taruffi's car
+1957-02,race,hawthorn,24,R,7,,,,https://www.grandprix.com/gpe/rr058.html,"classified: 90 percent of the distance, rounded down"
+1957-02,race,trips,24,R,7,,,,https://www.grandprix.com/gpe/rr058.html,"classified: 90 percent of the distance, rounded down"
+1960-04,race,henry_taylor,10,7,,,70,,https://en.wikipedia.org/wiki/1960_Dutch_Grand_Prix,laps driven
+1962-01,race,salvadori,20,W,R,,,,https://en.wikipedia.org/wiki/1962_Dutch_Grand_Prix,started: withdrew during the race
+1962-03,race,gregory,21,W,R,,,,https://en.wikipedia.org/wiki/1962_Belgian_Grand_Prix,started: withdrew during the race
+1962-04,race,bonnier,32,R,10,,,,https://en.wikipedia.org/wiki/1962_French_Grand_Prix,"classified, although the car stopped before the end"
+1964-08,race,clark,8,15,R,,,,https://en.wikipedia.org/wiki/1964_Italian_Grand_Prix,not classified: retired after 27 laps
+1964-09,race,clark,1,7,-,,,,https://en.wikipedia.org/wiki/1964_United_States_Grand_Prix,the two shared cars have each other's number
+1964-09,race,clark,2,R,-,,,,https://en.wikipedia.org/wiki/1964_United_States_Grand_Prix,the two shared cars have each other's number
+1964-09,race,spence,2,R,-,,,,https://en.wikipedia.org/wiki/1964_United_States_Grand_Prix,the two shared cars have each other's number
+1966-06,race,arundell,2,8,12,,,,https://en.wikipedia.org/wiki/1966_German_Grand_Prix,the Formula 2 cars finished ahead
+1967-11,race,ligier,19,11,,,61,,https://en.wikipedia.org/wiki/1967_Mexican_Grand_Prix,laps driven
+1968-03,race,siffert,17,R,,,11,,https://en.wikipedia.org/wiki/1968_Monaco_Grand_Prix,laps driven
+1969-07,race,beltoise,8,6,12,,,,https://en.wikipedia.org/wiki/1969_German_Grand_Prix,the Formula 2 cars finished ahead
+1969-07,race,siffert,11,5,11,,,,https://en.wikipedia.org/wiki/1969_German_Grand_Prix,the Formula 2 cars finished ahead
+1970-02,race,rodriguez,10,W,R,,,,https://en.wikipedia.org/wiki/1970_Spanish_Grand_Prix,started: withdrew during the race
+1970-07,race,adamich,11,R,W,,0,Fuel leak,https://www.motorsportmagazine.com/archive/article/august-1970/22/23rd-british-grand-prix/,did not start: the car stayed in the paddock
+1971-08,race,bonnier,28,R,W,,0,Fuel leak,https://www.motorsportmagazine.com/archive/article/september-1971/21/9th-austrian-grand-prix,did not start: the car stayed in the paddock
+1971-09,race,stommelen,8,R,W,,0,,https://en.wikipedia.org/wiki/1971_Italian_Grand_Prix,did not start: accident in practice
+1971-10,race,ganley,16,R,W,,0,,https://www.motorsportmagazine.com/archive/article/november-1971/50/the-fifth-canadian-grand-prix/,did not start: accident on the laps before the start
+1972-01,race,amon,16,W,R,,,Gearbox,https://en.wikipedia.org/wiki/1972_Argentine_Grand_Prix,started: stopped on the formation lap
+1972-06,race,beuttler,15,19,R,,,,https://www.formula1.com/en/results/1972/races/307/france/race-result,"not classified: 33 of 38 laps, out of fuel"
+1972-09,race,stommelen,27,R,15,,,,https://en.wikipedia.org/wiki/1972_Austrian_Grand_Prix,"classified, although the car stopped before the end"
+1972-12,race,lauda,5,19,R,,,,https://en.wikipedia.org/wiki/1972_United_States_Grand_Prix,not classified: 10 laps behind
+1973-10,race,purley,18,W,R,,,,https://en.wikipedia.org/wiki/1973_Dutch_Grand_Prix,started: withdrew during the race
+1973-12,race,emerson_fittipaldi,1,R,11,,,,https://www.grandprix.com/gpe/rr232.html,"classified: 90 percent of the distance, rounded down"
+1974-15,race,dolhem,18,W,R,,,,https://en.wikipedia.org/wiki/1974_United_States_Grand_Prix,started: withdrew during the race
+1975-01,race,jarier,17,W,R,,,,https://en.wikipedia.org/wiki/1975_Argentine_Grand_Prix,started: stopped on the formation lap
+1975-04,race,merzario,20,W,R,,,,https://en.wikipedia.org/wiki/1975_Spanish_Grand_Prix,started: withdrew during the race
+1975-04,race,wilson_fittipaldi,30,W,R,,,,https://en.wikipedia.org/wiki/1975_Spanish_Grand_Prix,started: withdrew during the race
+1975-11,race,ashley,20,R,W,,0,,https://en.wikipedia.org/wiki/1975_German_Grand_Prix,did not start: injured in practice
+1975-14,race,lombardi,20,W,R,,,,https://www.oldracingcars.com/f1/results/1975/usa/,started: stopped on the formation lap
+1975-14,race,regazzoni,11,W,R,,28,,https://en.wikipedia.org/wiki/1975_United_States_Grand_Prix,started: withdrew during the race
+1976-16,race,emerson_fittipaldi,30,W,R,,,,https://en.wikipedia.org/wiki/1976_Japanese_Grand_Prix,started: withdrew during the race
+1976-16,race,lauda,1,W,R,,,,https://en.wikipedia.org/wiki/1976_Japanese_Grand_Prix,started: withdrew during the race
+1976-16,race,pace,8,W,R,,,,https://en.wikipedia.org/wiki/1976_Japanese_Grand_Prix,started: withdrew during the race
+1976-16,race,perkins,7,W,R,,,,https://en.wikipedia.org/wiki/1976_Japanese_Grand_Prix,started: withdrew during the race
+1977-05,race,lauda,11,R,W,,0,,https://en.wikipedia.org/wiki/1977_Spanish_Grand_Prix,did not start: broken rib in the warm-up
+1979-01,race,gilles_villeneuve,12,R,12,,,,https://www.grandprix.com/gpe/rr314.html,"classified: 90 percent of the distance, rounded down"
+1979-03,race,rebaque,31,R,14,,,,https://www.grandprix.com/gpe/rr316.html,"classified: 90 percent of the distance, rounded down"
+1979-07,race,jabouille,15,R,8,,,,https://www.grandprix.com/gpe/rr320.html,"classified: 90 percent of the distance, rounded down"
+1979-07,race,piquet,6,R,7,,,,https://www.grandprix.com/gpe/rr320.html,"classified: 90 percent of the distance, rounded down"
+1979-12,race,lauda,5,W,R,,,,https://en.wikipedia.org/wiki/1979_Dutch_Grand_Prix,started: withdrew during the race
+1979-15,race,piquet,6,R,8,,,,https://www.grandprix.com/gpe/rr328.html,"classified: 90 percent of the distance, rounded down"
+1980-07,race,emerson_fittipaldi,20,R,13,,,,https://en.wikipedia.org/wiki/1980_French_Grand_Prix,"classified, although the car stopped before the end"
+1980-07,race,jarier,3,R,14,,,,https://en.wikipedia.org/wiki/1980_French_Grand_Prix,classified
+1981-04,race,lammers,9,R,W,,0,,https://en.wikipedia.org/wiki/1981_San_Marino_Grand_Prix,did not start: did not qualify
+1981-09,race,stohr,30,R,,,0,,https://en.wikipedia.org/wiki/1981_British_Grand_Prix,laps driven
+1982-07,race,paletti,32,R,W,,0,,https://en.wikipedia.org/wiki/Riccardo_Paletti,did not start: accident in the warm-up session
+1982-08,race,guerrero,14,R,,,2,,https://en.wikipedia.org/wiki/1982_Canadian_Grand_Prix,laps driven
+1982-08,race,jarier,31,W,R,,,,https://en.wikipedia.org/wiki/1982_Canadian_Grand_Prix,started: took part in the first start
+1982-13,race,watson,7,9,R,,,,https://en.wikipedia.org/wiki/1982_Austrian_Grand_Prix,not classified: retired after 44 of 53 laps
+1982-14,race,tambay,27,R,W,,0,,https://en.wikipedia.org/wiki/1982_Swiss_Grand_Prix,did not start: could not drive: back pain
+1983-01,race,arnoux,28,9,10,,,,https://en.wikipedia.org/wiki/1983_Brazilian_Grand_Prix,"Rosberg was disqualified from second place, which stayed vacant"
+1983-01,race,cecotto,34,12,13,,,,https://en.wikipedia.org/wiki/1983_Brazilian_Grand_Prix,"Rosberg was disqualified from second place, which stayed vacant"
+1983-01,race,laffite,2,3,4,,,,https://en.wikipedia.org/wiki/1983_Brazilian_Grand_Prix,"Rosberg was disqualified from second place, which stayed vacant"
+1983-01,race,lauda,8,2,3,,,,https://en.wikipedia.org/wiki/1983_Brazilian_Grand_Prix,"Rosberg was disqualified from second place, which stayed vacant"
+1983-01,race,manfred_winkelhock,9,14,15,,,,https://en.wikipedia.org/wiki/1983_Brazilian_Grand_Prix,"Rosberg was disqualified from second place, which stayed vacant"
+1983-01,race,mansell,12,11,12,,,,https://en.wikipedia.org/wiki/1983_Brazilian_Grand_Prix,"Rosberg was disqualified from second place, which stayed vacant"
+1983-01,race,prost,15,6,7,,,,https://en.wikipedia.org/wiki/1983_Brazilian_Grand_Prix,"Rosberg was disqualified from second place, which stayed vacant"
+1983-01,race,salazar,17,13,14,,,,https://en.wikipedia.org/wiki/1983_Brazilian_Grand_Prix,"Rosberg was disqualified from second place, which stayed vacant"
+1983-01,race,serra,30,8,9,,,,https://en.wikipedia.org/wiki/1983_Brazilian_Grand_Prix,"Rosberg was disqualified from second place, which stayed vacant"
+1983-01,race,sullivan,4,10,11,,,,https://en.wikipedia.org/wiki/1983_Brazilian_Grand_Prix,"Rosberg was disqualified from second place, which stayed vacant"
+1983-01,race,surer,29,5,6,,,,https://en.wikipedia.org/wiki/1983_Brazilian_Grand_Prix,"Rosberg was disqualified from second place, which stayed vacant"
+1983-01,race,tambay,27,4,5,,,,https://en.wikipedia.org/wiki/1983_Brazilian_Grand_Prix,"Rosberg was disqualified from second place, which stayed vacant"
+1983-01,race,warwick,35,7,8,,,,https://en.wikipedia.org/wiki/1983_Brazilian_Grand_Prix,"Rosberg was disqualified from second place, which stayed vacant"
+1983-07,race,lauda,8,13,R,,,,https://en.wikipedia.org/wiki/1983_Detroit_Grand_Prix,not classified: retired after 49 of 60 laps
+1983-08,race,surer,29,R,,,1,,https://en.wikipedia.org/wiki/1983_Canadian_Grand_Prix,laps driven
+1984-01,race,manfred_winkelhock,14,D,W,,0,,https://en.wikipedia.org/wiki/1984_Brazilian_Grand_Prix,did not start: excluded before the race
+1984-14,race,manfred_winkelhock,14,W,R,,,Gearbox,https://en.wikipedia.org/wiki/1984_Italian_Grand_Prix,started: stopped on the formation lap
+1985-14,race,surer,8,13,R,,,,https://en.wikipedia.org/wiki/1985_European_Grand_Prix,not classified: retired after 62 of 75 laps
+1986-05,race,palmer,14,13,R,,,,https://www.formula1.com/en/results/1986/races/502/belgium/race-result,not classified: 37 of 43 laps
+1986-06,race,tambay,16,R,W,,0,,https://en.wikipedia.org/wiki/1986_Canadian_Grand_Prix,did not start: accident in the warm-up session
+1986-13,race,caffi,22,R,11,,,,https://www.grandprix.com/gpe/rr433.html,"classified: 90 percent of the distance, rounded down"
+1987-01,race,caffi,21,W,R,,,,https://en.wikipedia.org/wiki/1987_Brazilian_Grand_Prix,started: withdrew during the race
+1987-03,race,senna,12,R,,,0,,https://en.wikipedia.org/wiki/1987_Belgian_Grand_Prix,laps driven
+1987-04,race,danner,10,D,W,,0,,https://en.wikipedia.org/wiki/1987_Monaco_Grand_Prix,did not start: excluded after practice
+1987-07,race,ghinzani,26,D,W,,0,,https://en.wikipedia.org/wiki/1987_British_Grand_Prix,did not start: excluded after qualifying
+1988-02,race,caffi,36,R,,,18,,https://en.wikipedia.org/wiki/1988_San_Marino_Grand_Prix,laps driven
+1988-02,race,ghinzani,9,R,,,16,,https://en.wikipedia.org/wiki/1988_San_Marino_Grand_Prix,laps driven
+1988-02,race,larini,21,D,W,,0,,https://en.wikipedia.org/wiki/1988_San_Marino_Grand_Prix,did not start: excluded: failed scrutineering
+1988-03,race,modena,33,D,W,,0,,https://en.wikipedia.org/wiki/1988_Monaco_Grand_Prix,did not start: excluded: missed a weight check
+1988-04,race,modena,33,D,W,,0,,https://en.wikipedia.org/wiki/1988_Mexican_Grand_Prix,did not start: excluded: illegal rear wing
+1988-07,race,ghinzani,9,D,W,,0,,https://en.wikipedia.org/wiki/1988_French_Grand_Prix,did not start: excluded: missed a weight check
+1989-01,race,patrese,6,15,R,,,,https://en.wikipedia.org/wiki/1989_Brazilian_Grand_Prix,not classified: retired after 51 of 61 laps
+1989-09,race,weidler,39,D,W,,0,,https://en.wikipedia.org/wiki/1989_German_Grand_Prix,did not start: did not qualify
+1989-10,race,martini,23,R,,,19,,https://en.wikipedia.org/wiki/1989_Hungarian_Grand_Prix,laps driven
+1989-12,race,modena,8,D,W,,0,,https://en.wikipedia.org/wiki/1989_Italian_Grand_Prix,did not start: excluded: car underweight
+1989-16,race,prost,2,W,R,,,,https://en.wikipedia.org/wiki/1989_Australian_Grand_Prix,started: took part in the first start
+1991-01,race,hakkinen,11,13,R,,,,https://en.wikipedia.org/wiki/1991_United_States_Grand_Prix,not classified: retired after 59 of 81 laps
+1991-03,race,prost,27,W,R,,,,https://en.wikipedia.org/wiki/1991_San_Marino_Grand_Prix,started: stopped on the formation lap
+1991-13,race,lehto,22,R,,,14,,https://en.wikipedia.org/wiki/1991_Portuguese_Grand_Prix,laps driven
+1992-08,race,katayama,30,R,,,49,,https://en.wikipedia.org/wiki/1992_French_Grand_Prix,laps driven
+1992-10,race,mccarthy,35,D,W,,0,,https://en.wikipedia.org/wiki/1992_German_Grand_Prix,did not start: excluded in pre-qualifying
+1993-07,race,alesi,27,R,,,23,,https://en.wikipedia.org/wiki/1993_Canadian_Grand_Prix,laps driven
+1993-15,race,gounon,23,W,R,,,,https://en.wikipedia.org/wiki/1993_Japanese_Grand_Prix,started: withdrew during the race
+1994-03,race,barrichello,14,R,W,,0,,https://en.wikipedia.org/wiki/1994_San_Marino_Grand_Prix,did not start: injured in practice
+1994-03,race,comas,20,W,R,,,,https://en.wikipedia.org/wiki/1994_San_Marino_Grand_Prix,started: withdrew during the race
+1995-05,race,schiattarella,11,W,R,,,,https://en.wikipedia.org/wiki/1995_Monaco_Grand_Prix,started: took part in the first start
+1995-05,race,verstappen,12,W,R,,,,https://en.wikipedia.org/wiki/1995_Monaco_Grand_Prix,started: took part in the first start; stopped on the second formation lap
+1995-10,race,irvine,15,R,13,,,,https://en.wikipedia.org/wiki/1995_Hungarian_Grand_Prix,"classified, although the car stopped before the end"
+1996-06,race,montermini,23,R,W,,0,,https://en.wikipedia.org/wiki/1996_Monaco_Grand_Prix,did not start: accident in the warm-up session
+1996-09,race,michael_schumacher,1,W,R,,,,https://en.wikipedia.org/wiki/1996_French_Grand_Prix,started: stopped on the formation lap
+1997-01,race,damon_hill,1,W,R,,,,https://en.wikipedia.org/wiki/1997_Australian_Grand_Prix,started: stopped on the formation lap
+1997-14,race,marques,21,D,W,,0,,https://en.wikipedia.org/wiki/1997_Austrian_Grand_Prix,did not start: excluded: car underweight
+1998-06,race,frentzen,2,R,,,9,,https://en.wikipedia.org/wiki/1998_Monaco_Grand_Prix,laps driven
+1998-12,race,wurz,6,R,16,,,,https://en.wikipedia.org/wiki/1998_Hungarian_Grand_Prix,"classified, although the car stopped before the end"
+1998-13,race,barrichello,18,W,R,,,,https://en.wikipedia.org/wiki/1998_Belgian_Grand_Prix,started: took part in the first start
+1998-13,race,panis,11,W,R,,,,https://en.wikipedia.org/wiki/1998_Belgian_Grand_Prix,started: took part in the first start
+1998-13,race,rosset,20,W,R,,,,https://en.wikipedia.org/wiki/1998_Belgian_Grand_Prix,started: took part in the first start
+1998-13,race,salo,17,W,R,,,,https://en.wikipedia.org/wiki/1998_Belgian_Grand_Prix,started: took part in the first start
+1999-01,race,herbert,17,W,R,,,,https://en.wikipedia.org/wiki/1999_Australian_Grand_Prix,started: drove the formation lap; the car caught fire on the grid after it
+1999-13,race,rosa,14,W,R,,,,https://en.wikipedia.org/wiki/1999_Italian_Grand_Prix,started: withdrew during the race
+1999-15,race,trulli,19,W,R,,,,https://au.motorsport.com/f1/news/malaysian-gp-prost-race-notes/1777267/,started: stopped on the formation lap
+2000-07,race,rosa,18,W,R,,,,https://en.wikipedia.org/wiki/2000_Monaco_Grand_Prix,started: took part in the first start
+2001-01,race,button,8,R,14,,,,https://en.wikipedia.org/wiki/2001_Australian_Grand_Prix,"classified, although the car stopped before the end"
+2002-09,race,bernoldi,21,11,10,,,,https://en.wikipedia.org/wiki/2002_European_Grand_Prix,
+2002-09,race,rosa,17,10,11,,,,https://en.wikipedia.org/wiki/2002_European_Grand_Prix,
+2002-11,race,fisichella,9,R,W,,0,,https://en.wikipedia.org/wiki/2002_French_Grand_Prix,did not start: withdrawn after an accident in practice
+2003-01,race,fisichella,11,R,12,,,,https://en.wikipedia.org/wiki/2003_Australian_Grand_Prix,"classified, although the car stopped before the end"
+2003-01,race,pizzonia,15,R,13,,,,https://en.wikipedia.org/wiki/2003_Australian_Grand_Prix,"classified, although the car stopped before the end"
+2003-02,race,villeneuve,16,R,W,,0,,https://en.wikipedia.org/wiki/2003_Malaysian_Grand_Prix,did not start: stopped before the formation lap
+2003-06,race,frentzen,10,W,R,,,,https://en.wikipedia.org/wiki/2003_Austrian_Grand_Prix,started: stopped on the third formation lap
+2005-01,race,button,3,R,11,,,,https://en.wikipedia.org/wiki/2005_Australian_Grand_Prix,"classified, although the car stopped before the end"
+2005-01,race,sato,4,R,14,,,,https://en.wikipedia.org/wiki/2005_Australian_Grand_Prix,"classified, although the car stopped before the end"
+2005-09,race,alonso,5,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2005-09,race,button,3,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2005-09,race,coulthard,14,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2005-09,race,fisichella,6,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2005-09,race,heidfeld,8,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2005-09,race,klien,15,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2005-09,race,massa,12,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2005-09,race,montoya,10,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2005-09,race,raikkonen,9,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2005-09,race,sato,4,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2005-09,race,trulli,16,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2005-09,race,villeneuve,11,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2005-09,race,webber,7,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2005-09,race,zonta,17,W,R,,,,https://en.wikipedia.org/wiki/2005_United_States_Grand_Prix,started: drove the formation lap and then into the pits
+2006-11,race,barrichello,11,R,,,18,,https://en.wikipedia.org/wiki/2006_French_Grand_Prix,laps driven
+2008-07,race,piquet_jr,6,R,,,39,,https://en.wikipedia.org/wiki/2008_Canadian_Grand_Prix,laps driven
+2008-09,race,fisichella,21,R,,,26,,https://en.wikipedia.org/wiki/2008_British_Grand_Prix,laps driven
+2009-16,race,fisichella,3,11,10,,,,https://en.wikipedia.org/wiki/2009_Brazilian_Grand_Prix,Kovalainen: 25 seconds added after the race for an unsafe release
+2009-16,race,kobayashi,10,10,9,,,,https://en.wikipedia.org/wiki/2009_Brazilian_Grand_Prix,Kovalainen: 25 seconds added after the race for an unsafe release
+2009-16,race,kovalainen,2,9,12,,,,https://en.wikipedia.org/wiki/2009_Brazilian_Grand_Prix,Kovalainen: 25 seconds added after the race for an unsafe release
+2009-16,race,liuzzi,21,12,11,,,,https://en.wikipedia.org/wiki/2009_Brazilian_Grand_Prix,Kovalainen: 25 seconds added after the race for an unsafe release
+2010-08,race,glock,24,R,,,50,,https://en.wikipedia.org/wiki/2010_Canadian_Grand_Prix,laps driven
+2010-08,race,trulli,18,R,,,42,,https://en.wikipedia.org/wiki/2010_Canadian_Grand_Prix,laps driven
+2010-16,race,rosberg,4,R,17,,,,https://en.wikipedia.org/wiki/2010_Japanese_Grand_Prix,"classified, although the car stopped before the end"
+2012-02,race,karthikeyan,23,21,22,,,,https://en.wikipedia.org/wiki/2012_Malaysian_Grand_Prix,Karthikeyan: 20 seconds added after the race for a collision
+2012-02,race,rosa,22,22,21,,,,https://en.wikipedia.org/wiki/2012_Malaysian_Grand_Prix,Karthikeyan: 20 seconds added after the race for a collision
+2012-07,race,glock,24,21,R,,,,https://en.wikipedia.org/wiki/2012_Canadian_Grand_Prix,not classified: retired after 56 of 70 laps
+2013-05,race,garde,21,21,R,,,,https://en.wikipedia.org/wiki/2013_Spanish_Grand_Prix,not classified: retired after 21 of 66 laps
+2013-05,race,grosjean,8,22,R,,,,https://en.wikipedia.org/wiki/2013_Spanish_Grand_Prix,not classified: retired after 8 of 66 laps
+2013-05,race,vergne,18,20,R,,,,https://en.wikipedia.org/wiki/2013_Spanish_Grand_Prix,not classified: retired after 52 of 66 laps
+2013-18,race,gutierrez,12,14,13,,,,https://en.wikipedia.org/wiki/2013_United_States_Grand_Prix,Vergne: 20 seconds added after the race for a collision
+2013-18,race,kovalainen,7,15,14,,,,https://en.wikipedia.org/wiki/2013_United_States_Grand_Prix,Vergne: 20 seconds added after the race for a collision
+2013-18,race,massa,4,13,12,,,,https://en.wikipedia.org/wiki/2013_United_States_Grand_Prix,Vergne: 20 seconds added after the race for a collision
+2013-18,race,resta,14,16,15,,,,https://en.wikipedia.org/wiki/2013_United_States_Grand_Prix,Vergne: 20 seconds added after the race for a collision
+2013-18,race,vergne,18,12,16,,,,https://en.wikipedia.org/wiki/2013_United_States_Grand_Prix,Vergne: 20 seconds added after the race for a collision
+2014-13,race,ericsson,9,20,19,,,,https://en.wikipedia.org/wiki/2014_Italian_Grand_Prix,Gutierrez: 20 seconds added after the race for a collision
+2014-13,race,gutierrez,21,19,20,,,,https://en.wikipedia.org/wiki/2014_Italian_Grand_Prix,Gutierrez: 20 seconds added after the race for a collision
+2014-14,race,kobayashi,10,W,R,,,,https://en.wikipedia.org/wiki/2014_Singapore_Grand_Prix,started: stopped on the formation lap
+2015-11,race,hulkenberg,27,W,R,,,,https://en.wikipedia.org/wiki/2015_Belgian_Grand_Prix,started: stopped on the formation lap
+2015-14,race,nasr,12,R,20,,,,https://en.wikipedia.org/wiki/2015_Japanese_Grand_Prix,"classified, although the car stopped before the end"
+2016-01,race,kvyat,26,W,R,,,Electrical,https://en.wikipedia.org/wiki/2016_Australian_Grand_Prix,started: stopped on the formation lap
+2016-02,race,jolyon_palmer,30,W,R,,,,https://en.wikipedia.org/wiki/2016_Bahrain_Grand_Prix,started: stopped on the formation lap
+2016-02,race,vettel,5,W,R,,,,https://en.wikipedia.org/wiki/2016_Bahrain_Grand_Prix,started: stopped on the formation lap
+2016-05,race,kevin_magnussen,20,14,15,,,,https://en.wikipedia.org/wiki/2016_Spanish_Grand_Prix,Magnussen: 10 seconds added after the race for a collision
+2016-05,race,nasr,12,15,14,,,,https://en.wikipedia.org/wiki/2016_Spanish_Grand_Prix,Magnussen: 10 seconds added after the race for a collision
+2017-03,race,vandoorne,2,R,W,,0,,https://en.wikipedia.org/wiki/2017_Bahrain_Grand_Prix,did not start: stopped before the formation lap
+2017-04,race,alonso,14,W,R,,,,https://en.wikipedia.org/wiki/2017_Russian_Grand_Prix,started: stopped on the formation lap
+2017-15,race,raikkonen,7,R,W,,0,,https://www.formula1.com/en/latest/article/raikkonen-fails-to-take-the-start-in-malaysia.7AZSUN9JKgG4A8M0MWeawo,did not start: taken off the grid before the formation lap
+2018-20,race,ocon,31,15,14,,,,https://en.wikipedia.org/wiki/2018_Brazilian_Grand_Prix,Vandoorne: 5 seconds added after the race for ignoring blue flags
+2018-20,race,vandoorne,2,14,15,,,,https://en.wikipedia.org/wiki/2018_Brazilian_Grand_Prix,Vandoorne: 5 seconds added after the race for ignoring blue flags
+2021-10,sprint,perez,11,R,20,,,,https://en.wikipedia.org/wiki/2021_British_Grand_Prix,classified: over 90 percent of the distance
+2021-14,race,tsunoda,22,W,R,,,,https://www.formula1.com/en/latest/article.tsunoda-says-lots-of-positives-to-take-from-monza-despite-failing-to-start.4L6KyhiBYuj52yoAOGMJcV.html,started: stopped on the formation lap
+2022-11,sprint,alonso,14,R,W,,0,Electrical,https://en.wikipedia.org/wiki/2022_Austrian_Grand_Prix,did not start: stopped before the formation lap
+2023-04,sprint,sargeant,2,R,W,,0,,https://en.wikipedia.org/wiki/2023_Azerbaijan_Grand_Prix,did not start: withdrawn after an accident in qualifying
+2023-14,race,tsunoda,22,W,R,,,Engine,https://en.wikipedia.org/wiki/2023_Italian_Grand_Prix,started: stopped on the formation lap
+2023-17,sprint,kevin_magnussen,20,14,13,,,,https://en.wikipedia.org/wiki/2023_Qatar_Grand_Prix,Stroll: 5 seconds added after the sprint for track limits
+2023-17,sprint,stroll,18,13,15,,,,https://en.wikipedia.org/wiki/2023_Qatar_Grand_Prix,Stroll: 5 seconds added after the sprint for track limits
+2023-17,sprint,zhou,24,15,14,,,,https://en.wikipedia.org/wiki/2023_Qatar_Grand_Prix,Stroll: 5 seconds added after the sprint for track limits
+2023-18,race,hamilton,44,19,D,,,,https://en.wikipedia.org/wiki/2023_United_States_Grand_Prix,disqualified after the race: skid block worn too far
+2023-18,race,leclerc,16,20,D,,,,https://en.wikipedia.org/wiki/2023_United_States_Grand_Prix,disqualified after the race: skid block worn too far
+2023-20,race,leclerc,16,W,R,,,Hydraulics,https://en.wikipedia.org/wiki/2023_S%C3%A3o_Paulo_Grand_Prix,started: stopped on the formation lap
+2024-12,race,gasly,10,W,R,,,Gearbox,https://www.si.com/onsi/f1/news/f1-news-pierre-gasly-reveals-why-he-did-not-start-british-grand-prix-01j27mkvydhg,started: stopped on the formation lap
+2024-14,race,russell,63,20,D,,,,https://en.wikipedia.org/wiki/2024_Belgian_Grand_Prix,disqualified after the race: the car was underweight
+2024-21,race,stroll,18,W,R,,,Spun off,https://en.wikipedia.org/wiki/2024_S%C3%A3o_Paulo_Grand_Prix,started: stopped on the formation lap
+2025-02,race,gasly,10,D,,,56,,https://en.wikipedia.org/wiki/2025_Chinese_Grand_Prix,laps driven
+2025-02,race,hamilton,44,D,,,56,,https://en.wikipedia.org/wiki/2025_Chinese_Grand_Prix,laps driven
+2025-02,race,leclerc,16,D,,,56,,https://en.wikipedia.org/wiki/2025_Chinese_Grand_Prix,laps driven
+2025-06,sprint,leclerc,16,R,W,,0,,https://en.wikipedia.org/wiki/2025_Miami_Grand_Prix,did not start: accident on the way to the grid
+2025-11,race,sainz,55,W,R,,,Brakes,https://en.wikipedia.org/wiki/2025_Austrian_Grand_Prix,started: stopped on the formation lap
+2025-16,race,hulkenberg,27,W,R,,,Hydraulics,https://en.wikipedia.org/wiki/2025_Italian_Grand_Prix,started: stopped on the formation lap
+2026-05,race,arvid_lindblad,41,W,R,,,Clutch,https://en.wikipedia.org/wiki/2026_Canadian_Grand_Prix,started: stopped on the formation lap

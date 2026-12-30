@@ -4,7 +4,8 @@
 //! content of that event's rows, so a correction to one event (a penalty, a
 //! disqualification) recomputes only that event. A qualifying session whose times
 //! the results source does not have at all (2025-06) takes them from F1DB
-//! (`external/f1db/tables/qualifying_times`), matched by driver.
+//! (`external/f1db/tables/qualifying_times`), matched by driver. Grand Prix results the
+//! source has wrong or lacks are put right first (`corrections`).
 
 use std::collections::BTreeMap;
 
@@ -116,6 +117,12 @@ impl EventTable {
                     continue;
                 }
                 events.entry(key).or_default().push(cols.iter().map(|c| c[i].clone()).collect());
+            }
+            if self.session != Session::Qualifying {
+                let session = if self.session == Session::Race { "race" } else { "sprint" };
+                for x in super::corrections::apply(&mut events, session, &self.columns())? {
+                    eprintln!("results: the source has {x} right by itself now; its line in config/history is no longer needed");
+                }
             }
             if self.session != Session::Qualifying {
                 events.iter_mut().filter(|(key, _)| key.as_str() >= PIT_LANE_LAST).for_each(|(_, rows)| pit_lane_starts(rows));

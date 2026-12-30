@@ -2,9 +2,11 @@
 //! records built on them.
 
 pub mod circuits;
+mod corrections;
 pub mod groups;
 pub mod reliability;
 pub mod results;
+pub mod results_check;
 pub mod standings;
 pub mod stats;
 pub mod teammates_h2h;

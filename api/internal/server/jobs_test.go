@@ -571,7 +571,7 @@ func TestAnalysisCommands(t *testing.T) {
 	if gen.DedupeKey(map[string]string{"kind": "standings"}) == gen.DedupeKey(nil) {
 		t.Fatal("dedupe keys collide")
 	}
-	if names := strings.Join(reg.Names(), " "); names != "analysis.driver-swap analysis.generate analysis.record-check analysis.standings-check "+
+	if names := strings.Join(reg.Names(), " "); names != "analysis.driver-swap analysis.generate analysis.record-check analysis.results-check analysis.standings-check "+
 		"calendar.import f1data.race-download f1data.season-sweep forecasts.publish predictor.calendar predictor.calendar-prepare predictor.capture predictor.race-settings predictor.score predictor.season-fit predictor.titles predictor.yearly-state predictor.yearly-values" {
 		t.Fatalf("commands %v", names)
 	}
@@ -621,8 +621,10 @@ func TestACapturePublishesTheSprint(t *testing.T) {
 func TestRaceDownloadCommand(t *testing.T) {
 	t.Setenv("F1DATA_PYTHON", `C:\venv\python.exe`)
 	dl, ok := commands.Default().Get("f1data.race-download")
-	if check, _ := commands.Default().Get("analysis.standings-check"); check.Group != commands.GroupArchive {
-		t.Fatal("the standings check reads the archive: it must share its group")
+	for _, name := range []string{"analysis.standings-check", "analysis.results-check"} {
+		if check, _ := commands.Default().Get(name); check.Group != commands.GroupArchive {
+			t.Fatalf("%s reads the archive: it must share its group", name)
+		}
 	}
 	if !ok || dl.Group != commands.GroupArchive || dl.MaxAttempts != 3 || len(dl.Then) != 1 || dl.Then[0].Command != "analysis.generate" {
 		t.Fatalf("race download: %+v", dl)

@@ -163,6 +163,8 @@ analysis driver-swap --season 2023 --driver hamilton --from 2016 [--car red_bull
 
 analysis standings-check                                        # final standings against the results source
 
+analysis results-check                                          # race and sprint results against a second source
+
 analysis record-sweep --kind summer|year_end --season 2027 [--through 2027-14] [--no-cloud-sync]
 analysis calibration-values [--all-seasons]
 ```
@@ -178,3 +180,5 @@ analysis calibration-values [--all-seasons]
   the skill's method sets all of them again (`--all-seasons`).
 - `standings-check` passes when every difference from the results source is recorded with its sources, and every car of every event
   has an engine.
+- `results-check` passes when every start, place and point agrees with F1DB or the difference is settled with its page
+  ([results](../../design/analysis/history.md#results)). It needs `f1data f1db tables`.

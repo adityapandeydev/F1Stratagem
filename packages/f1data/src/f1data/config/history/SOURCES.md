@@ -31,6 +31,18 @@ matched to our driver ids within each race by surname (then given name, then car
 when the driver has that car in our results, else empty (the driver's only car is credited). The same matching on
 2004-2025 agrees with the results source's own fastest laps in all 455 races.
 
+## result-corrections.csv, missing-results.csv, result-differences.csv
+
+Reviewed race and sprint results, used by the analysis for every figure
+([design](../../../../../../design/analysis/history.md#results)). Each line's `source` is the page that settles it: the race's
+Wikipedia article, the official results on formula1.com, grandprix.com, oldracingcars.com or a race report of the time.
+
+- `result-corrections.csv`: cars the results source has wrong. `was` is the place text the line was reviewed against; empty fields stay as they
+  are. `R` is a retirement or a car not classified, `W` a car that did not start, `D` a disqualification, `-` a row that is another
+  driver's.
+- `missing-results.csv`: cars the results source lacks, such as the Formula 2 cars of the German Grands Prix of 1966 and 1969.
+- `result-differences.csv`: where the results, after the two lists, differ from F1DB and are right.
+
 ## circuit-facts.csv
 
 Every championship race's circuit facts from an F1DB CSV release, added by

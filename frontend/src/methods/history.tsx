@@ -47,6 +47,7 @@ export const careerYears = method({ id: 'career-years', area: 'History', card: '
   ['On Across eras', '"How quick they were, year by year" shows the same speeds from 1996 on.']] })
 
 export const careerStarts = method({ id: 'career-starts', area: 'History', card: 'Every start of a career', at: '/history/drivers', parts: () => [
+  ['A start', 'A Grand Prix the car set off for, from the formation lap on. A car that stopped on that lap, went into the pits after it, or took part only in a first start has started, although the official results often list it as a non-starter. One that stopped before that lap has not.'],
   ['A tile', 'One Grand Prix the driver started, in the colour of the car that day. Points: a finish in the points as they were given that year. Did not finish: the car stopped and has no place in the classification, also when its fastest lap brought a point.'],
   ['Order', 'By result: the best at the bottom of each season. In race order: the first race at the bottom.'],
   ['The figures', 'They follow the seasons chosen at the top; the other seasons are drawn faint. The percentages are of the starts.'],

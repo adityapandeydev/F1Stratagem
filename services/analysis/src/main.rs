@@ -95,6 +95,8 @@ enum Command {
     DbSyncCloud,
     /// Compare every season's final standings with the results source's own table.
     StandingsCheck,
+    /// Compare every race and sprint result with a second source (F1DB).
+    ResultsCheck,
 }
 
 
@@ -289,6 +291,17 @@ fn main() -> Result<()> {
                 anyhow::bail!("standings check failed: differences above are not documented");
             }
             println!("PASS: every difference is documented");
+        }
+        Command::ResultsCheck => {
+            let data = analysis::pipeline::DataVersions::load(&archive)?;
+            let (lines, races, ok) = analysis::history::results_check::check(&data)?;
+            for l in &lines {
+                println!("{l}");
+            }
+            if !ok {
+                anyhow::bail!("results check failed: the differences above are not settled");
+            }
+            println!("PASS: {races} races and sprints agree with the second source, or the difference is settled");
         }
         Command::RecordSweep { kind, season, through, note, no_cloud_sync } => {
             let through = match through {

@@ -7,6 +7,7 @@
       tables/qualifying_times_early.parquet   one row per driver and Grand Prix, 1950-1995: the best qualifying time
       tables/pit_stops.parquet          every pit stop from 1996 (lap, pit-lane time), next to the results source's
       tables/pit_stop_events.parquet    one row per Grand Prix: where its stops come from (`none` = unknown)
+      tables/race_results.parquet       every car's result in every Grand Prix and sprint, to compare the results source with
       tables/manifest.json
 
     f1data f1db update                            the newest release, its tables, new retirement causes and circuit facts
@@ -318,6 +319,21 @@ def pit_stop_rows(archive, results_source_drivers, results_source_pitstops, clos
     return frame, pd.DataFrame(events)
 
 
+def race_result_rows(archive, results_source_drivers, closed=SEALED):
+    """One row per driver and car of every Grand Prix and sprint, as the release says it. `driver_id` is the results source's
+    id, None where the names or the dates of birth do not match; the car's number then tells who it is."""
+    ids = driver_ids(_csv(archive, "f1db-drivers.csv"), results_source_drivers)
+    number = lambda v: int(v) if v else None  # noqa: E731
+    rows = [{"event_key": f"{int(r['year'])}-{int(r['round']):02d}", "session": session, "driver_id": ids.get(r["driverId"]),
+             "f1db_driver_id": r["driverId"], "car_number": r["driverNumber"], "position": number(r["positionNumber"]),
+             "position_text": r["positionText"], "laps": number(r["laps"]), "points": float(r["points"] or 0),
+             "reason": r["reasonRetired"] or None}
+            for session, name in RESULTS.items() for r in _csv(archive, name)
+            if (int(r["year"]), int(r["round"])) not in closed]
+    frame = pd.DataFrame(rows)
+    return frame.astype({"position": "Int64", "laps": "Int64"}).sort_values(["event_key", "session"], kind="stable").reset_index(drop=True)
+
+
 def build_tables(data_root, release=RELEASE):
     root = source_root(data_root)
     path = root / "raw" / release / ARCHIVE
@@ -332,11 +348,13 @@ def build_tables(data_root, release=RELEASE):
         early = early_qualifying_rows(archive, pd.read_parquet(tables / "drivers.parquet"), pd.read_parquet(tables / "results.parquet"))
         stops, events = pit_stop_rows(archive, pd.read_parquet(tables / "drivers.parquet"),
                                       pd.read_parquet(tables / "pitstops.parquet"), _closed(data_root))
+        results = race_result_rows(archive, pd.read_parquet(tables / "drivers.parquet"), _closed(data_root))
     meta = {"f1db_release": release}
     files = {"qualifying_times": write_table(frame, root / "tables" / "qualifying_times.parquet", meta),
              "qualifying_times_early": write_table(early, root / "tables" / "qualifying_times_early.parquet", meta),
              "pit_stops": write_table(stops, root / "tables" / "pit_stops.parquet", meta),
-             "pit_stop_events": write_table(events, root / "tables" / "pit_stop_events.parquet", meta)}
+             "pit_stop_events": write_table(events, root / "tables" / "pit_stop_events.parquet", meta),
+             "race_results": write_table(results, root / "tables" / "race_results.parquet", meta)}
     atomic_json(root / "tables" / "manifest.json", {"release": release, "built_at_utc": utcnow(), "files": files})
     return files
 
