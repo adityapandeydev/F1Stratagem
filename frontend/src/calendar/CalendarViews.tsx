@@ -262,7 +262,7 @@ export function YourTurn({ all, year }: { all: Stop[]; year: number }) {
       <p className="mt-6 gap-2 flex flex-wrap">
         <Link className="px-4 py-3 rounded-xl border border-transparent inline-flex items-center bg-transparent bg-(image:--tab-ink) text-tab-ink-text no-underline text-[14.5px] font-semibold shadow-(--tab-ink-shadow)" to="/calendar/build" state={{ start: 'season' }}>Start from {year}</Link>
         <Link className={csBtn} to="/calendar/build" state={{ start: 'blank' }}>Start blank</Link>
-        <Link className={csBtn} to="/community">Browse fan calendars</Link>
+        <Link className={csBtn} to="/community#card=co-fans">Browse fan calendars</Link>
       </p>
     </div>
     <div className="cs-turn-art gap-1 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] items-end h-22.5" aria-hidden="true" style={{ '--n': n } as CSSProperties}>{Array.from({ length: n }, (_, k) => { const x = at.get(k)

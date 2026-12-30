@@ -86,7 +86,7 @@ const leftOut = (d: AllChampions): (readonly [string, string])[] => d.unmeasured
 export const PAIR = 'gap-(--section-gap) grid grid-cols-2 items-start upto-1180:grid-cols-1'
 const label = 'block text-muted text-[11px] font-bold tracking-[.14em] uppercase'
 
-/** Analysis → Drivers → Champions. */
+/** History → Compare → Champions. */
 export function ChampionsView() {
   const [search, setSearch] = useSearchParams()
   const basis: Basis = search.get('basis') === 'team' ? 'team' : 'car'

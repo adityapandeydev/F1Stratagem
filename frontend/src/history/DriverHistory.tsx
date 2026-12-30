@@ -10,7 +10,7 @@ import { HowHardOne } from '../analysis/HowHard'
 import { BasisPicker, Best50Card, BeatCard, FieldCard, PAIR, SeasonsCard, RaceFrom, SessionPicker, SpanPicker, usePicked, type Basis, type Session, type SpanKey } from '../analysis/Champions'
 import { CareerCard } from './Career'
 import { CareerStarts } from './CareerStarts'
-import { HistoryNav } from './HistoryNav'
+import { HistoryNav } from '../nav/ViewNav'
 
 /** /history/drivers/:id: one driver's seasons and cars, the field they raced in, their figures over a span of seasons. */
 export function DriverHistory() {
@@ -26,12 +26,12 @@ export function DriverHistory() {
   useTitle(d?.driver.name ?? 'Driver')
   const first = d?.seasons[0]?.season, last = d?.seasons[d.seasons.length - 1]?.season
   return <main className="seasons [--section-gap:clamp(16px,1.5vw,24px)] gap-(--section-gap) grid" aria-labelledby="driver-title">
-    <HistoryNav/>
-    <header className="-mt-1.5">
+    <header>
       <p className="eyebrow"><Link to="/history/drivers" className="hover:text-ink">History · Drivers</Link></p>
       <h1 className="text-[clamp(40px,5vw,78px)] font-[760] tracking-[-.045em] leading-[.95] text-ink" id="driver-title">{d?.driver.name ?? (one.status === 'loading' ? '…' : 'Driver')}</h1>
       {d && <p className="mt-2 text-muted text-[15px]">{first === last ? first : `${first}–${last}`} · {d.seasons.length} season{d.seasons.length > 1 ? 's' : ''} · last with {d.last_team.name}</p>}
     </header>
+    <HistoryNav at="drivers"/>
     {one.status === 'loading' || all.status === 'loading' ? <Frames of="driver"/>
       : one.status === 'error' ? <ErrorState message="This driver could not be found." retry={() => location.reload()}/>
       : all.status === 'error' ? <ErrorState message="The field could not be loaded." retry={() => location.reload()}/>

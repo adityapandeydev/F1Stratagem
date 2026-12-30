@@ -1,4 +1,5 @@
 import { groups, views, type View } from '../analysis/views'
+import { viewPath } from '../nav/places'
 import type { SearchCircuit, SearchDriver, SearchIndex, SearchRace, SearchTeam } from '../api/types/search-index'
 import { BY_AREA } from '../methods'
 import { teamDisplayName } from '../theme/teamColours'
@@ -27,6 +28,7 @@ const ALSO: Record<string, string> = {
 }
 const SITE: { id: string; name: string; sub: string; icon: View['icon']; to: string; also?: string }[] = [
   { id: 'championship', name: 'Championship', sub: 'The standings, race by race', icon: 'line', to: '/championship', also: 'points standings' },
+  { id: 'races', name: 'Race by race', sub: 'Every result of the season', icon: 'columns', to: '/season/races', also: 'results winners' },
   { id: 'calendar', name: 'Calendar', sub: 'The season, weekend by weekend', icon: 'dots', to: '/calendar', also: 'schedule next race' },
   { id: 'build', name: 'Build a season', sub: 'A calendar of your own', icon: 'dots', to: '/calendar/build', also: 'calendar builder' },
   { id: 'laps', name: 'Lap explorer', sub: 'Any two laps, corner by corner', icon: 'line', to: '/laps', also: 'telemetry compare' },
@@ -135,8 +137,8 @@ function search(p: Prepared, typed: string[]): Hit[] {
   // the site's own pages, alone, in a year, or for a race ("strategies monza 2024")
   for (const { v, label, also } of p.pages) {
     const fits = rest.map(t => Math.max(best(t, label), best(t, also) * .8)), sum = fits.reduce((a, b) => a + b, 0)
-    if (rest.length && fits.every(Boolean)) { if (!year || v.allTime || year >= MEASURED) out.push(pageHit(v, p, sum / rest.length + .3 + rest.length / 10, v.allTime ? undefined : year)) }
-    else if (!v.allTime && rest.some((t, i) => fits[i] && t.length > 3)) {
+    if (rest.length && fits.every(Boolean)) { if (!year || v.since || year >= MEASURED) out.push(pageHit(v, p, sum / rest.length + .3 + rest.length / 10, v.since ? undefined : year)) }
+    else if (!v.since && rest.some((t, i) => fits[i] && t.length > 3)) {
       const other = rest.filter((t, i) => !(fits[i] && t.length > 3))
       p.races.filter(({ x, words }) => x.season >= MEASURED && (!year || x.season === year) && other.every(t => best(t, words) || x.winners.some(w => best(t, wordsOf(p.people.get(w)?.name ?? '')))))
         .sort((a, b) => b.x.season - a.x.season || b.x.round - a.x.round).slice(0, 2).forEach(({ x }, i) => out.push({ ...pageHit(v, p, 3 + sum / 10 - i / 100, x.season, x), group: 'Pages' }))
@@ -156,7 +158,7 @@ function driverHit(x: SearchDriver, now: number, score: number): Hit {
   return { id: 'd:' + x.id, group: 'Drivers', tag: 'Driver', name: x.name, sub: `${on && team ? team + ' · ' : ''}${span(x.first_season, y)}`, tile: { number: x.number ?? x.name[0], team: x.team?.name, season: y }, score,
     about: { title: x.name, text: [x.nationality, on ? `since ${x.first_season}` : span(x.first_season, y), team].filter(Boolean).join(' · '), figures: x.wins || x.poles || x.titles ? [[x.titles, plural(x.titles, 'title')], [x.wins, plural(x.wins, 'win')], [x.poles, plural(x.poles, 'pole')]] : [[x.starts, plural(x.starts, 'start')], [seasons, plural(seasons, 'season') + (seasons > 1 ? ' from first to last' : '')]] },
     pages: [{ label: 'Career', to: '/history/drivers/' + x.id }, { label: `${y} season`, to: seasonPage(y, now) },
-      ...(y >= MEASURED ? [{ label: 'Against teammates', to: `/analysis/${y}/teammates` }, { label: 'In another car', to: `/analysis/${y}/driver-swap?driver=${x.id}` }] : y >= GRAPH ? [{ label: 'Across eras', to: `/analysis/${now}/across-eras?a=${x.id}` }] : [])] }
+      ...(y >= MEASURED ? [{ label: 'Against teammates', to: `/analysis/${y}/teammates` }, { label: 'In another car', to: `/analysis/${y}/driver-swap?driver=${x.id}` }] : y >= GRAPH ? [{ label: 'Across eras', to: `/history/across-eras?a=${x.id}` }] : [])] }
 }
 function teamHit(x: SearchTeam, name: string, now: number, score: number): Hit {
   const y = x.last_season
@@ -187,7 +189,7 @@ function seasonHit(y: number, p: Prepared, score: number, as?: { id: string; nam
     pages: [...(now ? [{ label: 'Championship', to: '/championship' }] : []), { label: now ? 'Race by race' : 'The season', to: `/history/seasons/${y}` }, ...(y >= MEASURED ? [{ label: 'Race pace', to: `/analysis/${y}/race-pace` }, { label: 'Teammates', to: `/analysis/${y}/teammates` }, { label: 'Ratings', to: `/ratings/${y}` }] : [])], ...as }
 }
 function pageHit(v: View, p: Prepared, score: number, y?: number, race?: SearchRace): Hit {
-  const base = `/analysis/${y ?? p.now}/${v.id}`, last = p.latest, at = (r: SearchRace) => ({ label: `${r.name.replace('Grand Prix', 'GP')} ${r.season}`, to: `/analysis/${r.season}/${v.id}?race=${r.round}` })
-  return { id: `v:${v.id}:${y ?? ''}:${race?.round ?? ''}`, group: 'Pages', tag: groups.includes(v.group) ? 'Analysis' : v.group, name: v.label, sub: race ? `${race.name} ${race.season}` : y ? `${y} · ${v.line}` : v.line, tile: { icon: v.icon }, score, about: { title: v.label, text: v.line },
-    pages: v.allTime ? [{ label: `Every season since ${v.since ?? GRAPH}`, to: base }] : [...(race ? [at(race)] : []), { label: `${y ?? p.now} season`, to: base }, ...(!race && (y ?? p.now) === last.season ? [at(last)] : [])] }
+  const base = viewPath(v, { year: y ?? p.now }), last = p.latest, at = (r: SearchRace) => ({ label: `${r.name.replace('Grand Prix', 'GP')} ${r.season}`, to: `/analysis/${r.season}/${v.id}?race=${r.round}` })
+  return { id: `v:${v.id}:${y ?? ''}:${race?.round ?? ''}`, group: 'Pages', tag: v.group === 'Compare' ? 'History' : v.group === 'All seasons' ? 'Ratings' : 'Analysis', name: v.label, sub: race ? `${race.name} ${race.season}` : y ? `${y} · ${v.line}` : v.line, tile: { icon: v.icon }, score, about: { title: v.label, text: v.line },
+    pages: v.since ? [{ label: `Every season since ${v.since}`, to: base }] : [...(race ? [at(race)] : []), { label: `${y ?? p.now} season`, to: base }, ...(!race && (y ?? p.now) === last.season ? [at(last)] : [])] }
 }

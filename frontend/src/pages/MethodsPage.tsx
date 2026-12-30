@@ -3,9 +3,10 @@ import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Card } from '../ui/Card'
 import { BY_AREA } from '../methods'
+import type { Area } from '../methods/method'
 import { GLOSSARY } from '../methods/glossary'
 
-const EYEBROW: Record<string, string> = { Car: 'Analysis · Car', Race: 'Analysis · Race', Drivers: 'Analysis · Drivers', History: 'History tab', Ratings: 'Ratings tab', 'Lap explorer': 'Lap explorer tab', Calendar: 'Calendar tab' }
+const EYEBROW: Partial<Record<Area, string>> = { Championship: 'Season', Calendar: 'Season · Community', Car: 'Analysis', Race: 'Analysis', Drivers: 'Analysis', 'Lap explorer': 'Analysis' }
 
 /** How we measure: the glossary, then every card's method, folded, by where it is on the site. The ? on a card opens the same text. */
 export function MethodsPage() {
@@ -32,7 +33,7 @@ export function MethodsPage() {
           <summary className="py-3 flex items-center justify-between gap-4 cursor-pointer list-none text-[14.5px] font-[650] hover:text-ink [&::-webkit-details-marker]:hidden">
             {m.card}<svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0 fill-none stroke-current stroke-2 text-muted transition-transform duration-200 group-open:rotate-180"><path d="m6 9 6 6 6-6"/></svg></summary>
           <div className="pb-4 grid gap-2">
-            {m.parts({}).map(([label, text]) => <div key={label} className="grid grid-cols-[200px_minmax(0,1fr)] gap-6 upto-640:grid-cols-1 upto-640:gap-1">
+            {m.parts({}).map(([label, text], i) => <div key={i} className="grid grid-cols-[200px_minmax(0,1fr)] gap-6 upto-640:grid-cols-1 upto-640:gap-1">
               <b className="text-[13.5px] font-[650]">{label}</b><p className="text-muted text-[13.5px] leading-[1.6]">{text}</p></div>)}
             <Link to={m.at} className="justify-self-start mt-1 text-[12.5px] font-semibold text-muted hover:text-ink">Open the card →</Link>
           </div>

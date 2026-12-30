@@ -7,6 +7,8 @@ import { useApi, type ApiState } from '../api/useApi'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventLapExplorer } from '../api/types/event-lap-explorer'
 import type { SeasonLapExplorer } from '../api/types/season-lap-explorer'
+import { AnalysisMenu } from '../analysis/AnalysisMenu'
+import { staying, stayOn } from '../nav/places'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { laps as lapsMethod } from '../methods/other'
 import { seasonsList } from '../seasons/shared'
@@ -108,6 +110,8 @@ export function LapExplorerPage() {
   }
 
   const title = d ? `${d.event.season} ${d.event.name}` : `${season ?? ''}`
+  const stay = d ? { year: d.event.season, round: d.event.round } : staying(), on = d?.event.event_key
+  useEffect(() => { if (d) stayOn({ year: d.event.season, round: d.event.round }) }, [on])
   return <main className="championship lx" aria-labelledby="lx-title">
     <header className="champ-heading">
       <div>
@@ -123,6 +127,7 @@ export function LapExplorerPage() {
           options={sessions.map(x => ({ id: x.session, label: SESSION_NAMES[x.session] + (x.wet ? ' · wet' : '') }))} onChange={pickSession}/>}
       </div>
     </header>
+    <AnalysisMenu at="laps" stay={stay}/>
     {seasonState.status === 'error' ? <Empty>{seasonState.error.message}</Empty>
       : seasonState.status === 'ok' && !event ? <Empty>No weekend of {season} has measured laps yet.</Empty>
       : data.error && !d ? <ErrorState message={data.error}/>

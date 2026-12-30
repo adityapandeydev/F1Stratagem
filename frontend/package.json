@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "gen:api": "bun scripts/gen-api-types.mjs"
+    "gen:api": "bun scripts/gen-api-types.mjs",
+    "menu:pictures": "bun scripts/menu-pictures.ts"
   },
   "dependencies": {
     "motion": "^15.0.1",

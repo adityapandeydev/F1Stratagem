@@ -55,7 +55,7 @@ const h3Small = 'ml-2 text-muted text-[12.5px] font-[450] upto-700:ml-0 upto-700
 const label = 'text-muted text-[11px] font-bold tracking-[.14em] uppercase'
 const stripe = 'flex-none w-1 h-5 rounded-[3px] bg-(color:--series)'
 
-/** Analysis → Drivers → Rookies. */
+/** History → Compare → Rookies. */
 export function RookiesView() {
   const [search, setSearch] = useSearchParams()
   const from: From = search.get('from') === '1980' ? 1980 : 1996

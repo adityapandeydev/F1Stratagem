@@ -16,7 +16,7 @@ import { Track, hillsOf } from '../components/Track'
 import type { CircuitEntry, HistoryCircuits } from '../api/types/history-circuits'
 import type { HistoryCircuit, LayoutSpan } from '../api/types/history-circuit'
 import type { CircuitMap } from '../api/types/circuit-map'
-import { HistoryNav } from './HistoryNav'
+import { HistoryNav } from '../nav/ViewNav'
 import { CircuitLeaderboard } from './CircuitLeaderboard'
 import { CircuitWins } from './CircuitWins'
 import { CircuitYears, layoutName } from './CircuitYears'
@@ -49,10 +49,10 @@ export function CircuitsIndex() {
       .sort((a, b) => by[order](a, b) || a.name.localeCompare(b.name))
   }, [data, filter, order, query])
   return <main className={`seasons ${seasonsClass}`} aria-labelledby="dir-title">
-    <HistoryNav/>
-    <header className="-mt-1.5">
+    <header>
       <div><p className="eyebrow">History · 1950 to today</p><h1 className="text-[clamp(44px,5.4vw,86px)] font-[760] tracking-[-.045em] leading-[.95] bg-transparent bg-none text-ink" id="dir-title">Circuits</h1></div>
     </header>
+    <HistoryNav at="circuits"/>
     {state.status === 'loading' ? <Loading shape="cards" rows={16}/>
       : state.status === 'error' ? <ErrorState message="The circuits could not be loaded." retry={() => location.reload()}/>
       : <Card className="champ-full upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap" eyebrow="Every circuit that held a championship race"

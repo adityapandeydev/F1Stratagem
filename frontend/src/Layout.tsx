@@ -6,6 +6,7 @@ import { Header } from './components/Header'
 import { RequestLine } from './components/RequestLine'
 import { headed, startMotion } from './motion/engine'
 import { openLinked } from './share/link'
+import { viewOf } from './analysis/views'
 
 const RoutePanel = forwardRef<HTMLDivElement, { children: ReactNode; covered: boolean }>(
   function RoutePanel({ children, covered }, ref) {
@@ -66,12 +67,13 @@ function useRouteHeight(pathname: string) {
 // one panel per page kind: History pages are a level deeper (/history/seasons/*)
 const pageKey = (pathname: string) => {
   if (pathname.startsWith('/ratings')) return 'ratings' // the season and its races are one page with two pickers
+  if (viewOf(pathname.split('/')[2])?.group === 'Compare') return 'compare' // the views of every season, as those of the analysis
   const depth = pathname.startsWith('/history/') ? 3 : 2
   return pathname.split('/').map((part, i) => i >= depth && part ? '*' : part).join('/')
 }
 
 export function Layout() {
-  const { pathname, search } = useLocation()
+  const { pathname, search, hash, key } = useLocation()
   const stage = useRouteHeight(pathname)
   const outlet = useOutlet()
   // the boot covers the page until it reveals it, and stays on top until it finishes
@@ -84,13 +86,8 @@ export function Layout() {
     from.current = pathname + search
   }, [pathname, search])
   useLayoutEffect(() => covered ? undefined : startMotion(stage.current!), [covered, stage])
-  // a shared link names a card: open it as it was shared
-  useEffect(() => {
-    if (covered) return
-    openLinked()
-    addEventListener('hashchange', openLinked)
-    return () => removeEventListener('hashchange', openLinked)
-  }, [covered])
+  // a link can name a card: open it as it was shared (`key`: every way to an address, the same one again too)
+  useEffect(() => { if (!covered) openLinked() }, [covered, key, hash])
   const finishIntro = useCallback(() => setIntro(false), [])
   return (
     <MotionConfig reducedMotion="user">

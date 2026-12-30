@@ -34,12 +34,12 @@ export function FanCalendars() {
       <button type="button" className={sortButton} disabled {...tip({ who: 'Coming later', why: 'Likes are coming.' })}>Most liked · soon</button>
     </div>}>
     <Loaded state={pub}>{p => {
-      if (!p.calendars.length) return <Empty>No calendar published yet: build one in the Calendar tab and publish it.</Empty>
+      if (!p.calendars.length) return <Empty>No calendar published yet: build one and publish it.</Empty>
       const key = (c: CalendarListItem) => sort === 'Fewest km' ? firstKm(byId.get(c.id)) ?? Infinity : sort === 'Most races' ? -c.races : sort === 'Most rotation' ? -c.rotations : -Date.parse(c.updated)
       const items = [...p.calendars].sort((a, b) => key(a) - key(b) || b.id - a.id)
       return <ul className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">{items.map(c => <li key={c.id}><FanCard c={c} full={byId.get(c.id)} venues={map}/></li>)}</ul>
     }}</Loaded>
-    <p className="mt-4 text-[12px] text-quiet">Likes and comments on fan calendars are coming.</p>
+    <p className="mt-4 text-[12px] text-quiet">Likes and comments on fan calendars are coming. The season as it is raced: <Link className="font-semibold text-muted hover:text-ink" to="/calendar">the real calendar →</Link></p>
   </Card>
 }
 

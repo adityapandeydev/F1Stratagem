@@ -61,7 +61,7 @@ export const ratingsPair = method({ id: 'ratings-pair', area: 'Ratings', card: '
   ['Both finished', 'Only the Grands Prix in which both were rated. The record always counts those.'],
   ['Categories', 'A category counts for a race when both had something to measure there; figures equal as shown are level. The line under the blades is what an average drive in that car scores.']] })
 
-export const bestDrives = method<{ rules: RatingRule[] }>({ id: 'best-drives', area: 'Drivers', card: 'Best drives', at: '/analysis?view=best-drives', parts: c => [
+export const bestDrives = method<{ rules: RatingRule[] }>({ id: 'best-drives', area: 'Ratings', card: 'Best drives', at: '/ratings/best-drives', parts: c => [
   ['The ratings', 'The same race ratings as on the Ratings page, ranked over the whole season: six categories against what was to be expected of that car from that place, where an average drive scores 87 in each.'],
   ...categories(k => Math.round((c.rules?.find(r => r.key === k)?.weight ?? WEIGHTS[k] / 100) * 100)),
   ['Out of 10', 'Score × weight, added up; above 9 it nears 10 and never reaches it, and the order stays.'],

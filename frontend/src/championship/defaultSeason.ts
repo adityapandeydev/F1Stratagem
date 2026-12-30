@@ -12,10 +12,12 @@ function switchMoment(firstWeekendStart: number): number {
 }
 
 /** The season the Championship page opens on: the previous season until two weeks before the first race weekend of the
- *  next one (UTC), from the official calendar. `null` while the calendar is loading. */
-export function useDefaultSeason(): number | null {
-  const [season, setSeason] = useState<number | null>(null)
+ *  next one (UTC), from the official calendar. `null` while the calendar is loading. `wanted`: looked up only then. */
+let known: number | null = null
+export function useDefaultSeason(wanted = true): number | null {
+  const [season, setSeason] = useState(known)
   useEffect(() => {
+    if (!wanted) return
     const ctl = new AbortController()
     const now = Date.now()
     const year = new Date(now).getUTCFullYear()
@@ -27,8 +29,8 @@ export function useDefaultSeason(): number | null {
       }
       return year - 1
     }
-    pick().then(y => { if (!ctl.signal.aborted) setSeason(y) }, () => { if (!ctl.signal.aborted) setSeason(year) })
+    pick().then(y => { if (!ctl.signal.aborted) setSeason(known = y) }, () => { if (!ctl.signal.aborted) setSeason(year) })
     return () => ctl.abort()
-  }, [])
+  }, [wanted])
   return season
 }

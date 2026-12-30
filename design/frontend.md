@@ -23,22 +23,53 @@ and globe is drawn by the site's own SVG and canvas code.
 | Address | Shows |
 |---|---|
 | `/` | **Weekend:** the current or next race weekend |
-| `/championship` | Standings by driver, constructor, engine and nation after any round, the leader's season and who can still win the title (from 1991), the championship race as points, gaps, places or all three together, points by team, engine and nationality |
-| `/analysis/:season/:view` | One of 19 analysis views; `?race=` shows one race, otherwise the season |
-| `/history/seasons` | Every champion and every run of titles since 1950, titles under other points systems, the closest grids |
+| `/championship` | **Season:** standings by driver, constructor, engine and nation after any round, the leader's season and who can still win the title (from 1991), the championship race as points, gaps, places or all three together, points by team, engine and nationality |
+| `/season/races` | The season under way, race by race |
+| `/calendar` | The season's calendar and its route |
+| `/analysis/:season/:view` | **Analysis:** one of 15 views; `?race=` shows one race, otherwise the season |
+| `/laps` | The lap explorer |
+| `/ratings/:season?/:round?` | **Ratings:** driver ratings of a season or a race, how each rating came together, and two drivers side by side; `/ratings/latest` leads to the newest rated race |
+| `/ratings/all-time` | One rating for every driver's whole career since 1950, ranked by peak or by current rating, and who was rated highest at any time |
+| `/ratings/best-drives` | The best rated drives of every season since 2018 |
+| `/history/seasons` | **History:** every champion and every run of titles since 1950, titles under other points systems, the closest grids |
 | `/history/seasons/:season` | One season: races, standings, statistics |
 | `/history/seasons/:season/:round` | One race: results, qualifying, head-to-heads, circuit |
 | `/history/{drivers, constructors, engines, nations, circuits}` | Directories: every career as one line with a bar for each season, or as a table |
+| `/history/{across-eras, champions, dominant-cars, rookies}` | The [views of every season at once](#views-of-every-season) |
 | `/history/drivers/:id`, `/history/circuits/:circuit` | One driver's career, down to every start; one circuit with its map, layouts and races |
-| `/calendar` | The season's calendar and its route |
+| `/community`, `/community/calendars/:id` | **Community:** what was new on the cars at every weekend, on a car seen from above, and published fan calendars; one fan calendar |
 | `/calendar/build` | The calendar builder, in three steps: start, choose and place, check and publish |
-| `/laps` | The lap explorer |
-| `/community`, `/community/calendars/:id` | What was new on the cars at every weekend, on a car seen from above, and published fan calendars; one fan calendar |
-| `/ratings/:season?/:round?` | Driver ratings of a season or a race, how each rating came together, and two drivers side by side |
-| `/ratings/all-time` | One rating for every driver's whole career since 1950, ranked by peak or by current rating, and who was rated highest at any time |
 | `/methods` | How we measure, and the glossary |
 
 The browser tab names what the page shows, the closest thing first: "Belgian GP 2024 · Race story · F1 Stratagem".
+
+### Navigation
+
+Six tabs, each for one question, so that a page has one place:
+
+| Tab | Question | Menu |
+|---|---|---|
+| **Weekend** | What is happening now? | None, it is one page |
+| **Season** | Where does the season under way stand? | Championship; race by race, calendar |
+| **Analysis** | Why did a race or a season go as it did? | The views of the car, the race and the drivers, and the lap explorer |
+| **Ratings** | How good was each driver? | One season: season, race, head to head. All seasons: all time, best drives |
+| **History** | How do all seasons compare? | Browse: seasons and the directories. Compare: the views of every season |
+| **Community** | What do fans make, and what is new on the cars? | Fan calendars, build a calendar; car updates |
+
+- **A tab** leads to the page last read in it, and the open tab to its first page. The white pill slides to the tab of the page that is open. A race of
+  the season under way belongs to Season, an older one to History.
+- **The menu** (`nav/Menu`) opens when the pointer rests on a tab for a tenth of a second, so passing over the tabs opens nothing. It shows every
+  page of the tab with a small drawing and a picture of the page. The arrow down opens it from the keyboard, the arrows move in it and
+  Escape closes it. On a wide touch screen the first tap opens it and the second follows the tab.
+- **Analysis keeps its season and race** from view to view, in the menu, in the row above the view and in the lap explorer.
+- **A phone** (up to 700 px) has the tabs in a bar at the bottom. A tap opens the tab's pages in a sheet above it.
+- **Inside a tab** the row under the title (`nav/ViewNav`) holds the group and its pages, in Analysis and History alike.
+- **The season's calendar and the fans' calendars** lead to each other: from the calendar to building one's own and to what others built, and
+  from a fan calendar back to the real one.
+- **Addresses from before a page moved** lead to its present place, with the choices and the card they name.
+
+`nav/places.ts` is the one list of tabs, menus and addresses. The pictures of the menu are files in `public/menu`, two for each page (dark and light). They are
+photographs of the site and do not change with it: `bun run menu:pictures` takes them again.
 
 **Search** opens from every page with the magnifier in the header or the `/` key. It finds drivers, teams, circuits, races, seasons and
 pages, understands small typing mistakes and pairs such as "monza 2019", and is worked by keyboard alone. Before anything is typed it
@@ -46,7 +77,7 @@ offers the pages opened last, which are remembered on the device only.
 
 ### Analysis views
 
-A menu above every view holds the group (car, race, drivers), its views and the season's races. The season is chosen beside the title.
+A row above every view holds the group (car, race, drivers) and its views in alphabetical order, with the season at its end; the season's races stand under it.
 
 | View | Season | One race |
 |---|---|---|
@@ -63,12 +94,19 @@ A menu above every view holds the group (car, race, drivers), its views and the 
 | **Overtaking** | Passes by driver and race, starts, where it is hard to pass, how closely cars can follow | Who got away best, passes lap by lap and where on the track |
 | **Teammates** | Head to head and pace gap of every pair | The same up to that race, with the gap in every session of the weekend |
 | **Driver v Field** | Every driver measure by measure against the field, race pace standings | The same up to that race |
-| **Across eras** | Two drivers of any year compared, the teammate graph, the fastest drivers, teammate pairs, the best years of a career | |
-| **Champions** | Champions side by side, every title car since 1950, its rivals, how close the field was, how hard the title was to win | |
-| **Rookies** | Every first season since 1980 | |
-| **Best drives** | The best rated drives of every season since 2018 | |
 | **Cornering style** | Speed kept to the slowest point and gained to the exit, teammate against teammate | The same for one session, and two drivers through one corner |
 | **Driver swap** | A driver of any season since 1996 in any car: pace, and from 2018 the season simulated with them in it (experimental) | The same for one race |
+
+### Views of every season
+
+They need no season or race and stand in History, under Compare.
+
+| View | Shows |
+|---|---|
+| **Across eras** | Two drivers of any year compared, the teammate graph, the fastest drivers, teammate pairs, the best years of a career |
+| **Champions** | Champions side by side, every title car since 1950, its rivals, how close the field was, how hard the title was to win |
+| **Dominant cars** | The best car of every season since 1950, and how far it was clear of the next |
+| **Rookies** | Every first season since 1980 |
 
 A card that shows a gap has a switch between percent and the unit it was measured in: km/h for speed through corners, seconds a lap for pace. The API supplies the lap the seconds stand for;
 teammate pairs and rookies, which span many seasons, use a lap of 90 s. Shares, chances and comparisons across eras are percent only.
@@ -93,6 +131,7 @@ flowchart LR
 |---|---|
 | `api/` | The client, the loading hook and the types generated from the API's contracts |
 | `analysis/`, `championship/`, `seasons/`, `history/`, `ratings/`, `calendar/`, `community/`, `laps/`, `weekend/` | One folder per section: its pages, cards, charts and pictures |
+| `nav/` | The tabs, their menus, the bar of a phone and the row inside a tab |
 | `search/` | The search window, its matching and the pages opened last |
 | `account/` | Sign-in and registration, in a dialog |
 | `methods/` | The method of every card and the glossary |
@@ -136,7 +175,7 @@ flowchart TB
 ## How we measure
 
 Each card's method is defined once in `methods/` and used twice: in the card's `?`, with the figures of the season on screen, and on
-the `/methods` page, in general terms, grouped by area (Car, Race, Drivers, History, Ratings, Lap explorer, Calendar, Weekend).
+the `/methods` page, in general terms, grouped by area (Weekend, Championship, Calendar, Car, Race, Drivers, Lap explorer, Ratings, History).
 The glossary on the same page explains the terms; a term in a card's text opens its entry.
 
 ## Motion
@@ -273,4 +312,5 @@ bun install
 bun run dev          development server, http://localhost:5173
 bun run build        type check and production build
 bun run gen:api      TypeScript types from contracts/api/v1
+bun run menu:pictures   the pictures of the menu, taken from the running site
 ```

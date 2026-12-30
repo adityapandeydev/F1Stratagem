@@ -49,12 +49,13 @@ export function FanCalendarPage() {
       return <>
         <header className="champ-heading">
           <div>
-            <p className="eyebrow"><Link to="/community">Community</Link> · fan calendar · {c.status === 'published' ? 'published' : 'draft'}</p>
+            <p className="eyebrow"><Link to="/community#card=co-fans">Community</Link> · fan calendar · {c.status === 'published' ? 'published' : 'draft'}</p>
             <h1>{doc.title}</h1>
             <p className="mt-3 gap-x-2 gap-y-1 flex flex-wrap items-center text-muted text-[14px]"><span className="mr-1.5 size-7 rounded-circle grid items-center justify-items-center text-[11px] font-extrabold text-white bg-transparent bg-[linear-gradient(135deg,#8b7cf6,#ff5c8a)]" aria-hidden="true">{initials}</span>{c.author} · updated {day(c.updated)} · {c.check.publishable
               ? <span className="text-[#4ade80] light:text-[#15803d]">passes every builder rule</span> : <span className="bad">breaks a builder rule</span>}</p>
           </div>
           <div className="gap-2 flex items-center flex-wrap justify-end">
+            <Link className="b-btn" to="/calendar">The real calendar</Link>
             {c.mine && <Link className="b-btn" to={`/calendar/build/${c.id}`}>Edit</Link>}
             <button type="button" className="b-btn border-(color:--tab-ink) bg-transparent bg-(image:--tab-ink) text-tab-ink-text [box-shadow:var(--tab-ink-shadow,none)] [&:not(:disabled)]:hover:border-muted" onClick={() => copy(doc)}>Copy to my builder</button>
           </div>

@@ -261,24 +261,24 @@ const TOGETHER: Part = ['Qualifying and race', 'Both count the same, and a car n
 const SAME: Part = ['Same as Race pace and Qualifying pace', 'The “Car only” view of those pages uses the same method and the same figure for every weekend: the race from 2018, qualifying from 2008. Qualifying of 1996 to 2002, 2006 and 2007 counts here but is not shown there, because its drivers’ skill is not known surely enough. Only the season is put together differently: this page takes the median, counts every weekend measured and writes the distance in usual teammate gaps (×); those pages open on the mean, in %, and leave out weekends on which a car’s drivers cannot be compared surely enough. In a close season, such as 2018, the two can name a different car.']
 const UNSURE: Part = ['Unsure figures count less', 'The cars of a season are drawn towards the middle of the field by how unsure they are on average, so a few odd weekends cannot make a dominant car. It is the same part for every car of the season, so the order stays the measured one.']
 
-export const dominantRoad = method({ id: 'dominant-road', area: 'Car', card: 'The most dominant cars', at: at('dominant-cars'), parts: () => [
+export const dominantRoad = method({ id: 'dominant-road', area: 'History', card: 'The most dominant cars', at: '/history/dominant-cars', parts: () => [
   ['The road', 'Every car at its real distance behind the best one of its season. The coloured stretch is the clear road.'], ALONE, RULER, TOGETHER, UNSURE,
   ['The two leads', 'To the second best: how alone the car was. To the middle car: how far it stood from the ordinary car of its year. The lead in one session is over the best other car there, which can be a different one in qualifying and in the race.'],
   ['Likely', 'The lead lies in this range with 80 % certainty: 1,000 repeats of the season with its Grands Prix drawn at random and every driver’s skill moved by how unsure it is, the same way all season.'],
   ['Best car', 'In the full list: the share of those repeats in which the car was the best of its season.'],
   SAME] })
 
-export const dominantReigns = method({ id: 'dominant-reigns', area: 'Car', card: 'Who had the best car, and how alone it was', at: at('dominant-cars'), parts: () => [
+export const dominantReigns = method({ id: 'dominant-reigns', area: 'History', card: 'Who had the best car, and how alone it was', at: '/history/dominant-cars', parts: () => [
   ['The beams', 'From the best car down to the second best; the dots are the other cars of the season.'], ['The band', 'Seasons in a row with the same team’s car as the best.'], ALONE, RULER, TOGETHER,
   SAME] })
 
-export const dominantSeason = method({ id: 'dominant-season', area: 'Car', card: 'The season as it happened', at: at('dominant-cars'), parts: () => [
+export const dominantSeason = method({ id: 'dominant-season', area: 'History', card: 'The season as it happened', at: '/history/dominant-cars', parts: () => [
   ['The lines', 'Each car behind the best one, smoothed over about three Grands Prix; a weekend far off the line weighs little. The dots are the single weekends.'],
   ['The strip', 'The best car of that weekend alone, as measured. A weekend counts with whatever was measured: qualifying, the race or both.'],
   ['The figures on top', 'Best car, most alone and beaten come from the single weekends; the biggest climb from the line, first Grand Prix to last, among the cars that end the season in the front half.'], ALONE, RULER,
   SAME] })
 
-export const dominantWins = method({ id: 'dominant-wins', area: 'Car', card: 'Did the best car win?', at: at('dominant-cars'), parts: () => [
+export const dominantWins = method({ id: 'dominant-wins', area: 'History', card: 'Did the best car win?', at: '/history/dominant-cars', parts: () => [
   ['The map', 'To the right: more clear road to the second best car. Upwards: a larger share of the season’s Grands Prix won.'],
   ['Cars like it usually win', 'The average share of races won by the 15 best cars of other seasons with the closest lead.'],
   ['Breakdowns', 'Starts of the car that ended because something on it broke.'], ['Title', 'Whether the drivers’ champion drove the best car for most of the season.'], ALONE, RULER,

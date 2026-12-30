@@ -1,6 +1,5 @@
 @layer components {
 /* History directories: drivers and constructors with career figures; same table, type and motion as the standings */
-.history-nav { position: relative; justify-self: start; border: 1px solid var(--line); background: var(--surface); }
 .dir-table th .sort { display: inline-flex; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit;
   letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .dir-table :is(th, td):nth-child(3) { text-align: left; }

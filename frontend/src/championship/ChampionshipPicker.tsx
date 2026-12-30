@@ -18,7 +18,7 @@ function dockHost(): HTMLElement {
 function Sheet({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   useLeave(box, 'pop')
-  return <div ref={box} className="dock-sheet p-1.5 inset-x-3 bottom-[calc(70px_+_env(safe-area-inset-bottom))] gap-0.5 overflow-y-auto rounded-2xl border border-line fixed max-h-[min(62vh,520px)] [overscroll-behavior:contain] grid grid-cols-2 [background:var(--glass),var(--canvas)] shadow-(--card-shadow) animate-[dock-sheet-in_200ms_cubic-bezier(.2,.8,.2,1)] [&&]:motion-reduce:animate-none" id={id} role="group" aria-label={label}>{children}</div>
+  return <div ref={box} className="dock-sheet p-1.5 inset-x-3 bottom-[calc(70px_+_var(--phone-bar)_+_env(safe-area-inset-bottom))] gap-0.5 overflow-y-auto rounded-2xl border border-line fixed max-h-[min(62vh,520px)] [overscroll-behavior:contain] grid grid-cols-2 [background:var(--glass),var(--canvas)] shadow-(--card-shadow) animate-[dock-sheet-in_200ms_cubic-bezier(.2,.8,.2,1)] [&&]:motion-reduce:animate-none" id={id} role="group" aria-label={label}>{children}</div>
 }
 
 /** A picker docked at the bottom of a phone screen: a pill with the current choice that opens the choices as a sheet. */

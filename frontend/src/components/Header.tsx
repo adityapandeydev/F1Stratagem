@@ -1,7 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router'
-import { useSelectionPill } from './useSelectionPill'
-import { sections } from '../routes'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router'
+import { useDefaultSeason } from '../championship/defaultSeason'
+import { PhoneBar } from '../nav/PhoneBar'
+import { TabBar } from '../nav/TabBar'
+import { tabOf, visited, type TabId } from '../nav/places'
+import { usePhone } from '../ui/phone'
 import { ThemeSwitch } from './ThemeSwitch'
 import { SignatureMark, Wordmark } from '../brand/SignatureMark'
 import { AccountDialog } from '../account/AccountDialog'
@@ -9,7 +12,6 @@ import { closeAccount, initials, openAccount, useAccount, useAccountDialog } fro
 import { AccountMenu } from '../account/AccountMenu'
 import { tip } from '../ui/tip'
 
-/** A section pointed at is about to be opened. A failed fetch is told by the page itself, once it is opened. */
 const ahead = (load: () => Promise<unknown>) => { load().catch(() => {}) }
 
 const searching = () => import('../search/Search')
@@ -35,9 +37,17 @@ function SearchButton() {
   </>
 }
 
+/** The tab of the page that is open, noted for the way back. Whether a season is the one under way is known once the calendar is in:
+ *  until then the tab before stays. */
+function useTab(): TabId | null {
+  const { pathname, search } = useLocation(), season = /^\/history\/seasons\/\d/.test(pathname), running = useDefaultSeason(season)
+  const last = useRef<TabId | null>(null), tab = season && running == null ? last.current : tabOf(pathname, running), known = !season || running != null
+  useEffect(() => { last.current = tab; if (tab && known) visited(tab, pathname, search) }, [tab, known, pathname, search])
+  return tab
+}
+
 export function Header() {
-  const { pathname } = useLocation()
-  const { group, pill } = useSelectionPill<HTMLElement>(pathname)
+  const tab = useTab(), phone = usePhone()
   const account = useAccount()
   const dialog = useAccountDialog()
   // signed in, the account button opens the account panel under it and closes it again
@@ -48,14 +58,7 @@ export function Header() {
         <SignatureMark className="brand-mark" />
         <Wordmark />
       </Link>
-      <nav ref={group} className="tabs" aria-label="Main navigation">
-        <span aria-hidden="true" ref={pill} className="navigation-pill" />
-        {sections.map(s => (
-          <NavLink key={s.path} to={s.path} end={s.path === '/'} onPointerEnter={() => ahead(s.load)} onFocus={() => ahead(s.load)}>
-            <span className="tab-label">{s.label}</span>
-          </NavLink>
-        ))}
-      </nav>
+      {phone ? <PhoneBar active={tab}/> : <TabBar active={tab}/>}
       <div className="tools relative">
         <SearchButton />
         <ThemeSwitch />

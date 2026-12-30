@@ -159,7 +159,7 @@ function Builder({ rules, list, savedId, initial, initialStatus }: { rules: Rule
 
   return <>
     <header className="champ-heading">
-      <div><p className="eyebrow"><Link to="/calendar">Calendar</Link> · build your own{savedId ? ` · ${status === 'published' ? 'published' : 'draft'}` : ''}{dirty && savedId ? ' · unsaved changes' : ''}</p>
+      <div><p className="eyebrow"><Link to="/community#card=co-fans">Community</Link> · build your own{savedId ? ` · ${status === 'published' ? 'published' : 'draft'}` : ''}{dirty && savedId ? ' · unsaved changes' : ''}</p>
         <h1 id="builder-title">Build a season</h1></div>
       <div className="gap-4 grid justify-items-end [&&]:upto-1080:justify-items-start">
         <Steps step={step} filled={plan.slots.length > 0} whole={plan.slots.length >= plan.races} go={b.go}/>

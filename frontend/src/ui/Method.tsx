@@ -31,7 +31,7 @@ export function Method<C extends object>({ m, c = {}, lead, notes = [] }: { m?: 
     <NotesTools/>
     {open && <Pop at={open === '?' ? q : x} close={() => setOpen(null)} title={open === '?' ? 'How this is measured' : 'Special cases here'} eyebrow={m?.card}
       link={open === '?' && m ? `/methods#${m.id}` : undefined}>
-      {open === '?' ? m!.parts(c).map(([label, text]) => <p key={label} className="mb-2 last:mb-0"><b className="text-ink font-[650]">{label}.</b> {text}</p>)
+      {open === '?' ? m!.parts(c).map(([label, text], i) => <p key={i} className="mb-2 last:mb-0"><b className="text-ink font-[650]">{label}.</b> {text}</p>)
         : shown.map(([t, text]) => <div key={t} className="py-3 border-t border-line first:border-t-0 first:pt-0 last:pb-0"><b className="block mb-0.5 text-ink font-[650]">{t}</b>{text}</div>)}
     </Pop>}
   </div>

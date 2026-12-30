@@ -19,59 +19,76 @@ import { HeadToHead, RaceHeadToHead, type Side } from './HeadToHead'
 import { AllTime, AllTimeSwitches, useAllTime, useCareerList } from './AllTime'
 import { fieldPicture } from './pictures'
 import { sheet } from '../share/sheet'
+import { drawnView, readyView } from '../analysis/views'
 
 const rtPodium = 'mt-2 gap-4 grid grid-cols-[1fr_1.14fr_1fr] items-end [&&]:upto-1000:grid-cols-[1fr]'
 
 /** The first season with lap data, so with ratings. */
 const FIRST = 2018
-/** Driver ratings of a season: the season itself or one Grand Prix. /ratings is the newest season, /ratings/all-time the rating of
- *  whole careers. */
+export { readyView }
+
+/** The pages beside the seasons. */
+const PAGES = { 'all-time': 'All time', 'best-drives': 'Best drives' } as const
+type Beside = keyof typeof PAGES
+/** Driver ratings of a season: the season itself or one Grand Prix. /ratings is the newest season, /ratings/latest its latest race,
+ *  /ratings/all-time the rating of whole careers, /ratings/best-drives the best races of every season. */
 export function RatingsPage() {
   const { season: asked, round } = useParams()
-  const seasons = useApi(seasonsList, []), career = asked === 'all-time', last = useRef<number | null>(null)
+  const seasons = useApi(seasonsList, []), beside = asked && asked in PAGES ? asked as Beside : null, last = useRef<number | null>(null)
   if (seasons.status === 'loading') return <main className="championship ratings"><Frames of="ratings"/></main>
   const latest = seasons.status === 'ok' ? Math.max(...seasons.data.seasons.map(s => s.season)) : new Date().getFullYear()
   const n = Number(asked)
   // an address from before the seasons: /ratings/7 was round 7 of 2026
   if (asked && n > 0 && n < 100) return <Navigate replace to={`/ratings/2026/${n}`}/>
-  // all time keeps the season the reader came from in the pickers
-  const year = career ? last.current ?? latest : asked ? n : latest
-  if (!career) last.current = year
-  return <SeasonPage year={year} career={career} round={!career && round ? Number(round) : null} years={Array.from({ length: latest - FIRST + 1 }, (_, i) => latest - i)}/>
+  if (asked === 'latest') return <LatestRace year={latest}/>
+  // the pages beside the seasons keep the season the reader came from in the pickers
+  const year = beside ? last.current ?? latest : asked ? n : latest
+  if (!beside) last.current = year
+  return <SeasonPage year={year} beside={beside} round={!beside && round ? Number(round) : null} years={Array.from({ length: latest - FIRST + 1 }, (_, i) => latest - i)}/>
 }
 
-function SeasonPage({ year, career, round: r, years }: { year: number; career: boolean; round: number | null; years: number[] }) {
+/** The latest rated race has its own address. */
+function LatestRace({ year }: { year: number }) {
+  const season = useApi(signal => getJson<RatingsSeasonResponse>(`/api/v1/ratings/${year}`, signal), [year])
+  if (season.status === 'loading') return <main className="championship ratings"><Frames of="ratings"/></main>
+  const race = season.status === 'ok' ? season.data.races.at(-1) : undefined
+  return <Navigate replace to={race ? `/ratings/${year}/${race.round}` : '/ratings'}/>
+}
+
+function SeasonPage({ year, beside, round: r, years }: { year: number; beside: Beside | null; round: number | null; years: number[] }) {
+  const career = beside === 'all-time', best = beside === 'best-drives'
   const navigate = useNavigate(), all = useAllTime(career), list = useCareerList()
   const season = useApi(signal => getJson<RatingsSeasonResponse>(`/api/v1/ratings/${year}`, signal), [year])
   const here = season.status === 'ok' && season.data.season === year
   const races = here ? season.data.races : []
   // what is on the page stays until the season asked for has arrived
-  const view = useRef<'all-time' | { data: RatingsSeasonResponse; round: number | null } | null>(null)
-  if (career) view.current = 'all-time'
+  const view = useRef<Beside | { data: RatingsSeasonResponse; round: number | null } | null>(null)
+  if (beside) view.current = beside
   else if (here) view.current = { data: season.data, round: r }
   const on = view.current
   const options = [{ id: 'season', label: `Season ${year}` }, ...[...races].reverse().map(x => ({ id: String(x.round), label: x.name, short: `R${x.round}` }))]
   const shown = r ? races.find(x => x.round === r) : null
-  useTitle(career ? 'All time' : shown ? `${shortName(shown.name)} ${year}` : String(year), 'Ratings')
+  useTitle(beside ? PAGES[beside] : shown ? `${shortName(shown.name)} ${year}` : String(year), 'Ratings')
+  const other = (id: Beside) => <Link to={`/ratings/${id}`} onPointerEnter={id === 'best-drives' ? () => { readyView(id).catch(() => {}) } : undefined} aria-current={beside === id ? 'page' : undefined} className={`px-3 py-2 min-h-10 rounded-xl border flex items-center text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ${beside === id ? 'bg-ink text-canvas border-transparent' : 'bg-surface text-ink border-line hover:bg-surface-hover'}`}>{PAGES[id]}</Link>
   return <main className="championship ratings" aria-labelledby="ratings-title">
     <header className="champ-heading">
-      <div><p className="eyebrow">{career ? `All time · 1950 to ${all.status === 'ok' && all.data ? `the ${all.data.race} ${all.data.season}` : 'today'}` : <>{year} · {shown ? `round ${shown.round} · ${shown.name}` : !here && season.status !== 'error' ? 'season' : `${races.length} Grands Prix rated${races.length ? ' · after the ' + races[races.length - 1].name : ''}`}</>}</p>
-        <h1 id="ratings-title">Ratings</h1>
-        <p className={`mt-2 ${career ? 'max-w-[500px]' : 'max-w-[640px]'} text-muted text-[15px] leading-[1.5]`}>{career ? 'One rating for a whole career, from every race since 1950. 1500 is the average driver on the grid, once settled in.'
+      <div><p className="eyebrow">{best ? `Every season since ${FIRST}` : career ? `All time · 1950 to ${all.status === 'ok' && all.data ? `the ${all.data.race} ${all.data.season}` : 'today'}` : <>{year} · {shown ? `round ${shown.round} · ${shown.name}` : !here && season.status !== 'error' ? 'season' : `${races.length} Grands Prix rated${races.length ? ' · after the ' + races[races.length - 1].name : ''}`}</>}</p>
+        <h1 id="ratings-title">{best ? 'Best drives' : 'Ratings'}</h1>
+        <p className={`mt-2 ${career ? 'max-w-[500px]' : 'max-w-[640px]'} text-muted text-[15px] leading-[1.5]`}>{best ? 'The best rated race of every season, and what made it one.' : career ? 'One rating for a whole career, from every race since 1950. 1500 is the average driver on the grid, once settled in.'
           : 'What each driver did with the car they had, out of 10. The line is an average drive in that car: blades above it are better, below it worse.'}</p></div>
-      <div className="champ-actions analysis-pickers gap-2 flex flex-wrap items-center justify-end relative z-3 [&&]:upto-1080:justify-start">
+      <div className={`champ-actions analysis-pickers gap-2 flex flex-wrap items-center justify-end relative z-3 [&&]:upto-1080:justify-start ${career ? '' : 'min-[1081px]:flex-nowrap min-[1081px]:flex-none'}`}>
         {career && all.status === 'ok' && all.data && <AllTimeSwitches data={all.data} list={list}/>}
-        <Link to="/ratings/all-time" aria-current={career ? 'page' : undefined} className={`px-3 py-2 min-h-10 rounded-xl border flex items-center text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ${career ? 'bg-ink text-canvas border-transparent' : 'bg-surface text-ink border-line hover:bg-surface-hover'}`}>All time</Link>
-        <ChampionshipPicker docked={false} label="Season" caption={String(year)} value={career ? undefined : String(year)}
+        {other('all-time')}{other('best-drives')}
+        <ChampionshipPicker docked={false} label="Season" caption={String(year)} value={beside ? undefined : String(year)}
           options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={y => navigate(`/ratings/${y}`)}/>
-        <ChampionshipPicker docked={false} label="Grand Prix" caption={shown ? shown.name : 'Whole season'} value={career ? undefined : r ? String(r) : 'season'}
+        <ChampionshipPicker docked={false} label="Grand Prix" caption={shown ? shown.name : 'Whole season'} value={beside ? undefined : r ? String(r) : 'season'}
           options={options} onChange={k => navigate(k === 'season' ? `/ratings/${year}` : `/ratings/${year}/${k}`)}/>
       </div>
     </header>
     {!on && season.status === 'loading' ? <Frames of="ratings"/>
-      : !career && season.status === 'error' ? season.error.status === 404 ? <Card><Empty>{season.error.message}</Empty></Card> : <ErrorState message="The ratings could not be loaded." retry={() => location.reload()}/>
-      : on && <Hold id={on === 'all-time' ? on : `${on.data.season}/${on.round ?? 'season'}`}>
-        {on === 'all-time' ? <AllTime state={all} list={list}/> : on.round ? <RaceRatings round={on.round} season={on.data}/> : <SeasonRatings data={on.data}/>}</Hold>}
+      : !beside && season.status === 'error' ? season.error.status === 404 ? <Card><Empty>{season.error.message}</Empty></Card> : <ErrorState message="The ratings could not be loaded." retry={() => location.reload()}/>
+      : on && <Hold id={typeof on === 'string' ? on : `${on.data.season}/${on.round ?? 'season'}`}>
+        {on === 'all-time' ? <AllTime state={all} list={list}/> : on === 'best-drives' ? drawnView(on)?.({ year, races: [] }) : on.round ? <RaceRatings round={on.round} season={on.data}/> : <SeasonRatings data={on.data}/>}</Hold>}
   </main>
 }
 
@@ -140,7 +157,7 @@ function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
     </Card>
     {detail.status === 'ok' ? <>
       <div id="drives" className="scroll-mt-20 min-w-0"><SeasonDrives driver={sel.driver} team={sel.team.name} year={data.season} others={shown.map(d => d.driver)} choose={id => setPicked({ id, round: null })} drives={mine} round={round} race={data.races.find(x => x.round === round)} pick={r => setPicked({ id: sel.driver.id, round: r })} line={line} places={places} method={ratingsDrive}/></div>
-      <HeadToHead sides={sides} races={data.races} year={data.season} line={line}/>
+      <div id="head-to-head" className="min-w-0"><HeadToHead sides={sides} races={data.races} year={data.season} line={line}/></div>
     </> : detail.status === 'loading' ? <Frames of="drive"/> : null}
   </>
 }

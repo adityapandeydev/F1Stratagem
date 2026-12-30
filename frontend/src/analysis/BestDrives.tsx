@@ -35,7 +35,7 @@ function line(d: RatingDrive) {
     f.lost_likely - f.lost > 1 && `${times(f.pressed_laps, 'lap', 'laps')} with a car right behind`].filter(Boolean).join(', ')
 }
 
-/** Analysis → Drivers → Best drives. */
+/** Ratings → Best drives. */
 export function BestDrivesView() {
   const [search, setSearch] = useSearchParams()
   const state = useApi(signal => getJson<RatingsDrives>('/api/v1/ratings/drives', signal), [])

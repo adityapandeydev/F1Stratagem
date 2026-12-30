@@ -97,6 +97,8 @@
   --dialog: #13151c;
   --dialog-line: rgb(255 255 255 / 14%);
   --backdrop: #030409bf;
+  /* the site's menu (nav/): its panel, the page behind it, the ground of its drawings */
+  --nav-panel: linear-gradient(180deg, #181b23, #0e1016); --nav-dim: rgb(5 6 10 / 72%); --nav-shadow: 0 60px 120px -20px #000, inset 0 1px 0 #ffffff1c; --nav-well: #0a0c11;
   --error: #ffb4c0;
   --status-provisional: #ffd60a; --status-swept: #9fb0ff;
   --glow-1: #5c6eff31; --glow-2: #ff375f18; --glow-3: #2de2c609;
@@ -139,6 +141,7 @@
   --dialog: #ffffff;
   --dialog-line: rgb(17 19 24 / 12%);
   --backdrop: rgb(17 19 24 / 40%);
+  --nav-panel: linear-gradient(180deg, #ffffff, #fbfbfd); --nav-dim: rgb(238 239 243 / 78%); --nav-shadow: 0 50px 100px -30px rgb(17 19 24 / 38%), inset 0 1px 0 #ffffff; --nav-well: #f1f2f6;
   --error: #b3261e;
   --status-provisional: #9a6b00; --status-swept: #3d47c9;
   --glow-1: #5c6eff14; --glow-2: #ff375f0c; --glow-3: #2de2c608;
@@ -176,7 +179,7 @@ button:enabled, a { cursor: pointer; }
   display: flex;
   align-items: center;
 }
-.masthead { min-height: 56px; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.masthead { position: relative; z-index: 20; min-height: 56px; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .brand { gap: 12px; flex-shrink: 0; }
 .brand-mark { width: 36px; height: 36px; flex-shrink: 0; overflow: visible; }
 .wordmark { display: inline-flex; align-items: center; gap: .6em; font-size: 14px; line-height: 1; white-space: nowrap; color: var(--sig-ink); }
@@ -248,10 +251,14 @@ th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
   .tools { margin-left: auto; }
   .masthead::after { content: ""; order: 2; flex-basis: 100%; margin-top: -14px; }
 }
+/* a phone has its tabs in a bar at the bottom (nav/PhoneBar): what sits down there moves above it */
+:root { --phone-bar: 0px; }
+@media (max-width: 700px) {
+  :root { --phone-bar: 72px; }
+  .page { padding-bottom: calc(24px + var(--phone-bar) + env(safe-area-inset-bottom)); }
+}
 @media (max-width: 620px) {
   .masthead { gap: 12px; }
-  .tabs { width: 100%; scrollbar-width: none; }
-  .tabs > * { padding: 8px 12px; font-size: 13px; }
   .brand-mark { width: 32px; height: 32px; }
   .brand .wordmark { font-size: 12.5px; }
   .avatar { width: 36px; height: 36px; }

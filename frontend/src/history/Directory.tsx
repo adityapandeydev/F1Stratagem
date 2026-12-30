@@ -11,7 +11,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import type { DirectoryEntry, HistoryDirectory } from '../api/types/history-directory'
 import { EngineReliability } from './EngineReliability'
 import { Careers, CareersKey, careersTable, type Kind } from './Careers'
-import { HistoryNav } from './HistoryNav'
+import { HistoryNav } from '../nav/ViewNav'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
 import { Method } from '../ui/Method'
@@ -117,10 +117,10 @@ export function Directory({ kind }: { kind: Kind }) {
         {label}{sort.key === key && <i className="not-italic" aria-hidden="true">{sort.desc ? '↓' : '↑'}</i>}</button></th>
   const current = data?.current_season
   return <main className="seasons gap-[clamp(22px,2vw,32px)] grid" aria-labelledby="dir-title">
-    <HistoryNav/>
-    <header className="-mt-1.5">
+    <header>
       <div><p className="eyebrow">History · 1950 to today</p><h1 className="text-[clamp(44px,5.4vw,86px)] font-[760] tracking-[-.045em] leading-[.95] bg-transparent bg-none text-ink" id="dir-title">{title}</h1></div>
     </header>
+    <HistoryNav at={kind}/>
     {/* a driver's whole row is the link: the name's link is stretched over it */}
     {state.status === 'loading' ? <Loading shape="lanes" rows={14}/>
       : state.status === 'error' ? <ErrorState message={`The ${kind} could not be loaded.`} retry={() => location.reload()}/>

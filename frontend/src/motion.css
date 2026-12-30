@@ -29,6 +29,11 @@ html { scrollbar-gutter: stable; }
 @keyframes request-sweep { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
 @media (prefers-reduced-motion: reduce) { .request-line i { animation: none; width: 100%; opacity: .6; } }
 
+/* the site's menu (nav/): the panel, its content when the tab changes, and the sheet of a phone */
+@keyframes nav-in { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes nav-content { from { opacity: 0; transform: translateX(var(--from, 0)); } }
+@keyframes nav-sheet { from { transform: translateY(60%); opacity: 0; } }
+
 /* the footer sits at the bottom of the window on short pages */
 .page { min-height: 100dvh; display: flex; flex-direction: column; }
 .page > .route-stage { margin-bottom: 32px; }

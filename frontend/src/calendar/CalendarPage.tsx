@@ -48,7 +48,7 @@ export function CalendarPage() {
       </div>
       <div className="champ-actions gap-2 flex flex-wrap items-center justify-end relative z-3 [&&]:upto-1080:justify-start">
         {year != null && cal.status === 'ok' && cal.data && <AddToCalendar year={cal.data.season} buttonClass="px-4 py-3 rounded-xl border border-line inline-flex items-center bg-surface text-ink no-underline text-[14.5px] font-semibold hover:border-muted gap-2 cursor-pointer"/>}
-        <Link className="px-4 py-3 rounded-xl border border-line inline-flex items-center bg-surface text-ink no-underline text-[14.5px] font-semibold hover:border-muted" to="/community">Fan calendars</Link>
+        <Link className="px-4 py-3 rounded-xl border border-line inline-flex items-center bg-surface text-ink no-underline text-[14.5px] font-semibold hover:border-muted" to="/community#card=co-fans">Fan calendars</Link>
         <Link className="px-4 py-3 rounded-xl border border-transparent inline-flex items-center bg-transparent bg-(image:--tab-ink) text-tab-ink-text no-underline text-[14.5px] font-semibold shadow-(--tab-ink-shadow)" to="/calendar/build">Build your own</Link>
       </div>
     </header>

@@ -40,7 +40,7 @@
 .leader-margins .chip { animation: standing-enter 300ms ease-out 120ms both; }
 @keyframes leader-enter { from { opacity: 0; transform: translateX(-12px); filter: blur(5px); } }
 /* Phones: pickers of a page scrolled past its heading dock in a bar at the bottom; each opens its choices as a sheet. */
-#picker-dock { position: fixed; z-index: 12; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 8px; pointer-events: none; }
+#picker-dock { position: fixed; z-index: 12; left: 12px; right: 12px; bottom: calc(14px + var(--phone-bar) + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 8px; pointer-events: none; }
 #picker-dock:empty { display: none; }
 @keyframes dock-pill-in { from { opacity: 0; transform: translateY(16px); } }
 @keyframes dock-sheet-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
