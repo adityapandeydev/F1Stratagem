@@ -45,6 +45,7 @@ const DRAWN = {
   'dominant-cars': <><path d="M0 6.300H66M0 38.300H66" stroke="#c8374a" strokeWidth="2.500"/><Car x={14} y={15} c={ORANGE} k={.75}/><Car x={18} y={29} c={RED} k={.75}/><Car x={52} y={22} c={SKY}/><L d="M31 22H36" c={INK} w={1.5} opacity=".7"/></>,
   rookies: <><path d="M5 41C20 37 30 28 61 26V12C36 14 20 24 5 28Z" fill={INK} opacity=".12"/><L d="M5 34C18 32 24 22 61 19" c={INK}/><L d="M5 27C20 16 36 12 61 10" c={ORANGE}/></>,
   'best-drives': <path d="M33 6l5 11 12 1.300-9 8 2.600 12L33 32l-10.600 6.300 2.600-12-9-8L28 17z" fill={GOLD}/>,
+  records: <><path d="M5 41V34H18V24H33V14H48V6H61V41Z" fill={GOLD} opacity=".16"/><L d="M5 34H18" c={TEAL}/><L d="M18 34V24H33" c={RED}/><L d="M33 24V14H48" c={ORANGE}/><L d="M48 14V6H61" c={GOLD}/><circle cx="18" cy="24" r="2.400" fill={INK}/><circle cx="33" cy="14" r="2.400" fill={INK}/><circle cx="48" cy="6" r="2.400" fill={INK}/></>,
   cup: <><path d="M22 8h22v10a11 11 0 0 1-22 0z" fill={GOLD}/><L d="M22 11h-6c0 7 3 9 7 10M44 11h6c0 7-3 9-7 10" c={GOLD} w={2.2}/><path d="M31 28h4v6h6v4H25v-4h6z" fill={GOLD}/></>,
   championship: [[GOLD, 40, TEAL], [GREY, 31, BLUE], ['#c98a55', 26, '#8fd8c8']].map(([c, w, fill], i) => <g key={i}><text x="11" y={14.5 + i * 11.5} fontSize="10" textAnchor="middle" fontWeight="600" fill={c as string}>{i + 1}</text><R x={18} y={7 + i * 11.5} width={w} height={7} r={2} fill={fill as string}/></g>),
   races: [ORANGE, BLUE, TEAL, RED, BLUE, TEAL].map((c, i) => <R key={i} x={7 + i % 3 * 18} y={7 + (i > 2 ? 16 : 0)} width={16} height={14} r={3} fill={c} opacity=".8"/>),

@@ -9,6 +9,7 @@ flowchart LR
     rules["Scoring rules by season<br/>penalties"] --> standings
     results --> stats["Statistics after every event"]
     standings --> stats
+    stats --> records["Records and who held them"]
     results --> groups["Tables by engine and nation"]
     engines["Engine of every car"] --> groups
     results --> h2h["Teammate head-to-heads"]
@@ -87,6 +88,43 @@ are their latest row at or before it.
 | Averages | Classified finishes; grid slots without pit-lane starts; qualifying positions; places gained |
 
 Constructors, engines and nations are counted over every car of theirs.
+
+## Records
+
+Every record of the drivers, constructors, engines and nations: who holds it, everybody who held it before and from which race, the
+twenty best today, and who is next (job `records.all`, `services/analysis/src/history/records.rs`). The records are counted from the
+statistics above, so a record and a career figure cannot differ, and they are worked out again after every race.
+
+```mermaid
+flowchart LR
+    stats["Statistics after every event"] --> follow["Every career,<br/>race by race"]
+    list["List of records:<br/>what is counted, and how"] --> follow
+    follow --> held["Holders, places,<br/>who is next"]
+    settled["Settled differences<br/>with F1DB"] --> again["The drivers' records<br/>counted again"]
+    stats --> again
+    again --> same{"Same holder<br/>and figure?"}
+    held --> same
+    same -- "no" --> mark["The record says so"]
+```
+
+One record is one line of the list: a count (wins, poles, points ...) and a rule.
+
+| Rule | Counts |
+|---|---|
+| Most | Over the career, or within one season, at one circuit, or with one team |
+| In a row | At every race of the championship; a race missed ends the run, as in the official records |
+| Youngest and oldest | The age on the day of the race; a title is dated to the last race of its season |
+| Fewest starts | The starts needed for a number of wins, podiums or poles |
+| Without a win | Only those who have none so far, so the record can go back to an earlier holder |
+| Longest | From the first to the last, or the starts between one and the next |
+
+- **Taking a record.** A record is taken by beating it. Whoever only equals it stands behind the one who got there first; in the same
+  race the better place decides.
+- **One constructor.** A chassis is one constructor whatever engine it had: the source names early cars with their engine
+  (Lotus-Climax), and the records join them.
+- **Next.** The races missing are worked out from the rate of the last 24 starts, about one season, so that it is the present form that counts.
+- **Second source.** The drivers' records are counted once more with every settled difference between our results and F1DB put in.
+  Where that gives another holder or figure, the record carries a mark.
 
 ## Teammate head-to-heads
 

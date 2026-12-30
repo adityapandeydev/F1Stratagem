@@ -50,6 +50,8 @@ export const router = createBrowserRouter([
         page('/history/nations', load.directory, m => <m.Directory key="nations" kind="nations"/>),
         page('/history/circuits', load.circuits, m => <m.CircuitsIndex/>),
         page('/history/circuits/:circuit', load.circuits, m => <m.CircuitPage/>),
+        ...(['drivers', 'constructors', 'engines', 'nations'] as const).map(kind => page(`/history/records/${kind}`, load.records, m => <m.RecordsPage key={kind} kind={kind}/>)),
+        { path: '/history/records', element: <Navigate replace to="/history/records/drivers"/> },
         compareView('/history/:view'),
         page('/calendar', load.calendar, m => <m.CalendarPage/>),
         page('/calendar/build/:id?', load.builder, m => <NoShare><m.BuilderPage/></NoShare>),

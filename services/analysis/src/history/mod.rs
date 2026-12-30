@@ -4,6 +4,7 @@
 pub mod circuits;
 mod corrections;
 pub mod groups;
+pub mod records;
 pub mod reliability;
 pub mod results;
 pub mod results_check;

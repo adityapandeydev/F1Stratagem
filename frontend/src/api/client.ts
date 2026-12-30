@@ -55,6 +55,8 @@ import type { FastestDrivers } from './types/fastest-drivers'
 import type { RatingsAllTime } from './types/ratings-all-time'
 import type { Rookies } from './types/rookies'
 import type { DriverStarts } from './types/driver-starts'
+import type { Records } from './types/records'
+import type { Record as RecordDetail } from './types/record'
 import type { ChampionDriver } from './types/champion-driver'
 import type { DriverCompare } from './types/driver-compare'
 
@@ -215,6 +217,9 @@ export const api = {
     getJson<ChampionDriver>(`/api/v1/champions/drivers/${encodeURIComponent(id)}${q({ session, basis })}`, signal),
   // every Grand Prix a driver started
   driverStarts: (id: string, signal?: AbortSignal) => getJson<DriverStarts>(`/api/v1/history/drivers/${encodeURIComponent(id)}/starts`, signal),
+  // the records since 1950, and one of them with the careers behind it
+  records: (kind: string, signal?: AbortSignal) => getJson<Records>(`/api/v1/records/${kind}`, signal),
+  record: (kind: string, id: string, signal?: AbortSignal) => getJson<RecordDetail>(`/api/v1/records/${kind}/${id}`, signal),
   driverCompare: (a: string, aSeason: number, b: string, bSeason: number, signal?: AbortSignal) =>
     getJson<DriverCompare>(`/api/v1/driver-compare${q({ a, a_season: String(aSeason), b, b_season: String(bSeason) })}`, signal),
 }

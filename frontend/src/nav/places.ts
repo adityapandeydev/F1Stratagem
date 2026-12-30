@@ -56,6 +56,12 @@ export const historyGroups: Group[] = [
     { id: 'circuits', label: 'Circuits', line: 'Every track, and who won there', say: 'Every circuit with its map, its layouts and its races.', to: '/history/circuits', drawing: 'circuits', load: load.circuits },
   ] },
   { label: 'Compare', places: placesOf('Compare') },
+  { label: 'Records', places: [
+    { id: 'record-drivers', label: 'Drivers', line: 'Who holds what, and who is next', say: 'Every record of the drivers, and who held it when.', to: '/history/records/drivers', drawing: 'records', load: load.records },
+    { id: 'record-constructors', label: 'Constructors', line: 'The records of the teams', say: 'Every record of the teams, and who held it when.', to: '/history/records/constructors', drawing: 'records', load: load.records },
+    { id: 'record-engines', label: 'Engines', line: 'The records of the engine makers', say: 'Every record of the engine makers, and who held it when.', to: '/history/records/engines', drawing: 'records', load: load.records },
+    { id: 'record-nations', label: 'Nations', line: 'The records by flag', say: 'Every record of the nations, and who held it when.', to: '/history/records/nations', drawing: 'records', load: load.records },
+  ] },
 ]
 
 /** What a tab's menu holds. The weekend is one page and has none. */
@@ -112,7 +118,7 @@ export function placeOf(pathname: string): string | null {
   const [, a, b, c] = pathname.split('/')
   if (a === 'analysis') return c ?? 'race-pace'
   if (a === 'ratings') return b === 'all-time' || b === 'best-drives' ? b : c ? 'race-ratings' : 'season-ratings'
-  if (a === 'history') return b ?? 'seasons'
+  if (a === 'history') return b === 'records' ? `record-${c ?? 'drivers'}` : b ?? 'seasons'
   if (a === 'season') return 'races'
   if (a === 'calendar') return b === 'build' ? 'build' : 'calendar'
   if (a === 'community') return b === 'calendars' ? 'fan-calendars' : null

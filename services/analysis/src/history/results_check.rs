@@ -12,7 +12,7 @@ use super::results::{EventTable, Row};
 use crate::pipeline::DataVersions;
 use crate::table::Table;
 
-const SETTLED: &str = include_str!("../../../../packages/f1data/src/f1data/config/history/result-differences.csv");
+pub(super) const SETTLED: &str = include_str!("../../../../packages/f1data/src/f1data/config/history/result-differences.csv");
 const SECOND: &str = "external/f1db/tables/race_results.parquet";
 
 const CIRCUIT: usize = 1;

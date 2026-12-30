@@ -17,6 +17,7 @@ const PART: Record<string, Part> = {
   'ratings-all-time': { x: 380, y: 70, w: 700 }, 'ratings-best-drives': { x: 380, y: 78, w: 600 },
   'history-seasons': { y: 80, w: 640 }, 'history-drivers': { y: 70, w: 700 }, 'history-constructors': { y: 88, w: 700 }, 'history-engines': { y: 70, w: 700 }, 'history-nations': { y: 70, w: 700 }, 'history-circuits': { y: 70, w: 540 },
   'history-champions': { n: 1, y: 78, w: 640 }, 'history-dominant-cars': { y: 80, w: 640 }, 'history-rookies': { n: 1, x: 40, y: 200, w: 640 },
+  'history-record-drivers': { n: 1, y: 100, w: 700, wait: 2600 }, 'history-record-constructors': { n: 1, y: 100, w: 700, wait: 2600 }, 'history-record-engines': { n: 1, y: 100, w: 700, wait: 2600 }, 'history-record-nations': { n: 1, y: 100, w: 700, wait: 2600 },
   'community-fan-calendars': { on: '#co-fans', w: 560 }, 'community-car-updates': { on: '#co-updates', w: 600 },
 }
 const WIDTH = 720, HEIGHT = 576, WINDOW = { width: 1180, height: 3700 }, PORT = 9388

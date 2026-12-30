@@ -10,6 +10,7 @@ export const load = {
   seasons: () => import('../seasons/SeasonsIndex'),
   directory: () => import('../history/Directory'),
   circuits: () => import('../history/Circuits'),
+  records: () => import('../records/RecordsPage'),
   community: () => import('../community/CommunityPage'),
   garage: () => import('../garage/GaragePage'),
   builder: () => import('../calendar/BuilderPage'),

@@ -121,6 +121,30 @@ func (s *Store) Routes(mux *http.ServeMux, wrap web.Wrap) {
 		}
 		return s.DriverStarts(r.Context(), id)
 	})
+	recordKind := func(r *http.Request) (string, error) {
+		kind := r.PathValue("kind")
+		if _, ok := recordKinds[kind]; !ok {
+			return "", notFound("no records of %s", kind)
+		}
+		return kind, nil
+	}
+	route("GET /api/v1/records/{kind}", func(r *http.Request) (any, error) {
+		kind, err := recordKind(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.Records(r.Context(), kind)
+	})
+	route("GET /api/v1/records/{kind}/{record}", func(r *http.Request) (any, error) {
+		kind, err := recordKind(r)
+		if err != nil {
+			return nil, err
+		}
+		if !idRe.MatchString(r.PathValue("record")) {
+			return nil, invalidParam("record", "record must be a record id like wins")
+		}
+		return s.Record(r.Context(), kind, r.PathValue("record"))
+	})
 	for path, read := range map[string]func(context.Context, string, string) (GarageSide, error){"drivers": s.GarageDriver, "constructors": s.GarageTeam} {
 		route("GET /api/v1/garage/"+path+"/{id}", func(r *http.Request) (any, error) {
 			id, circuit := r.PathValue("id"), r.URL.Query().Get("circuit")

@@ -1,0 +1,525 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "Record": {
+      "additionalProperties": false,
+      "properties": {
+        "equal": {
+          "items": {
+            "$ref": "#/$defs/RecordPerson"
+          },
+          "type": "array"
+        },
+        "group": {
+          "type": "string"
+        },
+        "holder": {
+          "$ref": "#/$defs/RecordPlace"
+        },
+        "id": {
+          "type": "string"
+        },
+        "lowest": {
+          "type": "boolean"
+        },
+        "reigns": {
+          "items": {
+            "$ref": "#/$defs/RecordReign"
+          },
+          "type": "array"
+        },
+        "second": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordSecond"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "since": {
+          "$ref": "#/$defs/Event"
+        },
+        "title": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "equal",
+        "group",
+        "holder",
+        "id",
+        "lowest",
+        "reigns",
+        "second",
+        "since",
+        "title",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "RecordCareer": {
+      "additionalProperties": false,
+      "properties": {
+        "all": {
+          "type": "integer"
+        },
+        "person": {
+          "$ref": "#/$defs/RecordPerson"
+        },
+        "starts": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "all",
+        "person",
+        "starts"
+      ],
+      "type": "object"
+    },
+    "RecordFirst": {
+      "additionalProperties": false,
+      "properties": {
+        "ages": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "oldest": {
+          "$ref": "#/$defs/RecordPlace"
+        },
+        "title": {
+          "type": "string"
+        },
+        "youngest": {
+          "$ref": "#/$defs/RecordPlace"
+        }
+      },
+      "required": [
+        "ages",
+        "id",
+        "oldest",
+        "title",
+        "youngest"
+      ],
+      "type": "object"
+    },
+    "RecordNews": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordSecond"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "event": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Event"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "holder": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordPerson"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "missing": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "person": {
+          "$ref": "#/$defs/RecordPerson"
+        },
+        "record": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/RecordValue"
+        },
+        "what": {
+          "type": "string"
+        },
+        "with": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordWith"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "before",
+        "event",
+        "holder",
+        "missing",
+        "person",
+        "record",
+        "title",
+        "unit",
+        "value",
+        "what",
+        "with"
+      ],
+      "type": "object"
+    },
+    "RecordPerson": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "racing": {
+          "type": "boolean"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "racing",
+        "season",
+        "team"
+      ],
+      "type": "object"
+    },
+    "RecordPlace": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Event"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "person": {
+          "$ref": "#/$defs/RecordPerson"
+        },
+        "place": {
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/RecordValue"
+        },
+        "with": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordWith"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "from",
+        "person",
+        "place",
+        "value",
+        "with"
+      ],
+      "type": "object"
+    },
+    "RecordQuickest": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "careers": {
+          "items": {
+            "$ref": "#/$defs/RecordCareer"
+          },
+          "type": "array"
+        },
+        "counted": {
+          "type": "string"
+        },
+        "marks": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "best",
+        "careers",
+        "counted",
+        "marks"
+      ],
+      "type": "object"
+    },
+    "RecordReign": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "number"
+        },
+        "from": {
+          "$ref": "#/$defs/Event"
+        },
+        "person": {
+          "$ref": "#/$defs/RecordPerson"
+        },
+        "steps": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Event"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/RecordValue"
+        }
+      },
+      "required": [
+        "at",
+        "from",
+        "person",
+        "steps",
+        "to",
+        "value"
+      ],
+      "type": "object"
+    },
+    "RecordSecond": {
+      "additionalProperties": false,
+      "properties": {
+        "person": {
+          "$ref": "#/$defs/RecordPerson"
+        },
+        "value": {
+          "$ref": "#/$defs/RecordValue"
+        }
+      },
+      "required": [
+        "person",
+        "value"
+      ],
+      "type": "object"
+    },
+    "RecordValue": {
+      "additionalProperties": false,
+      "properties": {
+        "days": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "value": {
+          "type": "number"
+        },
+        "years": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "days",
+        "value",
+        "years"
+      ],
+      "type": "object"
+    },
+    "RecordWith": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "races": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "races"
+      ],
+      "type": "object"
+    },
+    "RecordsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "$ref": "#/$defs/Event"
+        },
+        "firsts": {
+          "items": {
+            "$ref": "#/$defs/RecordFirst"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "news": {
+          "items": {
+            "$ref": "#/$defs/RecordNews"
+          },
+          "type": "array"
+        },
+        "quickest": {
+          "items": {
+            "$ref": "#/$defs/RecordQuickest"
+          },
+          "type": "array"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/Record"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "firsts",
+        "kind",
+        "news",
+        "quickest",
+        "records"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/RecordsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "records"
+}

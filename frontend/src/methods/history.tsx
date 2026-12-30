@@ -90,3 +90,30 @@ export const myGarage = method({ id: 'my-garage', area: 'History', card: 'My gar
   ['Next race', 'Every Grand Prix on the same circuit, whatever the race was called and whichever layout was driven. A team counts each race once, a podium for each of its cars, and shows the place of its best car.'],
   ['Wins and titles', 'Of the whole career, or of the team since it first raced under this name. Teams have had a championship since 1958.'],
   ['Marks', 'Switched on, every row about your driver or your team carries a wash of their colour. It changes no figure and no order.']] })
+
+export const recordSkyline = method({ id: 'records', area: 'History', card: 'One record through the years', at: '/history/records/drivers', parts: () => [
+  ['Who holds it', 'A record is taken by beating it. Someone who only equals it stands behind the one who got there first; in the same race the better place decides.'],
+  ['The careers', 'Each filled shape is the career of someone who held the record, race by race, in the colour of the team they won most with. The thin lines are the others.'],
+  ['Counting', 'Every Grand Prix of the championship since 1950, the Indianapolis 500 of 1950 to 1960 among them. Starts are counted as the official records count them; sprints have a record of their own and add only their points.'],
+  ['Points', 'As they were scored at the time, with the dropped results of older seasons counted.'],
+  ['In a row', 'At every race of the championship: a race missed ends a run.'],
+  ['Without a win', 'Belongs to those who have none so far. A first win takes a driver out, and the record goes back to the next one.'],
+  ['Racing', 'Started a race of the latest season.']] })
+
+export const recordAges = method({ id: 'records-ages', area: 'History', card: 'Youngest and oldest', at: '/history/records/drivers', parts: () => [
+  ['The age', 'From the date of birth to the day of the race. A title is dated to the last race of its season, also when it was decided earlier.'],
+  ['The dots', 'Every driver who did it, at the age of the first time. The oldest named here is the oldest at a first time; the oldest ever to do it has a record of their own among the tiles.'],
+  ['Pole', 'The driver who started from the first place on the grid.']] })
+
+export const recordQuickest = method({ id: 'records-quickest', area: 'History', card: 'Fewest starts', at: '/history/records/drivers', parts: () => [
+  ['The thick line', 'For every number, the career that got there in the fewest starts. Its colour changes where another career was quicker to the next number.'],
+  ['The thin lines', 'Those careers in full, and the ones with the highest totals.'],
+  ['Points', 'Finishes in the points, not points: a win has been worth between 8 and 25, so points of different years cannot be laid side by side.'],
+  ['Teams, engines and nations', 'Counted in races with at least one car, and every car adds: two podiums in one race count twice.']] })
+
+export const recordWall = method({ id: 'records-all', area: 'History', card: 'Every record', at: '/history/records/drivers', parts: () => [
+  ['When they change', 'All records are worked out again after every race, from the same results as the rest of the site.'],
+  ['The second source', "The drivers' records are worked out a second time with the results of another source. Where the holder or the figure is not the same, the tile carries a “!”."],
+  ['The shape', 'How the record rose, from its first holder to today, in the colours of its holders.'],
+  ['One season, one circuit', 'The season so far counts too. A circuit is the place, whatever the race was called; layouts are not told apart.'],
+  ['Next one close', 'The record that would fall first if the drivers behind its holder go on as in their last 24 starts.']] })

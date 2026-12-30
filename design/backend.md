@@ -156,6 +156,8 @@ GET /history/{drivers | constructors | engines | nations | circuits | points-sys
 GET /search/index
 GET /garage/{drivers | constructors}/{id}?circuit=
 GET /history/drivers/{driver}/starts
+GET /records/{drivers | constructors | engines | nations}     every record, and the careers drawn beside them
+GET /records/{kind}/{record}                               one record: its holders, its places, who is next
 GET /history/circuits/{circuit}          GET /history/circuits/{circuit}/leaderboard
 GET /circuits/{circuit}/map              GET /circuits/{circuit}/rain
 GET /circuits/{circuit}/races            GET /seasons/{season}/rounds/{round}/stakes

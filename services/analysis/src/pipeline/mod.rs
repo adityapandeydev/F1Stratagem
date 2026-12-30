@@ -71,6 +71,8 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(StandingsNotes::new()),
         Box::new(GroupStandings::new()),
         Box::new(Stats::new()),
+        // after results.race and stats.event: reads their exact outputs by fingerprint
+        Box::new(crate::history::records::Records),
         Box::new(crate::history::reliability::Reliability::new()),
         Box::new(crate::history::circuits::CircuitFacts::new()),
         Box::new(crate::history::teammates_h2h::TeammateH2H::new()),
