@@ -11,5 +11,6 @@ export const load = {
   directory: () => import('../history/Directory'),
   circuits: () => import('../history/Circuits'),
   community: () => import('../community/CommunityPage'),
+  garage: () => import('../garage/GaragePage'),
   builder: () => import('../calendar/BuilderPage'),
 }

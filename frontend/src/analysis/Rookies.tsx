@@ -235,7 +235,7 @@ function Grid({ d, era, sign }: { d: Rookies; era: From; sign: string }) {
       <thead><tr><th className="border-0 p-0 w-40 upto-1100:w-28"><span className="sr-only">Rookie</span></th>{races.map(i => <th key={i} className={head}>{i}</th>)}
         {['First 5', 'After', 'Season'].map(x => <th key={x} className={`${head} w-14 upto-1100:w-11`}>{x}</th>)}</tr></thead>
       <tbody>{rows.map(r => { const gaps = new Map(r.gaps.map(x => [x.number, x]))
-        return <tr key={r.driver.id}>
+        return <tr key={r.driver.id} data-driver={r.driver.id}>
           <td className="tint [&&]:p-0 [&&&]:h-8 [&&&]:w-40 upto-1100:[&&&]:w-28 [&&]:bg-transparent" style={colour(r.team.name, r.season)}><Name r={r}/></td>
           {races.map(i => { const x = gaps.get(i), here = i > r.starts_before && i <= r.last
             return x && !x.left_out ? <td key={i} className={`fl-num v-heat${x.pct > 0 ? ' worse' : ''} [&&&]:h-8 [&&&]:text-[11px] upto-1100:[&&&]:text-[9px]`} style={heat(x.pct, full)} {...tip(gapTip(x, r.driver.name, sign))}>{sg(x.pct, 1).replace('0.', '.')}</td>
@@ -244,7 +244,7 @@ function Grid({ d, era, sign }: { d: Rookies; era: From; sign: string }) {
         </tr> })}</tbody>
     </table>
     <ul className="hidden upto-760:block">{rows.map(r => { const gaps = new Map(r.gaps.map(x => [x.number, x]))
-      return <li key={r.driver.id} className="tint py-2 border-t border-t-line" style={colour(r.team.name, r.season)}>
+      return <li key={r.driver.id} data-driver={r.driver.id} className="tint py-2 border-t border-t-line" style={colour(r.team.name, r.season)}>
         <div className="flex items-center justify-between"><Name r={r}/><b className="text-[13px] tabular-nums">{r.figure ? `${sg(r.figure.pct)} ${sign}` : '–'}</b></div>
         <div className="mt-2 gap-0.5 grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>{races.map(i => { const x = gaps.get(i), here = i > r.starts_before && i <= r.last
           return x && !x.left_out ? <i key={i} {...tip(gapTip(x, r.driver.name, sign))} style={heat(x.pct, full)} className={`h-3.5 rounded-[3px] ${x.pct > 0 ? 'bg-[color-mix(in_srgb,var(--worse)_calc(8%_+_var(--h)*46%),var(--surface-2))]' : 'bg-[color-mix(in_srgb,var(--better)_calc(8%_+_var(--h)*46%),var(--surface-2))]'}`}/>
@@ -282,7 +282,7 @@ function Lists({ d, sign }: { d: Rookies; sign: string }) {
         <h3 className={h3}>Quickest over the season<small className={h3Small}>the bar is the range it could really be</small></h3>
         {axis(a, sign)}
         {quick.map(r => { const f = r.figure
-          return <div key={r.driver.id} className={line} style={colour(r.team.name, r.season)} {...tip({ who: r.driver.name, side: `${r.season} · ${f.counted} sessions`, big: `${sg(f.pct)} ${sign}`, say: 'against an average driver', range: { at: f.pct, lo: f.pct - f.range, hi: f.pct + f.range }, foot: `80 % range: ${sg(f.pct - f.range)} to ${sg(f.pct + f.range)} ${sign}` })}><Name r={r}/>
+          return <div key={r.driver.id} data-driver={r.driver.id} className={line} style={colour(r.team.name, r.season)} {...tip({ who: r.driver.name, side: `${r.season} · ${f.counted} sessions`, big: `${sg(f.pct)} ${sign}`, say: 'against an average driver', range: { at: f.pct, lo: f.pct - f.range, hi: f.pct + f.range }, foot: `80 % range: ${sg(f.pct - f.range)} to ${sg(f.pct + f.range)} ${sign}` })}><Name r={r}/>
             <span className="relative h-5">{zero(a)}<i className="top-2 absolute h-1 rounded-[2px] bg-(color:--series) opacity-40" style={{ left: `${a(f.pct - f.range)}%`, width: `${a(f.pct + f.range) - a(f.pct - f.range)}%` }}/>
               <i className="top-[50%] absolute size-2.5 rounded-circle bg-(color:--series) [translate:-50%_-50%]" style={{ left: `${a(f.pct)}%` }}/></span><b className="text-right">{sg(f.pct)}</b></div> })}
         {placed.length > shown && <button type="button" className={button} aria-expanded={all} onClick={() => setAll(!all)}>{all ? `Only the first ${shown} ↑` : `The other ${placed.length - shown} rookies ↓`}</button>}
@@ -291,7 +291,7 @@ function Lists({ d, sign }: { d: Rookies; sign: string }) {
         <h3 className={h3}>Most gained after five races<small className={h3Small}>○ first five races, ● the rest of the season</small></h3>
         {gained.length ? axis(b, `Gain, ${sign}`) : <Empty>No rookie's gain is larger than its range.</Empty>}
         {gained.map(r => { const f = r.figure
-          return <div key={r.driver.id} className={line} style={colour(r.team.name, r.season)} {...tip({ who: r.driver.name, side: String(r.season), steps: [[`${sg(f.first)} ${sign}`, 'first five races'], [`${sg(f.rest)} ${sign}`, 'after']] })}><Name r={r}/>
+          return <div key={r.driver.id} data-driver={r.driver.id} className={line} style={colour(r.team.name, r.season)} {...tip({ who: r.driver.name, side: String(r.season), steps: [[`${sg(f.first)} ${sign}`, 'first five races'], [`${sg(f.rest)} ${sign}`, 'after']] })}><Name r={r}/>
             <span className="relative h-5">{zero(b)}<i className="top-2 absolute h-1 rounded-[2px] bg-better opacity-40" style={{ left: `${b(f.rest)}%`, width: `${b(f.first) - b(f.rest)}%` }}/>
               <i className="top-[50%] absolute size-2.5 rounded-circle border-2 border-muted bg-canvas [translate:-50%_-50%]" style={{ left: `${b(f.first)}%` }}/>
               <i className="top-[50%] absolute size-2.5 rounded-circle bg-(color:--series) [translate:-50%_-50%]" style={{ left: `${b(f.rest)}%` }}/></span><b className="text-right">{(f.first - f.rest).toFixed(2)}</b></div> })}

@@ -74,6 +74,9 @@ export function colour(team: string | undefined, year: number, step = 0): CSSPro
 /** The same for an engine maker. */
 export const engineTint = (name: string) => ({ '--team-dark': engineColour(name, 'dark'), '--team-light': engineColour(name, 'light') }) as CSSProperties
 
+/** Whom a row is about, for the marks of My garage (garage/Marks). */
+export const about = (division: Division, id: string) => division === 'Drivers' || division === 'Teammates' ? { 'data-driver': id } : division === 'Constructors' ? { 'data-team': id } : {}
+
 /** Each entry's place among the entries of its team (in standings order), for its shade of the team colour. */
 export function teammateSteps(entries: Entry[]): Map<string, number> {
   const seen = new Map<string, number>()

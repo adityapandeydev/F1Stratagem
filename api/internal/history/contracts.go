@@ -26,5 +26,6 @@ var Contracts = map[string]any{
 	"event-qualifying":      QualifyingResponse{},
 	"driver":                DriverResponse{},
 	"driver-starts":         DriverStartsResponse{},
+	"garage-side":           GarageSide{},
 	"constructor":           ConstructorResponse{},
 }

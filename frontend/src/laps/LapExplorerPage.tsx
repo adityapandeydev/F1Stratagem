@@ -102,6 +102,15 @@ export function LapExplorerPage() {
   }
   // a session: the same drivers with their quickest lap of it
   const sessions = (d?.sessions ?? []).filter(x => d!.laps.some(l => l.session === x.session)), shown = [...new Set(laps.map(l => l.info.session))]
+  // a link can name a driver: their lap beside the quickest of the others
+  const asked = search.get('driver')
+  useEffect(() => {
+    if (!d || !asked) return
+    const own = d.drivers.find(x => x.driver.id === asked)?.driver.number, first = own && defaultLap(d.laps, own, [])
+    const rival = first && d.traces.map(t => t.id).find(id => { const l = d.laps.find(x => x.id === id); return l && l.number !== own && l.session === d.laps.find(x => x.id === first)!.session })
+    set({ driver: null, ...(first ? { l: [first, rival].filter(Boolean).join(',') } : {}) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d, asked])
   const pickSession = (session: string) => {
     if (!d) return
     const next: string[] = []

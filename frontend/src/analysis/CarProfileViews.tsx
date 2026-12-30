@@ -72,7 +72,7 @@ export function SectionLeadersRow({ d, year, map, mapLoading }: { d: EventCorner
       </div>)}</dl>
       <p className="eyebrow cpx-sub">Sections won</p>
       <ol className="cpx-won gap-0.5 grid" onMouseLeave={() => setFocus('')}>{winners.map(({ x, idx }) =>
-        <li key={x.driver.number} className={`px-2 gap-2 rounded-lg grid grid-cols-[minmax(130px,170px)_1fr_28px] items-center min-h-8 [transition:opacity_.25s,background_.2s] [outline:none] hover:bg-surface-hover [&.dim]:opacity-35 [&&]:upto-600:grid-cols-[minmax(96px,120px)_1fr_24px] focus-visible:bg-surface-hover ${focus && focus !== x.driver.number ? 'dim' : ''}`} onMouseEnter={() => setFocus(x.driver.number)}
+        <li key={x.driver.number} data-driver={x.driver.id} className={`px-2 gap-2 rounded-lg grid grid-cols-[minmax(130px,170px)_1fr_28px] items-center min-h-8 [transition:opacity_.25s,background_.2s] [outline:none] hover:bg-surface-hover [&.dim]:opacity-35 [&&]:upto-600:grid-cols-[minmax(96px,120px)_1fr_24px] focus-visible:bg-surface-hover ${focus && focus !== x.driver.number ? 'dim' : ''}`} onMouseEnter={() => setFocus(x.driver.number)}
           onFocus={() => setFocus(x.driver.number)} onBlur={() => setFocus('')} tabIndex={0}>
           <span className="pace-team tint" style={colour(x.driver.team.name, year, steps.get(x.driver.number))}><i/>{x.driver.code}<small>{teamDisplayName(x.driver.team.name, year)}</small></span>
           <span className="gap-0.75 flex flex-wrap">{idx.map(i => <i key={i} className={'size-3.5 rounded-sm cp-k-' + d.sections[i].kind} {...tip(`${sectionName(d.sections[i])} · ${KIND_SHORT[d.sections[i].kind]}`)}/>)}</span>
@@ -124,7 +124,7 @@ export function KindTable({ d, year }: { d: EventCorners; year: number }) {
         {kinds.map(k => head(k, <><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</>, 'cpx-kcol'))}{head('total', 'Total lost')}</tr></thead>
       <tbody>{rows.map((x, i) => {
         const team = teamDisplayName(x.driver.team.name, year)
-        return <tr key={x.driver.number} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
+        return <tr key={x.driver.number} data-driver={x.driver.id} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
           <td className="fl-num pit-n">{i + 1}</td>
           <td><span className="pace-team tint" style={colour(x.driver.team.name, year, who === 'Teams' ? 0 : steps.get(x.driver.number))}><i/>
             {who === 'Teams' ? team : x.driver.code}<small>{who === 'Teams' ? x.driver.code : team}</small></span></td>
@@ -157,7 +157,7 @@ export function CornerMatrix({ d, year, open }: { d: EventCorners; year: number;
     <thead><tr><th>Driver</th>{turns.map(t => <th key={t.turn}>
       <button type="button" className="cp-sort hover:text-ink" onClick={() => open(t.turn)} {...tip(`Open turn ${t.turn}`)}>T{t.turn}</button>
       <small className={'tracking-normal normal-case font-[650] block text-[9.5px] cpx-kind-' + t.kind}>{KIND_SHORT[t.kind]}</small></th>)}</tr></thead>
-    <tbody>{rows.map(({ x, k }) => <tr key={x.driver.number}>
+    <tbody>{rows.map(({ x, k }) => <tr key={x.driver.number} data-driver={x.driver.id}>
       <td><span className="pace-team tint" style={colour(x.driver.team.name, year, steps.get(x.driver.number))}><i/>{x.driver.code}</span></td>
       {turns.map(t => {
         const v = t.speeds[k]

@@ -73,7 +73,7 @@ export function CircuitLeaderboard({ circuit, seasons }: { circuit: string; seas
           {cols.map(c => <th key={c.key} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined}>
             <button type="button" className={'sort hover:text-ink [&.on]:text-ink' + (sort.key === c.key ? ' on' : '')} {...tip(c.title && { who: c.label, text: c.title })} onClick={() => by(c.key)}>
               {c.label}{sort.key === c.key && <i className="not-italic" aria-hidden="true">{sort.desc ? '↓' : '↑'}</i>}</button></th>)}</tr></thead>
-        <tbody>{(all ? rows : rows.slice(0, PAGE)).map((r, i) => <tr key={r.id} className={'standing-row' + (r.current ? '' : ' past') + (kind === 'constructor' ? ' tint' : '')}
+        <tbody>{(all ? rows : rows.slice(0, PAGE)).map((r, i) => <tr key={r.id} {...{ [kind === 'driver' ? 'data-driver' : 'data-team']: r.id }} className={'standing-row' + (r.current ? '' : ' past') + (kind === 'constructor' ? ' tint' : '')}
           style={{ ...(kind === 'constructor' ? colour(r.name, r.last_season) : {}), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
           <td className="[.past>&]:text-ink-45 [.past:hover>&]:text-ink">{i + 1}</td>
           <th className="px-2 py-0 h-12.5 [.past>&]:text-ink-45 [.past:hover>&]:text-ink" scope="row"><div className="gap-2 flex items-center font-[650]">{kind === 'constructor' && <i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>}{kind === 'constructor' ? teamDisplayName(r.name, r.last_season) : r.name}

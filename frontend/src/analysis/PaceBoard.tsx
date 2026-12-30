@@ -34,7 +34,7 @@ function Ranking({ rows, unit, year }: { rows: BoardRow[]; unit: Unit; year: num
   const most = Math.max(...rows.map(r => Math.max(r.value ?? 0, r.range?.[1] ?? 0)), .5), under = rows.some(r => r.under)
   return <ol className="gap-x-2.5 grid" style={{ gridTemplateColumns: `20px minmax(0,max-content) minmax(40px,1fr) max-content${under ? ' max-content' : ''}` }}>{rows.map((r, i) => {
     const name = teamDisplayName(r.name, year)
-    return <li key={r.id} className={`tint h-[35px] col-span-full grid grid-cols-subgrid items-center text-[13.5px] animate-[standing-enter_.45s_calc(var(--i)_*_35ms)_both] ${r.faint ? 'opacity-60' : ''}`} style={{ ...colour(r.name, year), '--i': i } as CSSProperties}>
+    return <li key={r.id} data-team={r.id} className={`tint h-[35px] col-span-full grid grid-cols-subgrid items-center text-[13.5px] animate-[standing-enter_.45s_calc(var(--i)_*_35ms)_both] ${r.faint ? 'opacity-60' : ''}`} style={{ ...colour(r.name, year), '--i': i } as CSSProperties}>
       <span className="text-muted text-[12.5px] font-light text-right">{i + 1}</span>
       <span className="pace-team pr-2 min-w-0 [&&]:font-[680]"><i className="flex-none"/><span className="truncate">{name}</span></span>
       <span className="relative h-3.5 rounded-[5px] bg-surface" {...(r.value == null ? tip({ who: name, why: r.why ?? 'No figure for this team.' }) : tip({ who: name, side: r.under, big: r.value === 0 ? 'Fastest' : fmtGap(r.value, unit), say: r.value === 0 ? 'the quickest team' : 'to the quickest team',
@@ -133,8 +133,8 @@ export function PaceBoard({ rows, events, unit, year, codes, selected, shows, he
       <span className={`${label} [&&]:font-normal whitespace-nowrap`}>fastest in</span></div>
     <ol className="pb-1 col-span-full row-start-2 grid grid-cols-subgrid">{rows.map((r, i) => {
       const count = events.filter((_, e) => fastest(e, r.id)).length, name = teamDisplayName(r.name, year)
-      return <li key={r.id} className={`tint h-11 upto-1280:h-9.5 col-span-full grid grid-cols-subgrid items-center text-[13.5px] animate-[standing-enter_.45s_calc(var(--i)_*_35ms)_both] ${r.faint ? 'opacity-60' : ''}`} style={{ ...colour(r.name, year), '--i': i } as CSSProperties}>
-        <span className={`pace-team ${stuck} h-full min-w-0 [&&]:font-[680]`}><i className="flex-none"/><span className="truncate">{name}</span></span>
+      return <li key={r.id} data-team={r.id} data-cells className={`tint h-11 upto-1280:h-9.5 col-span-full grid grid-cols-subgrid items-center text-[13.5px] animate-[standing-enter_.45s_calc(var(--i)_*_35ms)_both] ${r.faint ? 'opacity-60' : ''}`} style={{ ...colour(r.name, year), '--i': i } as CSSProperties}>
+        <span data-pin className={`pace-team ${stuck} h-full min-w-0 [&&]:font-[680]`}><i className="flex-none"/><span className="truncate">{name}</span></span>
         {events.map((e, k) => {
           const row = find(e, r.id), v = cellValue(row, unit), d = own ? against(row, unit) : v, best = fastest(k, r.id), where = shortName(e.event.name)
           const cell = 'h-9 upto-1280:h-8 rounded-lg grid place-items-center'

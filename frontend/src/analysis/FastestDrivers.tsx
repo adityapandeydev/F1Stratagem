@@ -66,7 +66,7 @@ export function FastestCard({ state, kind, setKind, picked, canCompare, onPick }
       const row = `${TEAM_TONE} ${cols} w-full rounded-lg text-left text-[14px] hover:bg-surface-hover upto-640:text-[13px] ${r.driver.id === picked[0] ? MARK.a : r.driver.id === picked[1] ? MARK.b : ''}`
       const say: TipParts = { who: r.driver.name, side: years(r.first, r.last), big: `${steps(r.steps)} steps`, say: 'ahead of the average driver of their time', range: { at: r.steps, lo: r.steps_lo, hi: r.steps_hi },
         foot: `80 % range: ${steps(r.steps_lo)} to ${steps(r.steps_hi)} steps · place ${r.rank_lo === r.rank_hi ? r.rank_lo : `${r.rank_lo} to ${r.rank_hi}`} · ${r.comparisons} comparisons` }
-      return <li key={r.driver.id} className={`border-t border-line first:border-t-0 ${all ? '' : 'upto-640:nth-[n+13]:hidden'}`}>
+      return <li key={r.driver.id} data-driver={r.driver.id} className={`border-t border-line first:border-t-0 ${all ? '' : 'upto-640:nth-[n+13]:hidden'}`}>
         {can ? <button type="button" className={`${row} cursor-pointer`} style={colour(r.last_team.name, r.last_season)} {...tip({ ...say, go: 'compare them above' })} onClick={() => onPick(r.driver.id, r.first, r.last)}>{cells}</button>
           : <div className={row} style={colour(r.last_team.name, r.last_season)} {...tip({ ...say, foot: `${say.foot} · raced before the teammate graph begins in 1996` })}>{cells}</div>}</li>
     })}</ol>

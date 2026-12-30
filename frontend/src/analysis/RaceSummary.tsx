@@ -107,7 +107,7 @@ function StartPanel({ d, year }: { d: EventRaceSummary; year: number }) {
   const most = Math.max(1, ...d.start.map(s => Math.abs(s.gained)))
   return <section className={panel}><Heading title="The start" say="places won and lost on lap 1"/>
     {!d.start.length ? <Empty>Nobody won or lost a place.</Empty> : <ol>{d.start.map(s => { const won = s.gained > 0
-      return <li key={s.driver.id} className="gap-2 grid grid-cols-[54px_72px_minmax(0,1fr)_40px] items-center h-8.5 text-[13px] font-[650]">
+      return <li key={s.driver.id} data-driver={s.driver.id} className="gap-2 grid grid-cols-[54px_72px_minmax(0,1fr)_40px] items-center h-8.5 text-[13px] font-[650]">
         <Who d={s.driver} year={year}/><small className="text-[12px] font-medium whitespace-nowrap text-muted tabular-nums">{s.pit_lane ? 'pit lane' : s.grid ?? '–'} → {s.lap1}</small>
         <span className="relative self-stretch" style={{ '--series': `var(--${won ? 'better' : 'worse'})` } as CSSProperties}><i className="absolute inset-y-0 left-1/2 border-l-[1.5px] border-quiet opacity-75"/>
           <span className={`${won ? barRight : barLeft} h-2.75`} style={{ [won ? 'left' : 'right']: '50%', width: `${Math.abs(s.gained) / most * 48}%` }}/></span>
@@ -121,7 +121,7 @@ function OutPanel({ d, year, laps }: { d: EventRaceSummary; year: number; laps: 
   return <section className={panel}><Heading title="Out of the race" say={stopped ? `${stopped} of ${d.starters}` : undefined}/>
     {!d.out.length ? <Empty>Every starter finished.</Empty> : <><ol>{d.out.map(r => { const done = r.laps ?? 0
       const where = r.cause_group === 'dns' ? 'did not start' : r.cause_group === 'dsq' ? 'disqualified' : `lap ${Math.min(done + 1, laps)}`
-      return <li key={r.driver.id} className="tint py-2 first:pt-0 border-t border-line first:border-t-0 text-[13px]" style={colour(r.driver.team.name, year)}>
+      return <li key={r.driver.id} data-driver={r.driver.id} className="tint py-2 first:pt-0 border-t border-line first:border-t-0 text-[13px]" style={colour(r.driver.team.name, year)}>
         <p className="gap-3 flex items-baseline justify-between"><b><Who d={r.driver} year={year}/></b><span className="text-right">{r.cause && r.cause.toLowerCase() !== where && <b className="mr-1.5 font-[650]">{r.cause}</b>}<span className="text-muted">{where}</span></span></p>
         <div className="relative mt-2 mb-0.5 h-3 rounded-[5px] bg-[repeating-linear-gradient(90deg,var(--line)_0_5px,transparent_5px_10px)]"><i className="absolute inset-y-0 left-0 rounded-[5px] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--series)_28%,transparent),var(--series))]" style={{ width: `${Math.min(1, done / laps) * 100}%` }}/></div></li> })}</ol>
       <p className="mt-2 flex justify-between text-[12px] text-muted"><span>lap 1</span><span>the flag, lap {laps}</span></p></>}

@@ -114,7 +114,7 @@ function GridToFlag({ cars, season }: { cars: Car[]; season: number }) {
       <ol className="ml-(--lines)">{cars.map((c, i) => {
         const r = c.rows[0], best = c.rows.map(x => x.fastest_lap).find(l => l?.time), change = c.place && c.start ? c.start - c.place : null, out = !c.place
         const p = i === 0 ? 0 : c.down ? 1 : c.behind != null ? c.behind / far * (lapped ? .94 : 1) : null
-        return <li key={i} style={colour(r.constructor.name, season)} onPointerEnter={() => setOn(i)} className="tint h-(--row) py-0.5">
+        return <li key={i} data-driver={c.rows.length === 1 ? r.driver.id : undefined} style={colour(r.constructor.name, season)} onPointerEnter={() => setOn(i)} className="tint h-(--row) py-0.5">
           <div className={`${row} h-full rounded-lg transition-colors duration-150 ${on === i ? 'bg-surface-hover' : i < 3 ? 'bg-surface' : 'bg-surface-2'}`}
             {...tip({ who: c.name, side: c.team, rows: [['Started', c.grid === 0 ? 'Pit lane' : c.grid ? ordinal(c.grid) : 'not published'], ['Laps', r.laps ?? '–'], ...(best ? [['Best lap', best.time!] as const] : []), ['Result', c.says]] })}>
             <b className={`text-[14px] tabular-nums ${i < 3 ? 'font-[750]' : 'font-semibold'} ${out ? 'text-muted upto-700:text-[10.5px]' : ''}`}>{c.mark}</b>
@@ -166,7 +166,7 @@ export function QualifyingResult({ season, keyed, link }: At) {
     <Card eyebrow="Qualifying" title="Every driver's times" actions={link}>
       <div className="overflow-auto [scrollbar-width:thin]"><table className="standings-table race-table rows-pill">
         <thead><tr><th>Pos</th><th>Driver</th><th>Team</th>{parts.map(q => <th key={q}>{parts.length === 1 ? 'Time' : q.toUpperCase()}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={r.driver.id + i} className="standing-row tint" style={colour(r.constructor.name, season)}>
+        <tbody>{rows.map((r, i) => <tr key={r.driver.id + i} data-driver={r.driver.id} className="standing-row tint" style={colour(r.constructor.name, season)}>
           <td>{r.position ?? '–'}</td>
           <td><div className="gap-2 flex items-center font-[650]"><i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>{fullName(r.driver)}</div></td>
           <td>{teamDisplayName(r.constructor.name, season)}</td>

@@ -23,7 +23,7 @@ export function StintDots({ stints, compounds, year }: { stints: StintWear[]; co
   const step = hi - lo > .4 ? .1 : hi - lo > .15 ? .05 : .02
   const ticks: number[] = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(3))
   return <div className="ty-dots">
-    <ol>{drivers.map(({ d, own, vs }) => <li key={d.id} className="tint gap-3 border-t border-t-[color-mix(in_srgb,var(--line)_50%,transparent)] grid grid-cols-[minmax(110px,160px)_minmax(0,1fr)_80px] items-center min-h-7.5 [&&]:upto-700:grid-cols-[56px_minmax(0,1fr)_62px]" style={colour(d.team.name, year)}>
+    <ol>{drivers.map(({ d, own, vs }) => <li key={d.id} data-driver={d.id} className="tint gap-3 border-t border-t-[color-mix(in_srgb,var(--line)_50%,transparent)] grid grid-cols-[minmax(110px,160px)_minmax(0,1fr)_80px] items-center min-h-7.5 [&&]:upto-700:grid-cols-[56px_minmax(0,1fr)_62px]" style={colour(d.team.name, year)}>
       <span className="pace-team"><i className="bg-(color:--series)"/>{d.code}<small className="upto-700:hidden">{teamDisplayName(d.team.name, year)}</small></span>
       <span className="relative h-6.5">
         {ticks.map(t => <i key={t} className={'inset-y-0 absolute w-px bg-line opacity-50 [&.zero]:bg-muted [&.zero]:opacity-80' + (Math.abs(t) < 1e-9 ? ' zero' : '')} style={{ left: `${x(t)}%` }}/>)}

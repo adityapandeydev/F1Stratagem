@@ -30,7 +30,7 @@ export function StintChart({ drivers, ev, year }: { drivers: Driver[]; ev: Event
     <ol data-least="760" className="gap-1 grid">{drivers.map((d, i) => {
       const st = stintsOf(d), out = cause.get(d.code), last = d.laps.at(-1)?.lap ?? 0
       const why = out && { who: d.code, side: out.cause_group === 'dsq' ? 'disqualified' : 'retired', big: `Lap ${Math.min(last + 1, laps)}`, say: out.cause ?? undefined }
-      return <li key={d.id} className="tint gap-2 grid grid-cols-[34px_minmax(110px,170px)_minmax(0,1fr)_var(--tyres)_56px] items-center text-[13px] [&&]:upto-900:grid-cols-[34px_56px_minmax(0,1fr)_48px]" style={{ ...colour(d.team, year, d.step), '--i': Math.min(i, 20) } as CSSProperties}>
+      return <li key={d.id} data-driver={d.id} data-cells className="tint gap-2 grid grid-cols-[34px_minmax(110px,170px)_minmax(0,1fr)_var(--tyres)_56px] items-center text-[13px] [&&]:upto-900:grid-cols-[34px_56px_minmax(0,1fr)_48px]" style={{ ...colour(d.team, year, d.step), '--i': Math.min(i, 20) } as CSSProperties}>
         <span className="text-muted text-[11px] font-bold" {...tip(why)}>{out ? (out.cause_group === 'dsq' ? 'DSQ' : 'DNF') : 'P' + (d.place ?? i + 1)}</span>
         <span className="pace-team"><i className="bg-(color:--series)"/>{d.code}<small className="upto-900:hidden">{teamDisplayName(d.team, year)}</small></span>
         <span className="rounded-md relative h-5.5 bg-[color-mix(in_srgb,var(--line)_35%,transparent)]">

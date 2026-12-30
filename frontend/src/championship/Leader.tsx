@@ -7,7 +7,7 @@ import { titleLeader } from '../methods/championship'
 import { tip } from '../ui/tip'
 import { Counter } from './Counter'
 import { raceCode, type ComingRace, type Round } from './season'
-import { colour, FAR_AHEAD, fmt, teammateSteps, type Division, type Entry, type Odds } from './standings'
+import { about, colour, FAR_AHEAD, fmt, teammateSteps, type Division, type Entry, type Odds } from './standings'
 
 const grows = 'bg-(color:--series) transition-[width] duration-440 ease-[cubic-bezier(.23,.75,.22,1)] [&&]:motion-reduce:transition-none'
 const gp = (name: string) => name.replace(/Grand Prix$/, 'GP')
@@ -54,7 +54,7 @@ export function Leader({ entries, rounds, coming, division, year, loading, odds,
           : odds?.length ? odds.filter(o => o !== far && o.percent >= .5 && !alive.slice(0, ROWS).some(a => a.e.id === o.id)).map(o => `${o.label} ${o.text} %`).join(' · ') : 'No title forecast published.'}</p>
       </Part></div>
       {alive.length > 1 && <Part title="Who can still win it" note={<>dashed: {fmt(leader.points)} · pale: points left</>}>
-        <ul className="grid">{alive.slice(0, ROWS).map(({ e, most }) => <li key={e.id} className={`tint gap-2 h-6.5 grid ${far ? 'grid-cols-[84px_1fr_56px]' : 'grid-cols-[84px_1fr_46px]'} items-center text-[13px]`} style={style(e)}
+        <ul className="grid">{alive.slice(0, ROWS).map(({ e, most }) => <li key={e.id} {...about(division, e.id)} className={`tint gap-2 h-6.5 grid ${far ? 'grid-cols-[84px_1fr_56px]' : 'grid-cols-[84px_1fr_46px]'} items-center text-[13px]`} style={style(e)}
           {...tip({ who: e.name, big: fmt(most), say: 'points with everything still to come won' })}>
           <b className="truncate font-[680]">{e.short}</b>
           <span className="relative h-5.5" aria-hidden="true">

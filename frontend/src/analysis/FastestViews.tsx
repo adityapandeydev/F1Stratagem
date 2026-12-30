@@ -102,7 +102,7 @@ export function PartColumns({ data, rows, year }: { data: EventFastestLaps; rows
     const best = list[0] ? time(list[0], p)! : 0
     // the cut: drivers who set a time here but none in the next part (shown after the line)
     const ins = through ? list.filter(r => through.has(r.driver.id)) : list, outs = through ? list.filter(r => !through.has(r.driver.id)) : []
-    const line = (r: Row, k: number, out = false) => <li key={r.driver.id} className={'tint gap-2 grid grid-cols-[20px_1fr_auto] items-center min-h-6 text-[12.5px] [&.out]:opacity-50' + (out ? ' out' : '')} style={colour(r.driver.team.name, year, r.step)}>
+    const line = (r: Row, k: number, out = false) => <li key={r.driver.id} data-driver={r.driver.id} className={'tint gap-2 grid grid-cols-[20px_1fr_auto] items-center min-h-6 text-[12.5px] [&.out]:opacity-50' + (out ? ' out' : '')} style={colour(r.driver.team.name, year, r.step)}>
       <span className="fl-num pit-n">{k + 1}</span><span className="pace-team"><i className="bg-(color:--series)"/>{r.driver.code}</span>
       <span className={'fl-num' + (k === 0 ? ' fl-best' : '')}>{k === 0 ? lapTime(time(r, p)!) : '+' + sec(time(r, p)! - best)}</span></li>
     return <div key={p} className="px-3 pt-3 pb-2 rounded-xl border border-line bg-surface">

@@ -105,7 +105,7 @@ function SectionsCard({ d, year, session }: { d: EventCorners; year: number; ses
     <div className="tg-table-wrap"><table className="tg-table vt cp-sections border-separate w-full [border-spacing:3px]">
       <thead><tr><th className={cpSectionsTh}>Driver</th>{d.sections.map(s => <th className={cpSectionsTh} key={s.index}><i className={'cp-key cp-k-' + s.kind}/>{sectionName(s)}
         <small className="font-medium block text-muted text-[9.5px]">{s.kind === 'straight' ? `${Math.round(s.max_speed)} km/h` : `${Math.round(s.min_speed)} km/h`}</small></th>)}</tr></thead>
-      <tbody>{d.drivers.map(x => <tr key={x.driver.number}>
+      <tbody>{d.drivers.map(x => <tr key={x.driver.number} data-driver={x.driver.id}>
         <td><Driver d={x} year={year}/></td>
         {d.sections.map((_, k) => {
           const v = x.gaps_s[k] ?? 0, best = d.sections[k].best === x.driver.number
@@ -176,7 +176,7 @@ function TurnSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCorn
   return <section className="flex-[0_0_100%] min-w-0" aria-hidden={hidden} inert={hidden}>
     <p className={cpSlideHead}><i className={'cp-key cp-k-' + (t.kind === 'flat' ? 'straight' : t.kind)}/>{KIND_NAMES[t.kind]}
       <span className="ml-auto">Fastest <b className="fl-best">{Math.round(t.best)} km/h</b></span></p>
-    <ol className="cp-rank gap-0.75 grid">{ranked.map(({ o, v }, k) => <li key={o.driver.number} className={`px-1.5 py-0.75 gap-2 rounded-lg grid grid-cols-[22px_minmax(120px,1.3fr)_minmax(50px,1fr)_70px_34px] items-center ${o.driver.number === mark ? 'cp-marked' : ''}`}>
+    <ol className="cp-rank gap-0.75 grid">{ranked.map(({ o, v }, k) => <li key={o.driver.number} data-driver={o.driver.id} className={`px-1.5 py-0.75 gap-2 rounded-lg grid grid-cols-[22px_minmax(120px,1.3fr)_minmax(50px,1fr)_70px_34px] items-center ${o.driver.number === mark ? 'cp-marked' : ''}`}>
       <span className={cpPos}>{k + 1}</span>
       <span className="pace-team tint" style={colour(o.driver.team.name, year)}><i/>{o.driver.code}<small>{teamDisplayName(o.driver.team.name, year)}</small></span>
       <span className="block h-1.5"><i className={cpSpeedbarI} style={{ width: `${8 + (v - slowest) / Math.max(t.best - slowest, 1) * 92}%` }}/></span>
@@ -208,7 +208,7 @@ function BrakeSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCor
     <p className={cpSlideHead}><i className={'cp-key cp-k-' + (t.kind === 'flat' ? 'straight' : t.kind)}/>{KIND_NAMES[t.kind]}
       {ranked.length > 0 && <span className="ml-auto">Latest <b className="fl-best">{Math.round(latest)} m</b></span>}</p>
     {ranked.length === 0 ? <Empty>No braking point: nobody took 30 km/h or more off here, or they were still braking from the turn before.</Empty>
-      : <ol className="cp-rank gap-0.75 grid">{ranked.map(({ o, m, v, apex }, k) => <li key={o.driver.number} className={`px-1.5 py-0.75 gap-2 rounded-lg grid grid-cols-[22px_minmax(110px,1.3fr)_minmax(40px,1fr)_54px_108px_38px] [&&]:upto-560:grid-cols-[22px_minmax(0,1fr)_54px_66px_38px] items-center ${o.driver.number === mark ? 'cp-marked' : ''}`}>
+      : <ol className="cp-rank gap-0.75 grid">{ranked.map(({ o, m, v, apex }, k) => <li key={o.driver.number} data-driver={o.driver.id} className={`px-1.5 py-0.75 gap-2 rounded-lg grid grid-cols-[22px_minmax(110px,1.3fr)_minmax(40px,1fr)_54px_108px_38px] [&&]:upto-560:grid-cols-[22px_minmax(0,1fr)_54px_66px_38px] items-center ${o.driver.number === mark ? 'cp-marked' : ''}`}>
         <span className={cpPos}>{k + 1}</span>
         <span className="pace-team tint" style={colour(o.driver.team.name, year)}><i/>{o.driver.code}<small className="[&&&]:upto-560:hidden">{teamDisplayName(o.driver.team.name, year)}</small></span>
         <span className="block h-1.5 upto-560:hidden"><i className={cpSpeedbarI} style={{ width: `${8 + (earliest - m) / Math.max(earliest - latest, 1) * 92}%` }}/></span>

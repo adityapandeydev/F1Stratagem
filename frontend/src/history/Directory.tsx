@@ -138,7 +138,7 @@ export function Directory({ kind }: { kind: Kind }) {
               {current ? header('current', String(current), `Points in ${current} so far`) : null}</tr></thead>
             <tbody>{rows.slice(0, shown).map((e, i) => {
               const team = kind === 'drivers' ? e.last_team?.name : kind === 'nations' ? undefined : e.name
-              return <tr key={e.id} className={`tint standing-row ${kind === 'drivers' ? 'relative' : ''}`} style={{ ...(kind === 'engines' ? engineTint(e.name) : colour(team, e.last_season)), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
+              return <tr key={e.id} data-driver={kind === 'drivers' ? e.id : undefined} data-team={kind === 'constructors' ? e.id : undefined} className={`tint standing-row ${kind === 'drivers' ? 'relative' : ''}`} style={{ ...(kind === 'engines' ? engineTint(e.name) : colour(team, e.last_season)), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
                 <td>{i + 1}</td>
                 <th className="px-2 py-0 h-12.5" scope="row"><div className="gap-2 flex items-center font-[650]">{kind !== 'nations' && <i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>}{kind === 'constructors' ? teamDisplayName(e.name, e.last_season) : kind === 'drivers' ? <Link to={`/history/drivers/${e.id}`} className="after:absolute after:inset-0 hover:underline underline-offset-3">{e.name}</Link> : e.name}
                   {e.nationality && <span className="nationality px-1.5 py-0.75 rounded-md text-[10px] bg-surface text-muted">{e.nationality}</span>}</div></th>

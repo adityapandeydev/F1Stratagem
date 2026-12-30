@@ -53,7 +53,7 @@ export function CornerRanks({ year }: { year: number }) {
         <h3 className="gap-2 text-[17px] font-bold flex items-center"><i className={'cp-key cp-k-' + c.id}/>{KIND_NAMES[c.id]}</h3>
         <p className="mt-0.5 mb-3 text-[12.5px] text-muted">{c.speed} · {many(c.turns, 'turn')} in {many(c.sessions, 'session')}</p>
         {!c.rows.length ? <Empty>No measured circuit has such corners.</Empty> : <ol className="gap-0.75 grid">{c.rows.map(({ r, s }, i) =>
-          <li key={r.driver?.id ?? (r.team.id || r.team.name)} style={colour(r.team.name, year)} {...tip({ who: name(r), side: many(s.turns, 'turn'), big: i ? `−${s.off_kmh.toFixed(1)} km/h` : 'Best', say: i ? `${s.off_pct.toFixed(2)} % slower than the best` : 'the quickest at the slowest point', foot: many(s.sessions, 'session') })}
+          <li key={r.driver?.id ?? (r.team.id || r.team.name)} data-driver={r.driver?.id} data-team={r.driver ? undefined : r.team.id} style={colour(r.team.name, year)} {...tip({ who: name(r), side: many(s.turns, 'turn'), big: i ? `−${s.off_kmh.toFixed(1)} km/h` : 'Best', say: i ? `${s.off_pct.toFixed(2)} % slower than the best` : 'the quickest at the slowest point', foot: many(s.sessions, 'session') })}
             className={`tint px-3 gap-2 rounded-lg relative overflow-hidden grid grid-cols-[22px_minmax(0,1fr)_auto] items-center h-9 bg-surface-2 text-[13.5px] ${i ? '' : '[box-shadow:inset_0_0_0_2px_var(--fastest)]'}`}>
             <i aria-hidden="true" className="inset-y-0 left-0 absolute bg-(color:--series) opacity-25" style={{ width: `${s.off_kmh / last * 100}%` } as CSSProperties}/>
             <small className="relative text-muted text-[12px] tabular-nums">{i + 1}</small>

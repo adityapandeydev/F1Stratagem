@@ -81,7 +81,7 @@ export function RaceForecast({ day, forecast, shades, season, now, started }: { 
         <b className="col-start-8 row-start-1 text-center text-[11.5px]">OUT</b>
       </div>
       <ol className="relative mt-3 [&&]:list-none">{rows.map(c => { const d = who.get(c.id)!, at = now.get(d.code), best = c.places.indexOf(Math.max(...c.places))
-        return <li key={c.id} className="tint h-16.5 grid gap-x-2 items-center border-b border-line [grid-template-columns:var(--cols)]" style={paint(d, season, shades)}>
+        return <li key={c.id} data-driver={c.id} className="tint h-16.5 grid gap-x-2 items-center border-b border-line [grid-template-columns:var(--cols)]" style={paint(d, season, shades)}>
           {name(c)}{figure(c.win, 'text-[19px] font-light')}{figure(c.podium, 'text-[15px]')}{figure(c.ten, 'text-[15px] text-muted')}
           <div className="col-start-7 self-stretch grid items-end" style={{ gridTemplateColumns: `repeat(${field}, minmax(0,1fr))` }}>{c.places.map((p, k) => { const bright = k + 1 >= c.low && k + 1 <= c.high, h = Math.max(2, p / top * HIGH)
             return <span key={k} className="relative self-stretch" {...tip({ who: d.name, side: `Place ${k + 1}`, big: `${percent(p, 1)} %`, say: bright ? 'one of the places where 8 of 10 races end' : undefined })}>
@@ -92,7 +92,7 @@ export function RaceForecast({ day, forecast, shades, season, now, started }: { 
           <span className="col-start-8 text-center text-muted text-[14px] tabular-nums">{percent(c.out ?? 0)} %</span></li> })}</ol>
     </div></div>
       : <ol className="mt-4 [&&]:list-none">{points.map(c => { const d = who.get(c.id)!
-        return <li key={c.id} className="tint h-13 gap-3 grid grid-cols-[4px_minmax(110px,190px)_minmax(0,1fr)_44px] items-center border-b border-line" style={paint(d, season, shades)} {...tip({ who: d.name, big: c.points!.toFixed(1), say: 'points on average over the simulated races' })}>
+        return <li key={c.id} data-driver={c.id} className="tint h-13 gap-3 grid grid-cols-[4px_minmax(110px,190px)_minmax(0,1fr)_44px] items-center border-b border-line" style={paint(d, season, shades)} {...tip({ who: d.name, big: c.points!.toFixed(1), say: 'points on average over the simulated races' })}>
           {name(c)}<i className="h-5.5 rounded-[6px] bg-(color:--series) transition-[width] duration-440 motion-reduce:transition-none" style={{ width: `${c.points! / points[0].points! * 100}%` }}/><b className="text-right text-[17px] font-light tabular-nums">{c.points!.toFixed(1)}</b></li> })}</ol>}
     <div className="mt-3 gap-x-6 gap-y-2 flex flex-wrap items-baseline justify-between text-muted text-[12.5px]">
       <span className="gap-x-3 flex flex-wrap">{tab === 'Probabilities' ? <><span>Number on a tower: chance in % of that place.</span><span>Bright: where 8 of 10 races end.</span>{now.size > 0 && <span>▲ place right now.</span>}<span>Out: does not finish.</span></> : <span>The points a driver gets on average over all simulated races.</span>}</span>
@@ -159,7 +159,7 @@ export function PoleForecast({ forecast, shades, season, frozen, first }: { fore
           {made.length > 2 && x.slice(1, -1).map(v => <path key={v} d={`M${v} 0V${H}`} className="stroke-white" opacity=".16" vectorEffect="non-scaling-stroke"/>)}</svg>
         {bands.map((b, i) => { const a = edges[i].at(-1)!, z = edges[i + 1].at(-1)!; return z - a > 40 && <span key={b.id} className={`tint absolute right-3 -translate-y-1/2 text-[24px] font-light tabular-nums pointer-events-none ${INK}`} style={{ ...paint(who.get(b.id)!, season, shades), top: (a + z) / 2 }}>{percent(b.win, 1)} %</span> })}</div>
         <div className="relative mt-2 h-4.5 text-muted text-[12px]" aria-hidden="true">{made.map((s, j) => <span key={s.route} className={`absolute whitespace-nowrap ${j === made.length - 1 ? 'text-ink font-bold' : ''} ${j === 0 && made.length > 1 ? '' : j === made.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`} style={{ left: `${made.length > 1 ? j / (made.length - 1) * 100 : 100}%` }}>{s.short}</span>)}</div></div>
-      <ol className="[&&]:list-none">{v.drivers.slice(0, 10).map(c => { const d = who.get(c.id)!; return <li key={c.id} className="tint h-8.5 gap-2 grid grid-cols-[4px_minmax(0,1fr)_auto] items-center text-[13.5px]" style={paint(d, season, shades)}>
+      <ol className="[&&]:list-none">{v.drivers.slice(0, 10).map(c => { const d = who.get(c.id)!; return <li key={c.id} data-driver={c.id} className="tint h-8.5 gap-2 grid grid-cols-[4px_minmax(0,1fr)_auto] items-center text-[13.5px]" style={paint(d, season, shades)}>
         <i className="h-4.5 rounded-xs bg-(color:--series)" aria-hidden="true"/><b className="truncate">{d.short}{first === d.code && <span className="ml-2 px-2 py-0.75 rounded-[6px] bg-[rgb(255_60_90/25%)] text-[#ff9caf] light:text-[#c8102e] text-[10.5px]">now P1</span>}</b><b className="tabular-nums">{percent(c.win, 1)} %</b></li> })}</ol>
     </div>
     <div className="mt-3 gap-x-6 gap-y-2 flex flex-wrap items-center justify-between"><p className="text-muted text-[12.5px]">{made.length > 1 ? 'A band is as wide as the chance was after each session.' : 'A band is as wide as the chance.'}</p><SkyChoice m={m} sky={sky} set={setSky}/></div>

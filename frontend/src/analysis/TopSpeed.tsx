@@ -150,7 +150,7 @@ function RaceTopSpeeds({ year, round, race }: { year: number; round: number; rac
           <SortHead id="median" by={by} set={setBy}>Median</SortHead>
           {quali && <SortHead id="rpm" by={by} set={setBy}>Gear, rpm</SortHead>}
           <th>Every lap</th></tr></thead>
-        <tbody>{rows.map((r, k) => <tr key={r.driver.id}>
+        <tbody>{rows.map((r, k) => <tr key={r.driver.id} data-driver={r.driver.id}>
           <td className="fl-num">{k + 1}</td>
           <td><span className="pace-team tint" style={colour(r.driver.team.name, year)}><i/>{r.driver.code}<small>{teamDisplayName(r.driver.team.name, year)}</small></span></td>
           <td className={'fl-num' + (r.best_free != null && r.best_free === top(x => x.best_free) ? ' fl-best' : '') + (by === 'free' ? ' cp-sorted' : '')}>
@@ -230,7 +230,7 @@ function LapSwarm({ rows, year, steps, quali, by, setBy, top }: { rows: TopSpeed
       {quali ? <SortHead as="div" className="text-right font-medium" id="rpm" by={by} set={setBy}>Gear · rpm</SortHead> : <SortHead as="div" className="text-right font-medium" id="median" by={by} set={setBy}>Median</SortHead>}</div>
     <ol className="min-w-[640px]">{rows.map(r => {
       const free = median(r.speeds.filter(s => !s.followed).map(s => s.speed))
-      return <li key={r.driver.id} className="tint gap-3 border-t border-t-[color-mix(in_srgb,var(--line)_50%,transparent)] grid grid-cols-[var(--cols)] items-center min-w-[640px] min-h-7.5" style={colour(r.driver.team.name, year, steps.get(r.driver.id))}>
+      return <li key={r.driver.id} data-driver={r.driver.id} className="tint gap-3 border-t border-t-[color-mix(in_srgb,var(--line)_50%,transparent)] grid grid-cols-[var(--cols)] items-center min-w-[640px] min-h-7.5" style={colour(r.driver.team.name, year, steps.get(r.driver.id))}>
         <span className="pace-team"><i className="bg-(color:--series)"/>{r.driver.code}<small>{teamDisplayName(r.driver.team.name, year)}</small></span>
         <span className="relative h-6.5" role="img" aria-label={`${r.laps} laps, ${r.followed} behind another car`}>
           {ticks.map(t => <i key={t} className="inset-y-0 absolute w-px bg-line opacity-50" style={{ left: `${x(t)}%` }}/>)}
@@ -286,7 +286,7 @@ function cornerPoints(d: EventCorners, rows: TopSpeedDriver[]) {
 function TowCard({ tows, year, steps }: { tows: Tow[]; year: number; steps: Map<string, number> }) {
   const max = Math.max(...tows.map(t => t.gain), 1)
   return <Card eyebrow="The tow" title="What the tow gave">
-    <ol className="ts-tow">{tows.map((t, i) => <li key={t.r.driver.id} className="tint gap-2 grid grid-cols-[22px_minmax(110px,160px)_minmax(60px,1fr)_100px] items-center min-h-9" style={colour(t.r.driver.team.name, year, steps.get(t.r.driver.id))}>
+    <ol className="ts-tow">{tows.map((t, i) => <li key={t.r.driver.id} data-driver={t.r.driver.id} className="tint gap-2 grid grid-cols-[22px_minmax(110px,160px)_minmax(60px,1fr)_100px] items-center min-h-9" style={colour(t.r.driver.team.name, year, steps.get(t.r.driver.id))}>
       <span className="fl-num pit-n">{i + 1}</span>
       <span className="pace-team"><i className="bg-(color:--series)"/>{t.r.driver.code}<small>{teamDisplayName(t.r.driver.team.name, year)}</small></span>
       <span className={tsTowTrack}><i className={tsTowTrackI} style={{ width: `${Math.max(0, t.gain) / max * 100}%` }}/></span>
@@ -300,7 +300,7 @@ function TowCard({ tows, year, steps }: { tows: Tow[]; year: number; steps: Map<
 function TowStrip({ tows, year, steps }: { tows: Tow[]; year: number; steps: Map<string, number> }) {
   const max = Math.max(...tows.map(t => t.gain), 1)
   return <Strip eyebrow="The tow" title="What the tow gave" method={<Method m={tsTow} c={{ year }}/>}>
-    <ol>{tows.map(t => <li key={t.r.driver.id} className="tint grid grid-cols-[150px_minmax(0,1fr)_220px] gap-x-4 items-center min-h-7.5 text-[13.5px] upto-800:grid-cols-[minmax(0,1fr)_auto] upto-800:py-1.5" style={colour(t.r.driver.team.name, year, steps.get(t.r.driver.id))}>
+    <ol>{tows.map(t => <li key={t.r.driver.id} data-driver={t.r.driver.id} className="tint grid grid-cols-[150px_minmax(0,1fr)_220px] gap-x-4 items-center min-h-7.5 text-[13.5px] upto-800:grid-cols-[minmax(0,1fr)_auto] upto-800:py-1.5" style={colour(t.r.driver.team.name, year, steps.get(t.r.driver.id))}>
       <span className="pace-team"><i/>{t.r.driver.code}<small>{teamDisplayName(t.r.driver.team.name, year)}</small></span>
       <span className="relative h-7.5 upto-800:col-span-2 upto-800:row-[2]">
         <span className={`${barRight} left-0 h-2.5`} style={{ width: `calc(${Math.max(0, t.gain) / max} * (100% - 96px))` }}/>
@@ -361,7 +361,7 @@ function GearCard({ rows, leftOut, event, year, steps, wet }: { rows: TopSpeedDr
       </div>
       <div><ol>
         <li className={`${row} h-5.5 text-[11px] text-quiet`}><span/><span/><span className="relative h-full">{ticks.map(t => <span key={t} className="absolute top-0.75 -translate-x-1/2 tabular-nums upto-700:even:hidden" style={{ left: left(t) }}>{rpm(t)}</span>)}</span><span className="text-right">Gear</span></li>
-        {cars.map((c, i) => <li key={c.driver.id} className={`tint ${row} h-7 text-[13px]`} style={colour(c.driver.team.name, year, steps.get(c.driver.id))}>
+        {cars.map((c, i) => <li key={c.driver.id} data-driver={c.driver.id} className={`tint ${row} h-7 text-[13px]`} style={colour(c.driver.team.name, year, steps.get(c.driver.id))}>
           <small className="text-[11.5px] text-quiet text-right tabular-nums">{i + 1}</small>
           <span className="pace-team [&&]:font-bold"><i/>{c.driver.code}<small className="upto-700:hidden">{teamDisplayName(c.driver.team.name, year)}</small></span>
           <span className="relative h-full">{ticks.map(t => <i key={t} className="absolute inset-y-0 w-px bg-line" style={{ left: left(t) }}/>)}

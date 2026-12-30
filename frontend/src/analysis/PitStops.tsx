@@ -93,7 +93,7 @@ function Cars({ d, year, quickest }: { d: EventPitStops; year: number; quickest:
   const best = (c: CarStops) => Math.min(...by.get(c.driver.id)!.map(p => p.pit_lane_s ?? Infinity), Infinity)
   const rows = quickest ? [...d.cars].sort((a, b) => best(a) - best(b)) : d.cars, half = Math.ceil(rows.length / 2), most = Math.max(...d.cars.map(c => c.stops))
   const row = (c: CarStops) => { const stops = by.get(c.driver.id)!
-    return <li key={c.driver.id} className="tint min-h-11.75 gap-3 grid grid-cols-[30px_58px_minmax(0,1fr)_52px] upto-560:grid-cols-[52px_minmax(0,1fr)_44px] upto-560:*:first:hidden items-center" style={colour(c.driver.team.name, year)}>
+    return <li key={c.driver.id} data-driver={c.driver.id} className="tint min-h-11.75 gap-3 grid grid-cols-[30px_58px_minmax(0,1fr)_52px] upto-560:grid-cols-[52px_minmax(0,1fr)_44px] upto-560:*:first:hidden items-center" style={colour(c.driver.team.name, year)}>
       <small className="text-muted text-[12px]">{c.finish == null ? 'out' : `P${c.finish}`}</small>
       <b className="gap-2 flex items-center text-[14px]"><i className="w-1 h-6 rounded-xs bg-(color:--series)"/>{c.driver.code}</b>
       <span className="gap-2 flex flex-wrap py-1">{stops.length ? stops.map(p => <span key={p.stop} {...tip(about(p))} className={`relative px-2 py-1 gap-2 rounded-lg ${most > 5 ? 'min-w-17' : 'min-w-21.5'} flex items-center ${tyre(p.compound_to)} ${apart(p) ? 'bg-[color-mix(in_srgb,#f7bd3a_16%,var(--surface-2))]' : 'bg-surface-2'}`}

@@ -435,9 +435,9 @@ function ease(u: HTMLElement, from?: number, to = u.getBoundingClientRect().heig
   })
 }
 
-/** The control just clicked stays under the pointer when something above it changed height. */
+/** The control just clicked stays under the pointer when something above it changed height, unless its page is on the way out. */
 function hold() {
-  if (!pressed?.el.isConnected) return
+  if (!pressed?.el.isConnected || pressed.el.closest('.route-panel[inert]')) return
   const by = pressed.el.getBoundingClientRect().top - pressed.top
   if (Math.abs(by) > 2 && pressed.el.getClientRects().length && !pressed.el.matches('li, tr, li *, tr *')) scrollBy({ top: by, behavior: 'instant' })
   pressed = null

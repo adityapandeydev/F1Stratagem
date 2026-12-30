@@ -82,3 +82,10 @@ export const engineReliability = method({ id: 'reliability-history', area: 'Hist
   ['Engine only', "Starts for each failure of the engine, the turbo or the hybrid system. Cooling, fuel and electrical failures are not in it: they can be the team's work."],
   ['Runs', 'Every start of every car with that engine, over races in a row in which none of them had an engine failure.'],
   ['Older seasons', 'The causes are as recorded at the time, and early records are shorter: "Engine" can cover what would now be named a leak or an ignition fault.']] })
+
+export const myGarage = method({ id: 'my-garage', area: 'History', card: 'My garage', at: '/garage', parts: () => [
+  ['Points of a weekend', 'Those of the Grand Prix and of the sprint, as they count for the championship. For a team, all its cars together. The driver and the team are drawn on one scale.'],
+  ['The place taken', "The driver's place in the Grand Prix. \"out\": not classified, or stopped on the way."],
+  ['Next race', 'Every Grand Prix on the same circuit, whatever the race was called and whichever layout was driven. A team counts each race once, a podium for each of its cars, and shows the place of its best car.'],
+  ['Wins and titles', 'Of the whole career, or of the team since it first raced under this name. Teams have had a championship since 1958.'],
+  ['Marks', 'Switched on, every row about your driver or your team carries a wash of their colour. It changes no figure and no order.']] })

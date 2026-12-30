@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useApi } from '../api/useApi'
 import { calendarApi } from '../calendar/builderApi'
 import { SavedCalendars } from '../calendar/SavedCalendars'
+import { GarageLine } from '../garage/Badge'
 import { Dialog } from '../ui/InfoDialog'
 import { auth, closeAccount, initials, openAccount, useAccount, useAccountDialog } from './account'
 
@@ -84,6 +85,7 @@ function Panel({ refEl, closing, show }: { refEl: React.RefObject<HTMLDivElement
       <div className={amStatsDiv}><b className={amStatsB}>{mine.status === 'ok' ? published : '–'}</b><span className="text-[11.5px] text-muted">published</span></div>
       <div className={amStatsDiv}><b className={amStatsB}>{mine.status === 'ok' ? list.length - published : '–'}</b><span className="text-[11.5px] text-muted">drafts</span></div>
     </div>
+    <GarageLine onClick={() => closeAccount()} className="mx-3 mt-2 [&&]:px-2"/>
     <section className={amSec}>
       <p className={amSecP}>Calendars</p>
       <Link className={amItem} to="/calendar/build" onClick={() => closeAccount()}>{icon(PLUS)}<div className="truncate min-w-0">Build a new calendar</div><em className={amItemEm}>→</em></Link>

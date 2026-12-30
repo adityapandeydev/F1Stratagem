@@ -41,7 +41,7 @@ flowchart LR
     platform -->|"car updates, entry lists, penalties"| fia
 ```
 
-Every page is public. An account is needed only to keep calendars across devices and to publish them.
+Every page is public. An account is needed only to keep calendars and the picks of My garage across devices, and to publish calendars.
 
 ## Components
 

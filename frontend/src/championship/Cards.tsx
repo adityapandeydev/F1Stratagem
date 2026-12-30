@@ -11,8 +11,8 @@ import { sheet } from '../share/sheet'
 
 const barLengthI = 'flex-1 bg-(color:--series) transition-[flex-grow] duration-440 [transition-timing-function:ease-out] [&&]:motion-reduce:transition-none'
 
-function RankedBar({ rank, name, points, max, children }: { rank:number; name:ReactNode; points:number; max:number; children:ReactNode }) {
-  return <li className="gap-2 grid grid-cols-[16px_minmax(75px,1fr)_minmax(38px,1.2fr)_42px] items-center min-h-9 text-[13px] font-semibold"><span className="text-muted">{rank}</span><span>{name}</span>
+function RankedBar({ rank, name, points, max, team, children }: { team?:string;  rank:number; name:ReactNode; points:number; max:number; children:ReactNode }) {
+  return <li data-team={team} className="gap-2 grid grid-cols-[16px_minmax(75px,1fr)_minmax(38px,1.2fr)_42px] items-center min-h-9 text-[13px] font-semibold"><span className="text-muted">{rank}</span><span>{name}</span>
     <span className="overflow-hidden rounded-lg bg-(color:--progress) h-2.5"><span className="gap-px overflow-hidden rounded-[inherit] h-2.5 flex transition-[width] duration-440 ease-[cubic-bezier(.23,.75,.22,1)] [&&]:motion-reduce:transition-none" style={{width:Math.min(100,Math.max(0,points / (max || 1) * 100))+'%'}}>{children}</span></span>
     <b className="text-right"><Counter value={points}/></b></li>
 }
@@ -31,7 +31,7 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
         <ol ref={teamsList}>{constructors.map((team,i) => {
           const members = team.contributions ?? []
           const split = members.length && members.reduce((sum,d)=>sum+d.points,0) === team.points
-          return <RankedBar key={team.id} rank={i+1} name={team.name} points={team.points} max={constructors[0].points}>
+          return <RankedBar key={team.id} team={team.id} rank={i+1} name={team.name} points={team.points} max={constructors[0].points}>
             {split ? members.map((driver,j) => <i key={driver.id} className={`tint ${barLengthI}`} style={{...colour(team.team,year,j), flex:driver.points, minWidth:1}}
               {...tip({ who: driver.name, side: teamDisplayName(team.name, year), big: fmt(driver.points), say: 'points' })}/>) : <i className={`tint ${barLengthI}`} style={colour(team.team,year)} {...tip(teamDisplayName(team.name, year))}/>}
           </RankedBar>

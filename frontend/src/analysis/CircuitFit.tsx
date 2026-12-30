@@ -95,7 +95,7 @@ function Strengths({ d }: { d: SeasonCircuitFit }) {
     {view === 'Chart' ? <StrengthDots unit={unit} rows={rows} year={d.season} who={who}/> : <div className="tg-table-wrap"><table className="tg-table vt cf-strengths border-separate w-full [border-spacing:4px]">
       <thead><tr><th className={cfStrengthsTh}>{who === 'Cars' ? 'Car' : 'Driver'}</th>{KINDS.map(k => <th className={cfStrengthsTh} key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</th>)}
         <th className={`cf-left ${cfLeft}`}>What it is</th><th className={`cf-left ${cfLeft}`}>How much the circuit matters</th></tr></thead>
-      <tbody>{rows.map(r => <tr key={r.driver?.id ?? r.team.id}>
+      <tbody>{rows.map(r => <tr key={r.driver?.id ?? r.team.id} data-driver={r.driver?.id} data-team={r.driver ? undefined : r.team.id}>
         <td className="border-y-0"><Name e={r} year={d.season}/></td>
         {KINDS.map(k => { const s = r.strengths[k]
           return s ? <td key={k} {...heat(s.vs_field_pct, full)} {...tip({ who: KIND_NAMES[k], big: `${signed(s.vs_field_pct, digits)} ${sign}`, say: `against the field, P${s.rank}`, foot: `${s.sessions} sessions` })}>{signed(s.vs_field_pct, digits)} {sign}<small className="ml-2 text-muted text-[11.5px] font-medium">P{s.rank}</small></td>
@@ -125,7 +125,7 @@ function StrengthDots({ rows, year, who, unit }: { rows: FitEntry[]; year: numbe
     <ol>{rows.map(r => {
       const dots = KINDS.flatMap(k => { const v = r.strengths[k]?.vs_field_pct; return v == null ? [] : [{ k, v }] })
       const from = Math.min(...dots.map(d => d.v)), to = Math.max(...dots.map(d => d.v))
-      return <li key={r.driver?.id ?? r.team.id} className={`tint ${row} min-h-9.5`} style={colour(r.team.name, year)}>
+      return <li key={r.driver?.id ?? r.team.id} data-driver={r.driver?.id} data-team={r.driver ? undefined : r.team.id} className={`tint ${row} min-h-9.5`} style={colour(r.team.name, year)}>
         <Name e={r} year={year}/>
         <span className="relative h-5.5">
           {ticks.map(t => <i key={t} className={`-inset-y-2 absolute ${t === 0 ? 'w-0.5 -ml-px bg-muted opacity-70' : 'w-px bg-line'}`} style={{ left: `${x(t * grain)}%` }}/>)}
@@ -173,7 +173,7 @@ function Suits({ d }: { d: SeasonCircuitFit }) {
           <Link className="p-0.5 rounded-lg block hover:bg-surface-hover" to={`/analysis/${d.season}/circuit-fit?race=${c.event.round}`} {...tip(`${c.event.name} · round ${c.event.round} · ${c.place}`)}>
             <Drawing id={c.drawing}/><b className="mb-2 block text-ink text-[11.5px] tracking-[.03em]">{c.code}{twice(c) && <small className="text-[9.5px]"> R{c.event.round}</small>}</b><Mix share={c.share}/></Link></th>)])}</tr>
       </thead>
-      <tbody>{d.cars.map(car => <tr key={car.team.id}><td><Name e={car} year={d.season}/></td>
+      <tbody>{d.cars.map(car => <tr key={car.team.id} data-team={car.team.id}><td><Name e={car} year={d.season}/></td>
         {groups.map((g, i) => [i > 0 && <td key={g.type + 'gap'} className="p-0 w-3 bg-transparent first:pl-1 first:w-33 [&&]:upto-1280:first:w-30.5"/>, ...g.circuits.map(c => { const v = at.get(car.team.id)!.get(c.event.event_key)
           return v == null ? <td key={c.event.event_key} className="v-none" {...tip({ why: `Needs ${d.min_sessions} other dry qualifying sessions.` })}/>
             : <td key={c.event.event_key} {...isCall(d, v) ? heat(v, .35) : { className: 'fl-num text-quiet' }} {...tip({ who: teamDisplayName(car.team.name, d.season), side: c.place, big: `${signed(v)} s`, say: isCall(d, v) ? 'a lap, on paper' : 'a lap, on paper: too small to say' })}>{signed(v).replace('0.', '.')}</td> })])}
@@ -291,7 +291,7 @@ function Outcome({ d, c }: { d: SeasonCircuitFit; c: FitCircuit }) {
     <p className="card-sub">Seconds a lap against each car's own average up to this race. Left of the line is quicker than usual.</p>
     <div className="tg-table-wrap"><table className="tg-table cf-outcome w-full min-w-[760px]">
       <thead><tr><th>Car</th><th colSpan={2} {...tip({ who: 'On paper', text: 'From the car\'s strengths at the races before this one and this circuit\'s mix of straights and corners. Not a forecast.' })}>On paper</th><th colSpan={2}>Qualifying was</th><th colSpan={2}>Race pace was</th></tr></thead>
-      <tbody>{rows.map(({ car, r }) => <tr key={car.team.id}><td><Name e={car} year={d.season}/></td>
+      <tbody>{rows.map(({ car, r }) => <tr key={car.team.id} data-team={car.team.id}><td><Name e={car} year={d.season}/></td>
         {[r.fit_s, r.qualifying_s, r.race_s].flatMap((v, i) => [<td key={i + 'b'} className="pr-2.5 w-[20%]"><Bar v={v} team={car.team.name} year={d.season} soft={i > 0}/></td>,
           <td key={i + 'n'} className={'fl-num' + (i ? ' cf-soft' : v != null && !isCall(d, v) ? ' text-quiet' : '')} {...tip(!i && v != null && !isCall(d, v) && 'Too small to say')}>{signed(v)}</td>])}</tr>)}</tbody>
     </table></div>

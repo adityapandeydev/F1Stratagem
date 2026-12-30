@@ -52,7 +52,7 @@ function Losses({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; yea
       <span className="gap-2 flex items-center"><i className="w-2 h-3.5 rounded-[3px] bg-(--fastest)"/>the best sector of all</span><span className="gap-2 flex items-center"><i className="w-5 h-3 rounded-[4px] border border-dashed border-[#e0a21a]"/>a quicker sector of their own, on another lap</span></p>
     <div className={`${LINE} text-muted text-[11.5px]`}><span/><span/>{!phone && <><span/><span/></>}<div className="h-5 relative">{marks.map((v, i) => <span key={v} className={`absolute whitespace-nowrap ${i ? '-translate-x-1/2' : ''}`} style={{ left: X(v) }}>{i ? `+${Number(v.toFixed(1))} s` : phone ? 'best' : 'every best sector'}</span>)}</div>{!phone && <><span/><span className="text-right">top speed</span></>}</div>
     <ol>{timed.map(({ r, l, lost, all, left }, i) => { const past = all + left > cap * 1.001, k = past ? cap / (all + left) : 1
-      return <li key={r.driver.id} className={`tint ${LINE} h-8.5 border-t border-line text-[13px]`} style={colour(r.driver.team.name, year, r.step)}
+      return <li key={r.driver.id} data-driver={r.driver.id} className={`tint ${LINE} h-8.5 border-t border-line text-[13px]`} style={colour(r.driver.team.name, year, r.step)}
         {...tip({ who: r.driver.code, side: teamDisplayName(r.driver.team.name, year), big: lapTime(l.time_s), say: i ? `${plus(l.time_s - timed[0].l.time_s)} s` : 'the quickest', rows: [...lost.map((v, n): [string, string] => [`Sector ${n + 1}`, `${sec((l as FastLap)[SECTORS[n][0]]!)} s${same(v, 0) ? ', the best' : `, +${sec(v)}`}`]),
           ...(left > .0005 ? [['Quicker on other laps', `${sec(left)} s`] as [string, string]] : []), ...(l.compound ? [['Tyre', `${l.compound.toLowerCase()}${l.tyre_age != null ? `, ${count(l.tyre_age, 'lap')}` : ''}`] as [string, string]] : []), ...(l.track_c != null ? [['Track', `${l.track_c.toFixed(1)} °C`] as [string, string]] : [])], foot: `${l.part ? `${l.part} · ` : ''}lap ${l.lap}` })}>
         <span className="text-muted tabular-nums">{i + 1}</span><b className="gap-2 flex items-center"><i className="w-0.75 h-4 rounded-full bg-(--series)"/>{r.driver.code}</b>
@@ -76,7 +76,7 @@ function Table({ data, rows, year, qualifying }: { data: EventFastestLaps; rows:
         <th {...tip({ who: 'Track', text: 'Track temperature at the middle of the lap.' })}>Track</th><th>S1</th><th>S2</th><th>S3</th><th {...tip({ who: 'Best sectors', text: "The driver's best three sectors added up, from any of their laps." })}>Best sectors</th>
         <th {...tip({ who: 'Left out', text: 'Best sectors minus the quickest lap: time left on the table.' })}>Left out</th><th {...tip({ who: 'Top speed', text: 'Highest speed at the speed trap, on any lap.' })}>Top speed</th></tr></thead>
       <tbody>{rows.map((r, i) => { const l = r.best
-        return <tr key={r.driver.id} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
+        return <tr key={r.driver.id} data-driver={r.driver.id} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
           <td className="tabular-nums">{l ? i + 1 : '–'}</td>
           <td><Name r={r} year={year}/></td>
           {l ? <>

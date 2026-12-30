@@ -56,6 +56,7 @@ export const router = createBrowserRouter([
         { path: '/calendar/fans', element: <Navigate replace to="/community#card=co-fans"/> },
         { path: '/calendar/fans/:id', element: <FanCalendarMoved/> },
         page('/laps', load.laps, m => <m.LapExplorerPage/>),
+        page('/garage', load.garage, m => <m.GaragePage/>),
         page('/community', load.community, m => <m.CommunityPage/>),
         page('/community/calendars/:id', () => import('./calendar/FansPage'), m => <m.FanCalendarPage/>),
         ratingsPage('/ratings/:season?/:round?'),

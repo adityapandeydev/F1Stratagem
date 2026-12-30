@@ -175,7 +175,7 @@ const WIDE = 'upto-1000:hidden', MID = 'upto-760:hidden'
 function Row({ d, rank, by, height, to, open, toggle, place }: { d: AllTimeDriver; rank: number; by: By; height: Height; to: number; open: boolean; toggle: () => void; place?: Fact }) {
   const figure = (on: boolean) => `text-right tracking-[-.03em] font-light tabular-nums whitespace-nowrap ${on ? 'text-ink text-[23px]' : 'text-muted text-[17px]'}`
   const small = 'ml-1.5 text-quiet text-[11px] tracking-normal font-normal upto-760:block upto-760:ml-0 upto-760:text-[10.5px]'
-  return <li className={`tint border-t border-line ${open ? 'bg-surface' : ''}`} style={colour(d.peak.team.name, d.peak.season)}>
+  return <li data-driver={d.driver.id} className={`tint border-t border-line ${open ? 'bg-surface' : ''}`} style={colour(d.peak.team.name, d.peak.season)}>
     <button type="button" aria-expanded={open} onClick={toggle} className={`${COLS} w-full h-13.5 text-left text-[13px] cursor-pointer hover:bg-surface-hover upto-760:h-14`}>
       <span className="text-quiet text-[14px] tabular-nums">{rank}</span>
       <span className="min-w-0 leading-[1.3]"><b className="block text-[14.5px] font-bold truncate">{d.driver.name}</b><small className="block text-quiet text-[12px] truncate">{peakTeam(d)} · {years(d)}</small></span>

@@ -52,6 +52,7 @@ api/
     forecast/         the prediction engine's forecasts, scores and title chances: import and routes
     weekend/          the timetable of a race weekend and the two checks of a season's results: which jobs start when
     auth/             accounts, passwords, sessions
+    garage/           the driver and the team a member has picked
     live/             live timing snapshot and stream
     commands/         the commands jobs may run
     jobs/             queue, leases, retries, logs
@@ -153,6 +154,7 @@ GET /ratings/all-time
 ```
 GET /history/{drivers | constructors | engines | nations | circuits | points-systems | reliability}
 GET /search/index
+GET /garage/{drivers | constructors}/{id}?circuit=
 GET /history/drivers/{driver}/starts
 GET /history/circuits/{circuit}          GET /history/circuits/{circuit}/leaderboard
 GET /circuits/{circuit}/map              GET /circuits/{circuit}/rain
@@ -223,7 +225,7 @@ of a weekend loses nothing. An open stream sends a ping every 15 seconds; a page
 
 ## Accounts
 
-Reading the site needs no account. An account keeps a member's calendars and publishes them.
+Reading the site needs no account. An account keeps a member's calendars and publishes them, and keeps the picks of My garage.
 
 | Concern | Rule |
 |---|---|
@@ -243,6 +245,8 @@ POST /api/v1/auth/logout
 POST /api/v1/auth/logout-all
 POST /api/v1/auth/password     {current_password, new_password}
 GET  /api/v1/auth/me
+GET  /api/v1/my-garage
+PUT  /api/v1/my-garage         {driver, constructor, mark}
 GET  /healthz                  process up
 GET  /readyz                   database up, migrations applied
 ```
@@ -378,6 +382,7 @@ POST /internal/runner/jobs/{id}/heartbeat | log | finish
 erDiagram
     USERS ||--o{ SESSIONS : "signed in with"
     USERS ||--o{ CALENDARS : "owns"
+    USERS ||--o| GARAGES : "picked"
     CALENDARS ||--|{ CALENDAR_REVISIONS : "saved as"
     CIRCUITS ||--o{ CALENDAR_EVENTS : "hosts"
     RUNNERS ||--o{ JOBS : "runs"
@@ -417,7 +422,7 @@ erDiagram
 
 | Schema | Tables |
 |---|---|
-| `app` | `users`, `sessions`, `login_failures`, `calendars`, `calendar_revisions`, `rating_reviews`, `rating_approvals`, `rating_store` |
+| `app` | `users`, `sessions`, `login_failures`, `calendars`, `calendar_revisions`, `garages`, `rating_reviews`, `rating_approvals`, `rating_store` |
 | `ref` | `circuits`, `calendar_events`, `calendar_checks`, `season_routes` |
 | `ops` | `jobs`, `job_logs`, `runners`, `weekend_steps` |
 | `forecast` | `sessions`, `scores`, `title_chances`, `ledger_heads`, and the simulated races of the fan calendars |

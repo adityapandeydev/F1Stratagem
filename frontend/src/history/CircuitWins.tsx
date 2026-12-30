@@ -24,7 +24,7 @@ export function CircuitWins({ d }: { d: HistoryCircuit }) {
   const wins = (n: number) => n === 1 ? 'win' : 'wins'
   const named = (w: CircuitWinner) => team(last(w)), top = last(drivers[0]), first = latest.winners[0]
   const rows = (list: CircuitWinner[], stick: boolean) => <ol>{(all ? list : list.slice(0, FEW)).map(w =>
-    <li key={w.id} className="gap-3 grid grid-cols-[164px_minmax(0,1fr)_34px] items-center min-h-9.25 text-[13.5px] upto-560:grid-cols-[minmax(0,1fr)_34px] upto-560:gap-y-2 upto-560:py-2 upto-560:border-t upto-560:border-line">
+    <li key={w.id} {...{ [stick ? 'data-team' : 'data-driver']: w.id }} className="gap-3 grid grid-cols-[164px_minmax(0,1fr)_34px] items-center min-h-9.25 text-[13.5px] upto-560:grid-cols-[minmax(0,1fr)_34px] upto-560:gap-y-2 upto-560:py-2 upto-560:border-t upto-560:border-line">
       <span className="tint flex items-center font-[650]" style={stick ? colour(last(w).team.name, last(w).season) : undefined}>{stick && <i className="flex-none w-0.75 h-3.75 mr-2.25 rounded-[2px] bg-(color:--series)"/>}{stick ? named(w) : w.name}</span>
       <span className="py-1 gap-1 flex flex-wrap upto-560:col-span-full upto-560:row-[2] upto-560:p-0">{w.wins.map(x => <i key={x.event_key} className={`tint ${YEAR}`} style={colour(x.team.name, x.season)} {...tip({ who: `${x.season} ${shortName(x.race)}`, side: stick ? undefined : team(x) })}>{String(x.season).slice(2)}</i>)}</span>
       <b className={`text-right text-[17px] tabular-nums ${w.wins.length === list[0].wins.length ? 'text-(color:--fastest)' : ''}`}>{w.wins.length}</b></li>)}</ol>

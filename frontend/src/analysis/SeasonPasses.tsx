@@ -41,7 +41,7 @@ export function SeasonPasses({ d, year, order }: { d: SeasonRaceEvents; year: nu
         <span className="absolute inset-y-0 w-0.5 -ml-px bg-quiet opacity-55" style={{ left: `${zero}%` }}/>
         <span className="absolute top-1 whitespace-nowrap" style={{ right: `calc(${100 - zero}% + 12px)` }}>← passed by<span className="upto-560:hidden"> others</span></span>
         <b className="absolute top-1 whitespace-nowrap text-ink font-bold" style={{ left: `calc(${zero}% + 12px)` }}>passes made →</b></span><span className="text-right">Net</span></li>
-      {rows.map((r, i) => <li key={r.driver.id} className={`tint ${row} h-7.25 transition-colors hover:bg-surface`} style={{ ...colour(r.driver.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}
+      {rows.map((r, i) => <li key={r.driver.id} data-driver={r.driver.id} className={`tint ${row} h-7.25 transition-colors hover:bg-surface`} style={{ ...colour(r.driver.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}
         {...tip({ who: r.driver.code, side: count(r.races, 'race'), rows: [['Passes made', r.passes_made], ['Passed by others', r.passes_lost], ['Net', signed(net(r))]] })}>
         <span className="pace-team min-w-0 text-[13.5px] [&&]:font-bold"><i className="flex-none"/>{r.driver.code}<small className="truncate font-medium upto-560:hidden">{teamDisplayName(r.driver.team.name, year)}</small></span>
         <span className={lane}>

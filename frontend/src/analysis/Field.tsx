@@ -97,7 +97,7 @@ function FieldCard({ year, asOf, pace, runs, mates }: { year: number; asOf?: str
           {metrics.map(m => <th key={m.key} aria-sort={sort === m.key ? 'descending' : undefined}>
             <button type="button" className={'sort hover:text-ink [&.on]:text-ink' + (sort === m.key ? ' on' : '')} {...tip({ who: m.label, text: `${m.title}. Click to sort by rank.` })} onClick={() => setSort(m.key)}>{m.label}</button></th>)}
           <th {...tip({ who: 'Best / worst', text: 'The best and the worst classified finish.' })}>Best / worst</th></tr></thead>
-        <tbody>{rows.map(r => <tr key={r.id} className="standing-row">
+        <tbody>{rows.map(r => <tr key={r.id} data-driver={r.id} className="standing-row">
           <th className="px-2 py-0 rounded-l-[11px] rounded-r-none h-12.5 bg-surface-2 last:rounded-l-none last:rounded-r-[11px]" scope="row"><div className="gap-2 flex items-center font-[650]">{r.name}</div></th><td className={fieldTableTd}>{r.counts.starts}</td>
           {metrics.map(m => { const v = m.value(r), k = ranks.get(m.key)!.get(r.id)
             // the one colour rule: teal = top half of the field, rose = bottom half, stronger further from the middle; the leader outlined

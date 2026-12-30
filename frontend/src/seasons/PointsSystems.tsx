@@ -94,7 +94,7 @@ function Drivers({ t, tint }: { t: PointsTable; tint: (e: PointsEntry) => CSSPro
     <h3 className={h3}>Drivers {t.own ? 'as it was' : `under ${under(t)}`}<small className={h3Small}>{t.counting === 'every race' ? 'every race counted' : `${t.counting} results counted`}</small></h3>
     <div className={`${row} min-h-6.5 text-muted text-[10.5px] font-bold tracking-[.08em] uppercase`}><span/><span>Driver</span><span className="upto-560:hidden"/><span className="text-right">Points</span><span className="text-right whitespace-nowrap">As it was</span></div>
     <ol>{shown.map(e => { const move = e.position != null && e.official != null ? e.official - e.position : 0
-      return <li key={e.driver.id} className={`tint ${row} min-h-9 border-t border-t-line text-[13.5px]`} style={tint(e)} {...tip(e.gross - e.points > .005 && { who: e.driver.name, rows: [['Scored', pts(e.gross)], ['Dropped', pts(e.gross - e.points)]] })}>
+      return <li key={e.driver.id} data-driver={e.driver.id} className={`tint ${row} min-h-9 border-t border-t-line text-[13.5px]`} style={tint(e)} {...tip(e.gross - e.points > .005 && { who: e.driver.name, rows: [['Scored', pts(e.gross)], ['Dropped', pts(e.gross - e.points)]] })}>
         <span className="text-muted">{e.position ?? '–'}</span>
         <span className="gap-2 flex items-center min-w-0 font-[650]"><i className={bar}/><span className="truncate">{e.driver.name}</span></span>
         <span className="rounded-md h-2.25 bg-surface-2 upto-560:hidden"><i className="rounded-md block h-full bg-(color:--series) transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${e.points / top * 100}%` }}/></span>

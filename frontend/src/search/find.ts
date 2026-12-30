@@ -32,6 +32,7 @@ const SITE: { id: string; name: string; sub: string; icon: View['icon']; to: str
   { id: 'calendar', name: 'Calendar', sub: 'The season, weekend by weekend', icon: 'dots', to: '/calendar', also: 'schedule next race' },
   { id: 'build', name: 'Build a season', sub: 'A calendar of your own', icon: 'dots', to: '/calendar/build', also: 'calendar builder' },
   { id: 'laps', name: 'Lap explorer', sub: 'Any two laps, corner by corner', icon: 'line', to: '/laps', also: 'telemetry compare' },
+  { id: 'garage', name: 'My garage', sub: 'Your driver and your team', icon: 'line', to: '/garage', also: 'favourite favorite' },
   { id: 'community', name: 'Community', sub: 'News, car updates and fan calendars', icon: 'bars', to: '/community', also: 'upgrades' },
   { id: 'ratings', name: 'Ratings', sub: 'What each driver did with their car', icon: 'columns', to: '/ratings', also: 'driver rating' },
   { id: 'all-time', name: 'Ratings: all time', sub: 'Every driver since 1950', icon: 'columns', to: '/ratings/all-time', also: 'greatest elo goat' },

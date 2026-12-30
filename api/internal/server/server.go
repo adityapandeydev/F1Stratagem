@@ -16,6 +16,7 @@ import (
 	"github.com/aditya/f1stratagem/api/internal/config"
 	"github.com/aditya/f1stratagem/api/internal/db"
 	"github.com/aditya/f1stratagem/api/internal/forecast"
+	"github.com/aditya/f1stratagem/api/internal/garage"
 	"github.com/aditya/f1stratagem/api/internal/history"
 	"github.com/aditya/f1stratagem/api/internal/jobs"
 	"github.com/aditya/f1stratagem/api/internal/live"
@@ -76,6 +77,8 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 	an.Routes(mux, func(h http.Handler) http.Handler { return cache.Handler(version.Get, h) })
 	// ratings: not cached (the control panel's overrides change them at once)
 	an.RatingsRoutes(mux)
+
+	garage.New(pool).Routes(mux)
 
 	cal := calendar.New(pool, calendar.DefaultSources())
 	cal.Routes(mux)

@@ -11,6 +11,9 @@ import { AccountDialog } from '../account/AccountDialog'
 import { closeAccount, initials, openAccount, useAccount, useAccountDialog } from '../account/account'
 import { AccountMenu } from '../account/AccountMenu'
 import { tip } from '../ui/tip'
+import { GarageBadge } from '../garage/Badge'
+import { useGarage, useGarageSync } from '../garage/garage'
+import { tones } from '../garage/tones'
 
 const ahead = (load: () => Promise<unknown>) => { load().catch(() => {}) }
 
@@ -50,6 +53,8 @@ export function Header() {
   const tab = useTab(), phone = usePhone()
   const account = useAccount()
   const dialog = useAccountDialog()
+  const { driver, team } = useGarage(), picked = driver ?? team
+  useGarageSync()
   // signed in, the account button opens the account panel under it and closes it again
   const menuOpen = dialog.open && dialog.mode === 'panel' && account.status === 'in'
   return (
@@ -62,7 +67,10 @@ export function Header() {
       <div className="tools relative">
         <SearchButton />
         <ThemeSwitch />
-        <button type="button" className="avatar cursor-pointer [font-size:inherit] [font-weight:inherit] transition-[background-color,transform] active:transform-[scale(.95)] enabled:cursor-pointer data-in:border-(color:--tab-ink) data-in:text-[13px] data-in:font-[750] data-in:bg-transparent data-in:bg-(image:--tab-ink) data-in:text-tab-ink-text data-in:tracking-[.02em]" data-in={account.status === 'in' ? '' : undefined} aria-expanded={account.status === 'in' ? menuOpen : undefined}
+        <GarageBadge />
+        <button type="button" className="avatar cursor-pointer [font-size:inherit] [font-weight:inherit] transition-[background-color,transform] active:transform-[scale(.95)] enabled:cursor-pointer data-in:border-(color:--tab-ink) data-in:text-[13px] data-in:font-[750] data-in:bg-transparent data-in:bg-(image:--tab-ink) data-in:text-tab-ink-text data-in:tracking-[.02em]
+          upto-1250:data-picked:border-3 upto-1250:data-picked:border-transparent upto-1250:data-picked:text-ink upto-1250:data-picked:[background:linear-gradient(var(--canvas),var(--canvas))_padding-box,linear-gradient(90deg,var(--a)_50%,var(--b)_50%)_border-box] [--a:var(--ad)] [--b:var(--bd)] light:[--a:var(--al)] light:[--b:var(--bl)]"
+          data-picked={picked ? '' : undefined} style={{ ...tones('a', picked), ...tones('b', team ?? picked) }} data-in={account.status === 'in' ? '' : undefined} aria-expanded={account.status === 'in' ? menuOpen : undefined}
           onClick={() => menuOpen ? closeAccount() : openAccount()}
           aria-label={account.status === 'in' ? `Account: ${account.user!.display_name}` : 'Sign in'} {...tip(account.status === 'in' ? account.user!.display_name : 'Sign in')}>
           {account.status === 'in' ? initials(account.user!.display_name)

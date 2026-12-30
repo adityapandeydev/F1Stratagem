@@ -56,7 +56,7 @@ export function RaceTraffic({ year, round, session, view = 'Table', setView }: {
 function TrafficChart({ rows, year }: { rows: TrafficDriver[]; year: number }) {
   const sorted = [...rows].sort((a, b) => (b.lost_s ?? -Infinity) - (a.lost_s ?? -Infinity))
   return <><Legend/>
-    <ol className="tr-chart gap-0.5 grid">{sorted.map((d, i) => <li key={d.driver.id} className="tint gap-2 grid grid-cols-[22px_minmax(110px,160px)_minmax(60px,1fr)_120px] items-center min-h-8.5" style={{ ...colour(d.driver.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}>
+    <ol className="tr-chart gap-0.5 grid">{sorted.map((d, i) => <li key={d.driver.id} data-driver={d.driver.id} className="tint gap-2 grid grid-cols-[22px_minmax(110px,160px)_minmax(60px,1fr)_120px] items-center min-h-8.5" style={{ ...colour(d.driver.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}>
       <span className="fl-num pit-n">{i + 1}</span>
       <span className="pace-team"><i className="bg-(color:--series)"/>{d.driver.code}<small>{teamDisplayName(d.driver.team.name, year)}</small></span>
       <LapBar clear={d.clear_laps} far={d.traffic_laps - d.close_laps} close={d.close_laps} total={d.racing_laps}/>
@@ -123,7 +123,7 @@ function SeasonList({ title, rows, year }: { title: string; rows: SeasonRow[]; y
       <Road label="Most time in traffic" r={held} year={year} figure={s1(held.lost_median_race_s)} say="lost a race" queue/></div>}
     <ol className="flex flex-1 flex-col">
       <li className={`${seasonRow} min-h-6.5 text-[12px] text-muted`} data-long={long} aria-hidden="true"><span/><span className="gap-2 flex justify-between"><span className="truncate upto-560:hidden">share of the racing laps</span><span className="ml-auto whitespace-nowrap">clear air</span></span><span className="col-span-2 text-right"><span className="upto-560:hidden">lost in a typical race</span><span className="hidden upto-560:inline">lost a race</span></span></li>
-      {sorted.map((r, i) => <li key={r.driver?.id ?? r.team.id} data-long={long} className={`tint ${seasonRow} flex-1 min-h-7.75 [&&]:items-stretch *:self-center text-[13px] tabular-nums transition-colors hover:bg-surface`} style={{ ...colour(r.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}
+      {sorted.map((r, i) => <li key={r.driver?.id ?? r.team.id} data-driver={r.driver?.id} data-team={r.driver ? undefined : r.team.id} data-long={long} className={`tint ${seasonRow} flex-1 min-h-7.75 [&&]:items-stretch *:self-center text-[13px] tabular-nums transition-colors hover:bg-surface`} style={{ ...colour(r.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}
         {...tip({ who: named(r, year), side: r.driver ? teamDisplayName(r.team.name, year) : undefined, big: s1(r.lost_median_race_s), say: 'lost in a typical race',
           rows: [['In clear air', pct(r.clear_share)], ['1 to 2 s behind a car', pct(1 - r.clear_share - r.close_share)], ['Within 1 s', pct(r.close_share)], ['Lost a lap in traffic', r.lost_per_lap_s != null ? s1(r.lost_per_lap_s) : '–'], ['Lost in the season', s1(r.lost_s)]], foot: count(r.races, 'race') })}>
         <span className="pace-team [&&]:gap-2 min-w-0"><i className="flex-none"/><span className="truncate">{named(r, year)}{r.driver && <small className="upto-560:hidden">{teamDisplayName(r.team.name, year)}</small>}</span></span>

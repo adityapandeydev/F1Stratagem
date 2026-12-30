@@ -34,7 +34,7 @@ function Open(p: Props) {
   const after = chances.next?.round === round ? chances.if_wins.slice(0, 4) : []
   return <Card className="flex flex-col" eyebrow="Title forecast · every race left, simulated" title="Who becomes champion" actions={<Issued c={chances}/>} table={table(p)}>
     <div className="mt-3">{bar(id => who.get(id)!.chance, true)}</div>
-    <ul className="mt-3 mb-6 gap-x-6 gap-y-2 flex flex-wrap text-[13px] font-[650] [&&]:list-none">{named.map(d => <li key={d.id} className="tint gap-2 flex items-center" style={paint(d, season, shades)}><i className="size-2.25 rounded-[3px] bg-(color:--series)" aria-hidden="true"/>{d.short}</li>)}
+    <ul className="mt-3 mb-6 gap-x-6 gap-y-2 flex flex-wrap text-[13px] font-[650] [&&]:list-none">{named.map(d => <li key={d.id} data-driver={d.id} className="tint gap-2 flex items-center" style={paint(d, season, shades)}><i className="size-2.25 rounded-[3px] bg-(color:--series)" aria-hidden="true"/>{d.short}</li>)}
       {named.reduce((a, d) => a - d.chance, 1) > .002 && <li className="gap-2 flex items-center text-muted"><i className="size-2.25 rounded-[3px] bg-ink/12" aria-hidden="true"/>Others</li>}</ul>
     {after.length > 0 && <><h3 className="mb-2 text-[14px] font-bold">And after {day}, if</h3>
       {after.map(w => <div key={w.id} className="h-11.75 gap-3 grid grid-cols-[134px_minmax(0,1fr)] upto-760:grid-cols-[104px_minmax(0,1fr)] items-center border-t border-line text-[13.5px] font-[650]" {...tip({ who: `${who.get(w.id)?.name ?? w.id} wins`, big: `${percent(w.chance)} %`, say: 'chance of that' })}><span className="truncate">{who.get(w.id)?.short ?? w.id} wins</span>{bar(id => w.titles.find(t => t.id === id)?.chance ?? 0, false)}</div>)}</>}
@@ -64,7 +64,7 @@ function FarAhead(p: Props) {
   return <Card className="flex flex-col" eyebrow={`Title forecast · ${chances.simulated_seasons.toLocaleString()} simulated seasons`} title="Who becomes champion" actions={<Issued c={chances}/>} table={table(p)}>
     <div className={`mt-2 pb-2 gap-3 grid ${cols} items-end text-muted text-[12px] leading-tight`}><span/><span>points: today, and at the end of the season</span><span className="text-right">champion</span>{next && <span className="text-right upto-760:hidden">with a win on {day}</span>}</div>
     <ol className="[&&]:list-none">{rows.map(d => { const own = chances.if_wins.find(w => w.id === d.id)?.titles.find(t => t.id === d.id)?.chance ?? (chances.if_wins.some(w => w.id === d.id) ? 0 : null)
-      return <li key={d.id} className={`tint gap-3 grid ${cols} items-center border-t border-line text-[14px]`} style={paint(d, season, shades)} {...road(d)}>
+      return <li key={d.id} data-driver={d.id} className={`tint gap-3 grid ${cols} items-center border-t border-line text-[14px]`} style={paint(d, season, shades)} {...road(d)}>
         <b className="truncate">{d.short}</b><Road d={d} x={x} reach={first.low}/>
         <span className="text-right tabular-nums"><b className="block text-[17px] font-[650] leading-tight whitespace-nowrap">{titlePercent(d.chance, d.can_win, false, true)} %</b><small className="block text-muted text-[11.5px] whitespace-nowrap">{!d.can_win ? 'too far behind' : d.seasons ? `${d.seasons.toLocaleString()} ${d.seasons === 1 ? 'season' : 'seasons'}` : 'no season'}</small></span>
         {next && <span className="text-right text-muted text-[16px] tabular-nums whitespace-nowrap upto-760:hidden">{own === null ? '–' : `${titlePercent(own, d.can_win, false, true)} %`}</span>}</li> })}</ol>
@@ -92,7 +92,7 @@ function Won(p: Props) {
         <dl className="mt-4 gap-6 flex">{facts.map(([v, k]) => <div key={k} className="flex flex-col-reverse"><dt className="text-muted text-[12px]">{k}</dt><dd className="text-[25px] font-light tracking-[-.03em] leading-tight tabular-nums">{v}</dd></div>)}</dl></div>
     </div>
     <h3 className="mt-4 mb-2 text-[14px] font-bold">{over ? 'Behind them' : 'Still open: the places behind'}</h3>
-    <ol className="[&&]:list-none">{behind.map(b => <li key={b.id} className={`tint min-h-11 gap-3 grid ${over ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[82px_minmax(0,1fr)_84px]'} items-center border-t border-line text-[14px]`} style={paint(b, season, shades)} {...(over ? {} : road(b))}>
+    <ol className="[&&]:list-none">{behind.map(b => <li key={b.id} data-driver={b.id} className={`tint min-h-11 gap-3 grid ${over ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[82px_minmax(0,1fr)_84px]'} items-center border-t border-line text-[14px]`} style={paint(b, season, shades)} {...(over ? {} : road(b))}>
       <b className="truncate">{b.short}</b>{!over && <Road d={b} x={x} low/>}<span className="text-right text-muted text-[12.5px] tabular-nums">{over ? `${b.points} points` : `${b.low} to ${b.high}`}</span></li>)}</ol>
     <p className="mt-3 text-muted text-[12.5px]">Ring: one part for each race, gold: won.{!over && ' Bars: points at the end in 8 of 10 simulated seasons.'}</p>
     <span className="mt-auto"/><Method m={titleForecast}/>

@@ -39,6 +39,7 @@ and globe is drawn by the site's own SVG and canvas code.
 | `/history/drivers/:id`, `/history/circuits/:circuit` | One driver's career, down to every start; one circuit with its map, layouts and races |
 | `/community`, `/community/calendars/:id` | **Community:** what was new on the cars at every weekend, on a car seen from above, and published fan calendars; one fan calendar |
 | `/calendar/build` | The calendar builder, in three steps: start, choose and place, check and publish |
+| `/garage` | **My garage:** the reader's own driver and team |
 | `/methods` | How we measure, and the glossary |
 
 The browser tab names what the page shows, the closest thing first: "Belgian GP 2024 · Race story · F1 Stratagem".
@@ -70,6 +71,21 @@ Six tabs, each for one question, so that a page has one place:
 
 `nav/places.ts` is the one list of tabs, menus and addresses. The pictures of the menu are files in `public/menu`, two for each page (dark and light). They are
 photographs of the site and do not change with it: `bun run menu:pictures` takes them again.
+
+### My garage
+
+A reader picks one driver and one team, each on its own. Anyone who has raced since 1950 can be picked, and nobody is picked beforehand.
+
+- **The page** shows the driver left (or above) and the team right (or below): the career in figures, what both did at the circuit of
+  the next race, their season race by race, the wins of every season, and the pages that open on them. A pick who no longer races
+  shows the last season they drove.
+- **The badge** beside the account button carries the colours and letters of the picks and opens the choice. Up to 1250 px wide
+  the account button is ringed in the two colours instead, and what it opens leads to the page.
+- **The picks change no figure and no order.** Places, rankings and choices stay the same for every reader.
+- **Marks on the other pages** are off until the reader switches them on. A row names whom it is about (`data-driver`, `data-team`),
+  and one rule (`garage/Marks`) lays a wash of the team's colour under it. The wash fades out on both sides without an edge, and in
+  a row of coloured cells (`data-cells`) it ends before the first, because a tint there would read as another value.
+- **Kept** in the browser, and with the account for a member.
 
 **Search** opens from every page with the magnifier in the header or the `/` key. It finds drivers, teams, circuits, races, seasons and
 pages, understands small typing mistakes and pairs such as "monza 2019", and is worked by keyboard alone. Before anything is typed it
@@ -134,6 +150,7 @@ flowchart LR
 | `nav/` | The tabs, their menus, the bar of a phone and the row inside a tab |
 | `search/` | The search window, its matching and the pages opened last |
 | `account/` | Sign-in and registration, in a dialog |
+| `garage/` | My garage: the picks, the badge, the choice, the page and the marks |
 | `methods/` | The method of every card and the glossary |
 | `ui/` | Card, notes, tooltips, empty and error states, buttons, dialogs, times |
 | `motion/` | The motion engine, held pages, closing pop-ups |
@@ -193,7 +210,7 @@ One engine (`motion/engine.ts`) moves the page. Cards hold no motion code.
 | Another season or race | The page keeps the old one until the new one has its data, then changes over once |
 | A card scrolled to | Rises, then its data comes in |
 | A pop-up, menu or tooltip | Opens, and closes the way it came |
-| Another page | The page transition |
+| Another page | The page transition; the new page opens at its top, and Back returns to the place left |
 
 The reader's reduced-motion setting turns all of it off.
 

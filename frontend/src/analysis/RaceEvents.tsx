@@ -74,7 +74,7 @@ function SeasonOvertaking({ year, races }: { year: number; races: RaceSummary[] 
     {view === 'Chart' ? <SeasonPasses d={state.data} year={year} order={order}/> : <div className="tg-table-wrap"><table className="tg-table">
       <thead><tr><th>#</th><th>Driver</th><th>Races</th><SortHead id="made" by={by} set={setBy}>Passes made</SortHead><SortHead id="per" by={by} set={setBy}>Per race</SortHead>
         <SortHead id="lost" by={by} set={setBy}>Passed</SortHead><SortHead id="net" by={by} set={setBy}>Net</SortHead><SortHead id="start" by={by} set={setBy}>Places at the start</SortHead></tr></thead>
-      <tbody>{rows.map((r, k) => <tr key={r.driver.id}>
+      <tbody>{rows.map((r, k) => <tr key={r.driver.id} data-driver={r.driver.id}>
         <td className="fl-num">{k + 1}</td>
         <td><span className="pace-team tint" style={colour(r.driver.team.name, year)}><i/>{r.driver.code}<small>{teamDisplayName(r.driver.team.name, year)}</small></span></td>
         <td className="fl-num pit-n">{r.races}</td>

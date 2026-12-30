@@ -93,7 +93,7 @@ function Parts({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year
   return <Card eyebrow="Qualifying" title="Part by part" table={view === 'Columns' ? sheet(order, { Driver: r => r.driver.code, Team: r => teamDisplayName(r.driver.team.name, year), ...Object.fromEntries(parts.map(p => [`${p} (s)`, (r: Row) => time(r, p)])) }) : undefined} actions={<Segments label="View" options={['Columns', 'Table'] as const} value={view} change={setView}/>}>
     {view === 'Columns' ? <PartColumns data={data} rows={rows} year={year}/> : <div className="tg-table-wrap"><table className="tg-table">
       <thead><tr><th>Driver</th>{parts.map((p, i) => <th key={p}>{p}{i > 0 && <small> change</small>}</th>)}</tr></thead>
-      <tbody>{order.map(r => <tr key={r.driver.id}>
+      <tbody>{order.map(r => <tr key={r.driver.id} data-driver={r.driver.id}>
         <td><Name r={r} year={year}/></td>
         {parts.map((p, i) => { const t = time(r, p), prev = i > 0 ? time(r, parts[i - 1]) : undefined
           return <td key={p} className="fl-num"><span className={t != null && t === partBest.get(p) ? 'fl-best' : undefined}>{t != null ? lapTime(t) : '–'}</span>
@@ -125,7 +125,7 @@ function TrapBars({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; y
         <span className="block text-[12px] font-[650] text-ink truncate">{who || 'no readings'}</span>
       </button> })}</div>
     <ol>{read.map(r => { const v = r[at]!, best = v === data.best[at]
-      return <li key={r.driver.id} className={'tint grid grid-cols-[18px_138px_minmax(0,1fr)_34px] gap-x-2 items-center h-7 text-[13px] upto-560:grid-cols-[18px_52px_minmax(0,1fr)_34px] ' + (best ? '-mx-2.5 px-2.5 rounded-lg bg-[color-mix(in_srgb,var(--fastest)_13%,transparent)]' : '')} style={colour(r.driver.team.name, year, r.step)}>
+      return <li key={r.driver.id} data-driver={r.driver.id} className={'tint grid grid-cols-[18px_138px_minmax(0,1fr)_34px] gap-x-2 items-center h-7 text-[13px] upto-560:grid-cols-[18px_52px_minmax(0,1fr)_34px] ' + (best ? '-mx-2.5 px-2.5 rounded-lg bg-[color-mix(in_srgb,var(--fastest)_13%,transparent)]' : '')} style={colour(r.driver.team.name, year, r.step)}>
         <small className="text-[11.5px] text-quiet text-right tabular-nums">{read.findIndex(x => x[at] === v) + 1}</small>
         <span className="pace-team [&&]:font-bold"><i/>{r.driver.code}<small className="upto-560:hidden">{teamDisplayName(r.driver.team.name, year)}</small></span>
         <span className="relative h-full"><span className="absolute inset-x-0 top-1/2 border-t border-dotted border-line"/><span className={`${barRight} left-0 h-2.5`} style={{ width: `${(v - lo) / (hi - lo) * 100}%` }}/></span>
@@ -143,7 +143,7 @@ function SpeedTraps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
   return <Card eyebrow="Top speed" title="Speed traps" table={view === 'Chart' ? sheet(rows, { Driver: r => r.driver.code, Team: r => teamDisplayName(r.driver.team.name, year), ...Object.fromEntries(TRAPS.map(([k, l]) => [`${l} (km/h)`, (r: Row) => r[k]])) }) : undefined} actions={TRAPS.some(([k]) => data.best[k] != null) && <Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
     {TRAPS.every(([k]) => data.best[k] == null) ? <Empty>No speed trap readings for this session.</Empty> : view === 'Chart' ? <TrapBars data={data} rows={rows} year={year}/> : <div className="tg-table-wrap"><table className="tg-table">
       <thead><tr><th>Driver</th>{TRAPS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
-      <tbody>{sorted.map(r => <tr key={r.driver.id}>
+      <tbody>{sorted.map(r => <tr key={r.driver.id} data-driver={r.driver.id}>
         <td><Name r={r} year={year}/></td>
         {TRAPS.map(([k]) => <td key={k} className={'fl-num' + (r[k] != null && r[k] === data.best[k] ? ' fl-top' : '')}>
           {k === 'st' ? <span className="fl-st tint" style={colour(r.driver.team.name, year, r.step)}>

@@ -60,14 +60,15 @@ function spread(list: { x: number; w: number }[], low: number, high: number): nu
   return xs
 }
 
-/** The car from above, nose to the left, with the places something is said about lit up. `quiet`: name the others too, without a figure. */
-export function CarTop({ zones, lit, picked, pick, quiet, label }: { zones: Zone[]; lit: Map<string, Lit>; picked?: string; pick?: (id: string) => void; quiet?: boolean; label: string }) {
-  const phone = usePhone(), named = zones.filter(z => lit.has(z.id) || quiet)
+/** The car from above, nose to the left, with the places something is said about lit up. `quiet`: name the others too, without a figure;
+ *  `bare`: the car alone. */
+export function CarTop({ zones, lit, picked, pick, quiet, bare, label }: { zones: Zone[]; lit: Map<string, Lit>; picked?: string; pick?: (id: string) => void; quiet?: boolean; bare?: boolean; label: string }) {
+  const narrow = usePhone(), phone = narrow || bare, named = zones.filter(z => lit.has(z.id) || quiet)
   const act = (z: Zone) => { const l = lit.get(z.id); return { ...(l && pick && { onClick: () => pick(z.id), className: 'cursor-pointer' }), ...tip(l?.tip) } }
   const row = (side: Zone['side']) => { const list = named.filter(z => z.side === side).sort((a, b) => a.at[0] - b.at[0]), xs = spread(list.map(z => ({ x: z.at[0], w: z.name.length * 7.4 + 20 })), 0, 960); return list.map((z, i) => ({ z, x: xs[i] })) }
   const body = 'fill-[color-mix(in_srgb,var(--text)_8%,var(--surface-2))] stroke-[color-mix(in_srgb,var(--text)_20%,transparent)] [stroke-width:1.5]'
   return <div>
-    <svg viewBox={phone ? '16 14 890 332' : '0 -46 960 468'} className="block w-full h-auto bg-[radial-gradient(60%_60%_at_50%_48%,color-mix(in_srgb,#4a5fe0_16%,transparent),transparent_75%)]" role="img" aria-label={label}>
+    <svg viewBox={phone ? '16 14 890 332' : '0 -46 960 468'} className={`block w-full h-auto ${bare ? '' : 'bg-[radial-gradient(60%_60%_at_50%_48%,color-mix(in_srgb,#4a5fe0_16%,transparent),transparent_75%)]'}`} role="img" aria-label={label}>
       <g className={body}>{both(<>
         <path d="M330 100C342 84 372 72 420 70L650 66C678 66 690 84 696 112V180H330Z"/><path d="M30 180C32 146 44 104 64 62H104C94 102 86 142 84 180ZM64 180V169Q150 162 266 148V180ZM700 118L806 106V180H700ZM838 92Q852 87 886 92V180H838Z"/>
         <path d="M266 148C310 139 360 137 404 140V180H266ZM404 92C476 86 548 98 606 130C656 156 700 168 762 174V180H404Z"/><path d="M196 108L238 150M240 108L256 148M722 112L706 168M768 112L748 172" strokeWidth="5" strokeLinecap="round"/>
@@ -83,7 +84,7 @@ export function CarTop({ zones, lit, picked, pick, quiet, label }: { zones: Zone
           <rect x={x - z.name.length * 3.7 - 8} y={top ? -44 : 362} width={z.name.length * 7.4 + 16} height="46" fill="transparent"/>
         </g> }))}
     </svg>
-    {phone && <div className="mt-3 gap-1.5 flex flex-wrap">{named.filter(z => lit.has(z.id)).map(z => { const l = lit.get(z.id)!
+    {phone && !bare && <div className="mt-3 gap-1.5 flex flex-wrap">{named.filter(z => lit.has(z.id)).map(z => { const l = lit.get(z.id)!
       return <button key={z.id} type="button" aria-pressed={picked === z.id} onClick={() => pick?.(z.id)} className="px-2.5 h-7.5 rounded-[10px] border border-line text-[12.5px] font-[650] aria-pressed:border-ink">{z.name} <b style={{ color: l.colour }}>{l.value}</b></button> })}</div>}
   </div>
 }

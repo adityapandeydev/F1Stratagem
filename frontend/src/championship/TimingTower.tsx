@@ -3,7 +3,7 @@ import { Empty } from '../ui/States'
 import { tip } from '../ui/tip'
 import { tangents, type Point } from './curve'
 import { raceCode, type Round } from './season'
-import { colour, fmt, teammateSteps, type Entry } from './standings'
+import { about, colour, fmt, teammateSteps, type Division, type Entry } from './standings'
 
 export type Metric = 'Points' | 'Together' | 'Gap to leader' | 'Position'
 
@@ -111,7 +111,7 @@ const polygon = (p: Point[]) => p.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed
 
 /** The championship as a line graph whose lines open into the standings: a line is as thick as the weekend brought points,
  *  the space between first and second is the lead, and pointing at a race turns the standings back to that day. */
-export function TimingTower({ entries, rounds, metric, limit, year }: { entries: Entry[]; rounds: Round[]; metric: Metric; limit: 'Top 6' | 'All'; year: number }) {
+export function TimingTower({ entries, rounds, metric, limit, year, division }: { division: Division; entries: Entry[]; rounds: Round[]; metric: Metric; limit: 'Top 6' | 'All'; year: number }) {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   useLayoutEffect(() => {
@@ -121,10 +121,10 @@ export function TimingTower({ entries, rounds, metric, limit, year }: { entries:
     watch.observe(box.current!)
     return () => watch.disconnect()
   }, [])
-  return <div ref={box} className="w-full min-w-0 self-center">{width > 0 && <Plot {...{ entries, rounds, metric, limit, year, width }}/>}</div>
+  return <div ref={box} className="w-full min-w-0 self-center">{width > 0 && <Plot {...{ entries, rounds, metric, limit, year, division, width }}/>}</div>
 }
 
-function Plot({ entries, rounds, metric, limit, year, width }: Parameters<typeof TimingTower>[0] & { width: number }) {
+function Plot({ entries, rounds, metric, limit, year, division, width }: Parameters<typeof TimingTower>[0] & { width: number }) {
   const [cursor, setCursor] = useState<number | null>(null)
   const uid = useId().replace(/[^\w-]/g, '')
   const { W, H, L, R, T, B, TX, TW, small } = layout(width, metric)
@@ -335,7 +335,7 @@ function Plot({ entries, rounds, metric, limit, year, width }: Parameters<typeof
       const size = Math.min(11.5, rowH - 1.5), totalW = total.length * (thinRows ? 6.6 : 11), place = s.position ?? '–'
       const name = (x: number, y: number, big: number, weight: number, w: number) =>
         <text x={x} y={y} style={ink(fitted(d.entry.short, big, w), weight, 'var(--text)')}>{d.entry.short}</text>
-      return <g key={d.id} className="tint" style={d.style} opacity={row?.o ?? 0} transform={`translate(${TX},${(row?.y ?? rowY(i)).toFixed(1)})`}>
+      return <g key={d.id} {...about(division, d.id)} className="tint" style={d.style} opacity={row?.o ?? 0} transform={`translate(${TX},${(row?.y ?? rowY(i)).toFixed(1)})`}>
         <defs><linearGradient id={`${uid}w${d.n}`}><stop stopColor="var(--series)" stopOpacity=".3"/><stop offset="1" stopColor="var(--series)" stopOpacity=".07"/></linearGradient></defs>
         <path d={`M0,0 h${TW - round} a${round},${round} 0 0 1 ${round},${round} v${rowH - 2 * round} a${round},${round} 0 0 1 -${round},${round} h${round - TW} z`} fill={`url(#${uid}w${d.n})`}/>
         <rect width="3" height={rowH} fill="var(--series)"/>

@@ -93,7 +93,7 @@ function Teams({ v, sign, year, picked, pick, partsReason }: { v: DevelopmentVie
       const about = t.change == null ? { who: name, why: t.reason, go: 'show its season' }
         : { who: name, big: `${signed(t.change)} ${sign}`, say: t.clear ? (t.change < 0 ? 'closer to the quickest car' : 'further back') : 'no clear change', range: { at: t.change, lo: t.lo!, hi: t.hi! },
           foot: `${a!.toFixed(2)} ${sign} over ${count(t.first.races, 'race')}, then ${b!.toFixed(2)} ${sign} over ${t.last.races}`, go: 'show its season' }
-      return <li key={t.team.id} style={colour(t.team.name, year)} className="tint border-t border-line">
+      return <li key={t.team.id} data-team={t.team.id} style={colour(t.team.name, year)} className="tint border-t border-line">
         <button type="button" aria-pressed={on} onClick={() => pick(t.team.id)} {...tip(about)}
           className={`${row} w-[calc(100%+20px)] -mx-2.5 px-2.5 min-h-11 py-1 rounded-xl text-left cursor-pointer transition-colors ${on ? 'bg-surface-2' : 'hover:bg-surface'}`}>
           <span className="min-w-0 gap-2 flex items-center text-[13.5px] font-semibold"><i className="w-1 h-3.5 flex-none rounded-[2px] bg-(--series)"/><span className="truncate">{name}</span></span>
@@ -147,7 +147,7 @@ function Table({ v, sign, year }: { v: DevelopmentView; sign: string; year: numb
   const gap = (g: number | null) => g == null ? '–' : `${g.toFixed(2)} ${sign}`
   return <div className="tg-table-wrap"><table className="tg-table">
     <thead><tr><th>Team</th><th>Races</th><th>First third</th><th>Middle</th><th>Last third</th><th>Change</th><th>80 % range</th><th>Parts</th></tr></thead>
-    <tbody>{v.teams.map(t => <tr key={t.team.id}>
+    <tbody>{v.teams.map(t => <tr key={t.team.id} data-team={t.team.id}>
       <td>{teamDisplayName(t.team.name, year)}</td><td className="fl-num">{t.races.length}</td>
       <td className="fl-num">{gap(t.first.gap)}</td><td className="fl-num">{gap(t.middle.gap)}</td><td className="fl-num">{gap(t.last.gap)}</td>
       {t.change == null ? <td colSpan={2} className="text-muted">{t.reason}</td> : <>

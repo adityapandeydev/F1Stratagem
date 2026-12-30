@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
 import { auth, closeAccount, passwordChecks, passwordStrength, useAccount, useAccountDialog, type Account } from './account'
+import { GarageLine } from '../garage/Badge'
 import { SignatureMark } from '../brand/SignatureMark'
 
 const acctHeadH2 = 'text-[25px] font-bold tracking-[-.03em]'
@@ -68,7 +69,7 @@ export function AccountDialog() {
       {view === 'done' && welcome ? <Done user={welcome} reason={d.reason}/>
         : view === 'changed' ? <Changed/>
         : view === 'password' && account.status === 'in' ? <PasswordForm user={account.user!} onDone={changed} onBack={close}/>
-        : <AuthForm mode={view === 'new' ? 'new' : 'in'} setMode={m => setView(m)} reason={d.reason} onSignedIn={signedIn}/>}
+        : <AuthForm mode={view === 'new' ? 'new' : 'in'} setMode={m => setView(m)} reason={d.reason} onSignedIn={signedIn} close={close}/>}
     </div>
   </dialog>
 }
@@ -131,7 +132,7 @@ function Banner({ error, n }: { error: string | null; n: number }) {
     <svg className="mt-px size-4.25 flex-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>{error}</p>
 }
 
-function AuthForm({ mode, setMode, reason, onSignedIn }: { mode: 'in' | 'new'; setMode: (m: 'in' | 'new') => void; reason?: string; onSignedIn: (u: Account) => void }) {
+function AuthForm({ mode, setMode, reason, onSignedIn, close }: { mode: 'in' | 'new'; setMode: (m: 'in' | 'new') => void; reason?: string; onSignedIn: (u: Account) => void; close: () => void }) {
   const [name, setName] = useState(''), [email, setEmail] = useState(''), [password, setPassword] = useState(''), [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [n, setN] = useState(0)
   const [emailTaken, setEmailTaken] = useState<string | null>(null)
@@ -155,9 +156,10 @@ function AuthForm({ mode, setMode, reason, onSignedIn }: { mode: 'in' | 'new'; s
     } finally { setBusy(false) }
   }
   return <form className="acct-form" onSubmit={submit} noValidate>
+    {!reason && <GarageLine onClick={close} className="mb-4 mr-10 border border-line"/>}
     <div className="acct-head">
       <h2 className={acctHeadH2} id="acct-title">{fresh ? 'Create your account' : 'Welcome back'}</h2>
-      <p className={acctHeadP}>{reason ?? 'An account keeps your calendars on every device.'}</p>
+      <p className={acctHeadP}>{reason ?? 'An account keeps your garage and your calendars on every device.'}</p>
     </div>
     <div className="acct-tabs" role="tablist" data-mode={mode}>
       <span className="left-1 inset-y-1 rounded-pill absolute w-[calc(50%_-_4px)] bg-transparent bg-(image:--tab-ink) [box-shadow:var(--tab-ink-shadow,none)] transition-[transform] duration-320 ease-[cubic-bezier(.3,.9,.3,1.1)] [&&]:motion-reduce:transition-none [.acct-tabs[data-mode=new]_&]:transform-[translateX(100%)]" aria-hidden="true"/>

@@ -1,0 +1,246 @@
+{
+  "$defs": {
+    "GarageCircuit": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "podiums": {
+          "type": "integer"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "visits": {
+          "items": {
+            "$ref": "#/$defs/GarageWeekend"
+          },
+          "type": "array"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "podiums",
+        "races",
+        "visits",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "GarageSide": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GarageCircuit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "current_season": {
+          "type": "integer"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "type": "array"
+        },
+        "family_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "given_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "podiums": {
+          "type": "integer"
+        },
+        "points": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "poles": {
+          "type": "integer"
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "season": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "titles": {
+          "type": "integer"
+        },
+        "weekends": {
+          "items": {
+            "$ref": "#/$defs/GarageWeekend"
+          },
+          "type": "array"
+        },
+        "wins": {
+          "type": "integer"
+        },
+        "years": {
+          "items": {
+            "$ref": "#/$defs/GarageYear"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "circuit",
+        "code",
+        "current_season",
+        "drivers",
+        "family_name",
+        "given_name",
+        "id",
+        "name",
+        "number",
+        "podiums",
+        "points",
+        "poles",
+        "position",
+        "season",
+        "starts",
+        "team",
+        "titles",
+        "weekends",
+        "wins",
+        "years"
+      ],
+      "type": "object"
+    },
+    "GarageWeekend": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "place": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "points": {
+          "type": "number"
+        },
+        "race": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code",
+        "event_key",
+        "outcome",
+        "place",
+        "points",
+        "race",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "GarageYear": {
+      "additionalProperties": false,
+      "properties": {
+        "champion": {
+          "type": "boolean"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "champion",
+        "season",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/GarageSide",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "garage-side"
+}

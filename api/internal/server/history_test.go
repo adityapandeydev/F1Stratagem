@@ -178,6 +178,18 @@ func newHistory(t *testing.T) *env {
 	stats(e4, dr(e4, ver, "season", st{2, 50, 0, 0}), dr(e4, ver, "career", st{3, 101, 1, 0}),
 		dr(e4, bea, "season", st{0, 15, 0, 0}), dr(e4, bea, "career", st{0, 15, 0, 0}),
 		co(e4, rbr, "season", st{2, 50, 0, 0}), co(e4, rbr, "career", st{3, 101, 1, 0}))
+	// the weekends on their own
+	event := func(e ev, rows ...func(int64)) {
+		out := f.output("stats.weekend", e.key, true)
+		for _, r := range rows {
+			r(out)
+		}
+	}
+	event(e1, dr(e1, ver, "event", st{1, 25, 0, 0}), co(e1, rbr, "event", st{1, 25, 0, 0}))
+	event(e2, dr(e2, ver, "event", st{0, 26, 0, 0}), co(e2, rbr, "event", st{0, 26, 0, 0}))
+	event(e3, dr(e3, ver, "event", st{1, 25, 0, 0}))
+	event(e4, dr(e4, ver, "event", st{1, 25, 0, 0}), co(e4, rbr, "event", st{1, 25, 0, 0}))
+	event(sealedEv, dr(sealedEv, ver, "event", st{1, 25, 0, 0}))
 	stats(sealedEv, dr(sealedEv, ver, "season", st{20, 999, 1, 0}), dr(sealedEv, ver, "career", st{99, 9999, 9, 0}))
 
 	noteOut := map[int]int64{2023: f.output("standings.notes", "2023", true), 2024: f.output("standings.notes", "2024", true)}
@@ -754,13 +766,6 @@ func TestCircuitLeaderboardAndTeammates(t *testing.T) {
 			select o.id, k, 2024, r, 'red_bull', 'Red Bull', 'max_verstappen', 'perez', 'qualifying', qw, rw, why
 			from analysis.outputs o, (values ('2024-01', 1, 'perez', 'max_verstappen', ''), ('2024-02', 2, 'max_verstappen', null, 'perez retired')) v(k, r, qw, rw, why)
 			where o.kind = 'teammates.h2h'`,
-		// event-scope statistics at Bahrain (the fixture has season and career scopes only)
-		`insert into analysis.stats (output_id, event_key, season, round, entity_type, entity_id, entity_name, scope,
-			entries, starts, wins, podiums, poles, points, points_finishes, classified, retirements, disqualifications,
-			laps, sprint_starts, sprint_wins, sprint_podiums, one_twos, titles, runner_ups, finish_sum, finish_n)
-			select output_id, k, left(k, 4)::int, 1, 'driver', 'max_verstappen', 'Max Verstappen', 'event',
-			1, 1, 1, 1, 1, 25, 1, 1, 0, 0, 57, 0, 0, 0, 0, 0, 0, 1, 1
-			from (select output_id from analysis.stats_current limit 1) o, (values ('2023-01'), ('2024-01')) v(k)`,
 	} {
 		if _, err := e.pool.Exec(ctx, q); err != nil {
 			t.Fatal(err)

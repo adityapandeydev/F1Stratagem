@@ -120,6 +120,18 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.DriverStarts(r.Context(), id)
 	})
+	for path, read := range map[string]func(context.Context, string, string) (GarageSide, error){"drivers": s.GarageDriver, "constructors": s.GarageTeam} {
+		route("GET /api/v1/garage/"+path+"/{id}", func(r *http.Request) (any, error) {
+			id, circuit := r.PathValue("id"), r.URL.Query().Get("circuit")
+			if !idRe.MatchString(id) {
+				return nil, invalidParam("id", "unknown id format")
+			}
+			if circuit != "" && !idRe.MatchString(circuit) {
+				return nil, invalidParam("circuit", "circuit must be a circuit id like yas_marina")
+			}
+			return read(r.Context(), id, circuit)
+		})
+	}
 	route("GET /api/v1/history/constructors", func(r *http.Request) (any, error) {
 		return s.Directory(r.Context(), "constructors")
 	})

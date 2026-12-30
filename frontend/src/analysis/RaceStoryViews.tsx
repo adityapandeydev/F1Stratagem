@@ -120,7 +120,7 @@ export function LapRows({ drivers, year, focus }: { drivers: Driver[]; year: num
   return <div className="rs-laps">
     <p className="pace-legend">{compounds.map(c => <span key={c}><Tyre compound={c === 'UNKNOWN' ? null : c}/></span>)}
       <span><i className="rounded-[3px] border border-muted w-3.5 h-2.25 bg-ink-15"/>middle half</span><span><i className="w-0.75 h-3 bg-ink"/>median</span><span className="pit-n">quickest median first · laps slower than the scale (wet or slowed laps) drawn at the right edge</span></p>
-    <ol>{rows.map((r, i) => <li key={r.d.id} className={'tint gap-3 border-t border-t-[color-mix(in_srgb,var(--line)_50%,transparent)] grid grid-cols-[minmax(110px,160px)_minmax(0,1fr)_76px_150px] items-center min-h-8 transition-[opacity] duration-200 [&.dim]:opacity-30 [&&]:upto-700:grid-cols-[70px_minmax(0,1fr)_60px]' + (focus && focus !== r.d.id ? ' dim' : '')} style={colour(r.d.team, year, r.d.step)}
+    <ol>{rows.map((r, i) => <li key={r.d.id} data-driver={r.d.id} className={'tint gap-3 border-t border-t-[color-mix(in_srgb,var(--line)_50%,transparent)] grid grid-cols-[minmax(110px,160px)_minmax(0,1fr)_76px_150px] items-center min-h-8 transition-[opacity] duration-200 [&.dim]:opacity-30 [&&]:upto-700:grid-cols-[70px_minmax(0,1fr)_60px]' + (focus && focus !== r.d.id ? ' dim' : '')} style={colour(r.d.team, year, r.d.step)}
       {...tip({ who: r.d.code, side: count(r.laps.length, 'clean lap'), rows: [['Median', fmtLap(r.median!)], ['Mean', fmtLap(r.mean!)]] })}>
       <span className="pace-team upto-700:last:hidden"><i className="bg-(color:--series)"/>{r.d.code}<small className="upto-700:hidden">{teamDisplayName(r.d.team, year)}</small></span>
       <span className="relative h-7 upto-700:last:hidden">

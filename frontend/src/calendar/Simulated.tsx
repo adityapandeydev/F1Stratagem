@@ -89,7 +89,7 @@ function Winners({ s, y, look, venues, pick }: { s: CalendarSimulation; y: Simul
       </div>
       <div className="min-w-0">
         <div className={`${cols} pb-2 text-quiet text-[11.5px] font-[650]`}><span/><span/><span>{kind === 'Drivers' ? 'Driver' : 'Team'}</span><span>Champion</span><span className="upto-700:hidden">Points, eight seasons in ten inside the bar</span><span className="text-right">Wins</span></div>
-        {(all ? rows : rows.slice(0, SHOWN)).map((r, i) => <div key={r.id} className={`tint ${cols} min-h-10.75 border-t border-line text-[14.5px] upto-700:py-2`} style={r.style}
+        {(all ? rows : rows.slice(0, SHOWN)).map((r, i) => <div key={r.id} {...{ [kind === 'Drivers' ? 'data-driver' : 'data-team']: r.id }} className={`tint ${cols} min-h-10.75 border-t border-line text-[14.5px] upto-700:py-2`} style={r.style}
           {...tip({ who: r.full, side: r.under || undefined, rows: [['Champion', chance(r.title)], ['Points', `${Math.round(r.points)} on average`], ['Eight in ten', `${Math.round(r.points_lo)} to ${Math.round(r.points_hi)}`], ['Wins', `${r.wins.toFixed(1)} a season`]] })}>
           <span className="text-quiet tabular-nums">{i + 1}</span><i className="h-5.25 rounded-[2px] bg-(color:--series)"/>
           <b className="min-w-0 truncate font-[650]">{r.name}{r.under && <small className="ml-1.75 text-muted text-[12px] font-[450] upto-700:hidden">{r.under}</small>}</b>
@@ -154,7 +154,7 @@ function Suits({ s, y }: { s: CalendarSimulation; y: SimulatedYear }) {
   const said = (v: number) => { const n = Math.round(Math.abs(v)); return n === 0 ? '0' : `${v > 0 ? '+' : '−'}${n}` }
   return <Card eyebrow={`Year ${y.year} · against the ${s.season} calendar, same cars`} title="Who this calendar suits" className="flex flex-col"
     table={rows.length ? sheet(rows, { Team: r => r.name, 'Points against the real calendar': r => +r.gain.toFixed(1), 'By chance alone up to': r => +(r.gain_margin ?? 0).toFixed(1) }) : false} share={rows.length > 0}>
-    {!rows.length ? <Empty>The {s.season} calendar has not been simulated.</Empty> : <ul className="mt-1 grid gap-1">{rows.map(r => <li key={r.team.id} className="tint grid min-h-8 grid-cols-[4px_minmax(96px,150px)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-2 text-[14.5px]" style={colour(r.team.name, s.season)}
+    {!rows.length ? <Empty>The {s.season} calendar has not been simulated.</Empty> : <ul className="mt-1 grid gap-1">{rows.map(r => <li key={r.team.id} data-team={r.team.id} className="tint grid min-h-8 grid-cols-[4px_minmax(96px,150px)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-2 text-[14.5px]" style={colour(r.team.name, s.season)}
         {...tip({ who: r.name, big: `${said(r.gain)} points`, say: `against ${y.races.length} races of the real calendar`, foot: `by chance alone up to ±${(r.gain_margin ?? 0).toFixed(1)}` })}>
       <i className="h-4.75 rounded-[2px] bg-(color:--series)"/><b className="truncate font-[650]">{r.name}</b>
       {[-1, 1].map(side => { const on = side > 0 ? r.gain >= 0 : r.gain < 0, bar = <i key="b" className={`h-4.75 min-w-0.5 rounded-[6px] opacity-85 ${Math.round(r.gain) === 0 ? 'bg-line' : side > 0 ? 'bg-better' : 'bg-worse'}`} style={{ width: `${Math.abs(r.gain) / most * 72}%` }}/>

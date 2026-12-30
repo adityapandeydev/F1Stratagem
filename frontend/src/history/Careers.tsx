@@ -63,13 +63,13 @@ export function Careers({ rows, all, kind, last, sort, by }: { rows: DirectoryEn
     {phone ? <><div className="mb-3 gap-x-4 gap-y-1 flex flex-wrap text-[12.5px]">{figures[kind].map(([k, l]) => head(k, l))}</div><div ref={el}>{axis}</div></>
       : <div className={`${GRID} pb-2 text-[11.5px]`}><span className="text-quiet">#</span>{head('name', kind[0].toUpperCase() + kind.slice(1, -1))}<div ref={el}>{axis}</div>{figures[kind].map(([k, l]) => head(k, l))}</div>}
     <ol>{rows.map((e, i) => phone
-      ? <li key={e.id} className="py-3 relative min-w-0 border-t border-line">
+      ? <li key={e.id} data-driver={kind === 'drivers' ? e.id : undefined} data-team={kind === 'constructors' ? e.id : undefined} className="py-3 relative min-w-0 border-t border-line">
         <div className="gap-3 flex items-baseline"><span className="text-quiet text-[12px] tabular-nums">{i + 1}</span><span className="min-w-0 flex-1">{named(e)}<small className="block text-muted text-[12px]">{[e.nationality, span(e)].filter(Boolean).join(' · ')}</small></span>
           <span className="text-right"><b className="text-[24px] font-[250] tracking-[-.03em] tabular-nums">{e.wins}</b><small className="ml-1 text-muted">{e.wins === 1 ? 'win' : 'wins'}</small></span></div>
         <div className="mt-1">{strip(e)}</div>
         <p className="mt-1 text-muted text-[12px]">{figures[kind].filter(([k]) => k !== 'wins' && k !== 'titles').map(([k, l]) => `${e[k]} ${l.toLowerCase()}`).join(' · ')}{e.titles > 0 && <b className="ml-1.5 text-[#e8b93c] light:text-[#8a5a00]">{count(e.titles, 'title')}</b>}</p>
       </li>
-      : <li key={e.id} className={`${GRID} relative h-13.5 border-t border-line hover:bg-ink-3`}>
+      : <li key={e.id} data-driver={kind === 'drivers' ? e.id : undefined} data-team={kind === 'constructors' ? e.id : undefined} className={`${GRID} relative h-13.5 border-t border-line hover:bg-ink-3`}>
         <span className="text-quiet text-[12px] tabular-nums">{i + 1}</span>
         <span className="leading-[1.3] min-w-0">{named(e)}<small className="block truncate text-muted text-[12px]">{[e.nationality, span(e)].filter(Boolean).join(' · ')}</small></span>
         {strip(e)}

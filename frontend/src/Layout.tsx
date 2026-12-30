@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion } from 'motion/react'
-import { Link, useLocation, useOutlet } from 'react-router'
+import { Link, useLocation, useNavigationType, useOutlet } from 'react-router'
 import { BootIntro, shouldShowIntro } from './components/BootIntro'
 import { Header } from './components/Header'
 import { RequestLine } from './components/RequestLine'
@@ -80,11 +80,13 @@ export function Layout() {
   const [intro, setIntro] = useState(shouldShowIntro)
   const [covered, setCovered] = useState(intro)
   const revealPage = useCallback(() => setCovered(false), [])
-  const from = useRef(pathname + search)
+  const from = useRef(pathname + search), way = useNavigationType()
   useLayoutEffect(() => {
     if (from.current !== pathname + search) headed(from.current, pathname + search)
+    // another page opens at its top; Back returns to where the reader was
+    if (way === 'PUSH' && pageKey(from.current.split('?')[0]) !== pageKey(pathname)) scrollTo({ top: 0, behavior: 'instant' })
     from.current = pathname + search
-  }, [pathname, search])
+  }, [pathname, search, way])
   useLayoutEffect(() => covered ? undefined : startMotion(stage.current!), [covered, stage])
   // a link can name a card: open it as it was shared (`key`: every way to an address, the same one again too)
   useEffect(() => { if (!covered) openLinked() }, [covered, key, hash])
