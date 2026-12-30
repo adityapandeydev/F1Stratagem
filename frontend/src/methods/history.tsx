@@ -117,3 +117,24 @@ export const recordWall = method({ id: 'records-all', area: 'History', card: 'Ev
   ['The shape', 'How the record rose, from its first holder to today, in the colours of its holders.'],
   ['One season, one circuit', 'The season so far counts too. A circuit is the place, whatever the race was called; layouts are not told apart.'],
   ['Next one close', 'The record that would fall first if the drivers behind its holder go on as in their last 24 starts.']] })
+
+export const strikeClimb = method({ id: 'strike-climb', area: 'History', card: 'The same race of every career', at: '/history/strike-rate', parts: () => [
+  ['The line', 'Stands on one race of every career at once, the first, the hundredth or any other, whenever it was run. So a long career is not ahead only because it was long.'],
+  ['The filled shapes', 'What each driver had done by every start. After the line they are paler.'],
+  ['Counting', 'Starts are counted as the official records count them, at every Grand Prix of the championship since 1950. Sprints are left out.'],
+  ['The place', 'Among the drivers picked who started that often. When two are equal, the one who got there in fewer starts is ahead.'],
+  ['Most of anyone', 'For every number of races, the driver who had done it most by then, among all who started at least that often. One who only equals the leader stands behind; of two who are equal at the same start, the earlier career.'],
+  ['Colours', 'A driver has the colour of their last team, or a shade of it when two would look the same. The strips show the teams of the whole career.']] })
+
+export const strikeWays = method({ id: 'strike-ways', area: 'History', card: 'Three ways to count', at: '/history/strike-rate', parts: () => [
+  ['In total', 'Over the whole career. It favours long careers.'],
+  ['Share of starts', 'How many of the starts brought it. It can fall again in the last years of a career.'],
+  ['After as many races', 'What each had done by the race the line above stands on. A career that ended before is shown paler, with all it had.'],
+  ['Poles', 'Belong to the driver credited with pole position, also when they then did not start the race.'],
+  ['The columns', 'Each stat has its own scale: the highest column is the best of the drivers picked.']] })
+
+export const strikeField = method<{ from: number }>({ id: 'strike-field', area: 'History', card: 'How long, and how often', at: '/history/strike-rate', parts: ({ from }) => [
+  ['The field', 'Every dot and car is a career: to the right the longer ones, up those that did it in a larger share of their starts.'],
+  ['The ranking', `By the share of the starts, for drivers with ${from ?? 'enough'} starts or more. When two are equal, the one with the larger share of podiums is ahead, then of finishes in the points, then the longer career.`],
+  ['Colours', 'The team the driver won most with; without a win, the one they started most for.'],
+  ['Who has a name', 'The driver picked, those of the climb, the highest shares and the longest careers, where there is room.']] })

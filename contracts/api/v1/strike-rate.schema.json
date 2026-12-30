@@ -1,0 +1,249 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "RecordPerson": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "racing": {
+          "type": "boolean"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "racing",
+        "season",
+        "team"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "StrikeCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "podiums": {
+          "type": "integer"
+        },
+        "points": {
+          "type": "integer"
+        },
+        "poles": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "podiums",
+        "points",
+        "poles",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "StrikeLeader": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "to": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "from",
+        "id",
+        "to"
+      ],
+      "type": "object"
+    },
+    "StrikeLine": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "id"
+      ],
+      "type": "object"
+    },
+    "StrikePlace": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "place": {
+          "type": "integer"
+        },
+        "share": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "place",
+        "share"
+      ],
+      "type": "object"
+    },
+    "StrikeRateResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "$ref": "#/$defs/Event"
+        },
+        "count": {
+          "type": "string"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/StrikeSide"
+          },
+          "type": "array"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "leaders": {
+          "items": {
+            "$ref": "#/$defs/StrikeLeader"
+          },
+          "type": "array"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/StrikeLine"
+          },
+          "type": "array"
+        },
+        "ranking": {
+          "items": {
+            "$ref": "#/$defs/StrikePlace"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "count",
+        "drivers",
+        "from",
+        "leaders",
+        "lines",
+        "ranking"
+      ],
+      "type": "object"
+    },
+    "StrikeSide": {
+      "additionalProperties": false,
+      "properties": {
+        "first": {
+          "type": "integer"
+        },
+        "last": {
+          "type": "integer"
+        },
+        "person": {
+          "$ref": "#/$defs/RecordPerson"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "totals": {
+          "$ref": "#/$defs/StrikeCounts"
+        }
+      },
+      "required": [
+        "first",
+        "last",
+        "person",
+        "starts",
+        "totals"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/StrikeRateResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "strike-rate"
+}

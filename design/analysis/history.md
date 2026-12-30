@@ -158,6 +158,33 @@ flowchart LR
   first race.
 - **Waiting.** While the result of the last race is missing nothing is told, because every figure would be one race behind.
 
+## Strike rate
+
+Careers have different lengths: a total favours the long one, a share the short one. The page counts wins, podiums, poles and finishes
+in the points in three ways: in total, as a share of the starts, and after the same number of starts. The API counts them from the
+statistics after every event (`api/internal/history/strikerate.go`), so they agree with the records and the career pages.
+
+```mermaid
+flowchart LR
+    stats["Statistics after every event"] --> career["Every career,<br/>start by start"]
+    career --> same["After the same<br/>number of starts"]
+    career --> total["In total"]
+    career --> share["Share of<br/>the starts"]
+    share --> enough{"30 starts<br/>or more?"}
+    enough -- "yes" --> ranking["Place in<br/>the ranking"]
+```
+
+- **From 30 starts.** A share of fewer starts says little: one win in two races would lead the ranking. Drivers with fewer can still be
+  compared by hand.
+- **Same share.** The driver with more podiums per start is ahead, then with more finishes in the points per start, then the longer career,
+  then the earlier one.
+- **Most of anyone.** After every number of starts, the driver who had done it most often by then among all who started that often. Whoever only
+  equals the leader stands behind. When the leader's career ends, the one who reached the figure in fewer starts takes over.
+- **A pole without a start.** A driver who took pole and did not start the race keeps the pole; it stands at the start before.
+- **Points.** Until 1959 the first five scored, from 2010 the first ten. Finishes in the points therefore compare drivers of one time
+  better than drivers of different times.
+- **Thin lines.** The chart draws careers with three or more, because fewer make no line.
+
 ## Teammate head-to-heads
 
 Every pair of drivers who started for one constructor, at every race.

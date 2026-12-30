@@ -145,6 +145,20 @@ func (s *Store) Routes(mux *http.ServeMux, wrap web.Wrap) {
 		}
 		return s.Record(r.Context(), kind, r.PathValue("record"))
 	})
+	route("GET /api/v1/history/strike-rate", func(r *http.Request) (any, error) {
+		count, err := oneOf(r, "count", strikeCounts[0], strikeCounts...)
+		if err != nil {
+			return nil, err
+		}
+		return s.StrikeRate(r.Context(), count)
+	}, "count")
+	route("GET /api/v1/history/strike-rate/{driver}", func(r *http.Request) (any, error) {
+		id := r.PathValue("driver")
+		if !idRe.MatchString(id) {
+			return nil, invalidParam("driver", "unknown driver id format")
+		}
+		return s.StrikeCareer(r.Context(), id)
+	})
 	for path, read := range map[string]func(context.Context, string, string) (GarageSide, error){"drivers": s.GarageDriver, "constructors": s.GarageTeam} {
 		route("GET /api/v1/garage/"+path+"/{id}", func(r *http.Request) (any, error) {
 			id, circuit := r.PathValue("id"), r.URL.Query().Get("circuit")

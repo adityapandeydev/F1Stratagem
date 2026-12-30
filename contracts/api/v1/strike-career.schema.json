@@ -1,0 +1,177 @@
+{
+  "$defs": {
+    "RecordPerson": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "racing": {
+          "type": "boolean"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "racing",
+        "season",
+        "team"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "StrikeCareer": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "$ref": "#/$defs/StrikeStarts"
+        },
+        "first": {
+          "type": "integer"
+        },
+        "last": {
+          "type": "integer"
+        },
+        "person": {
+          "$ref": "#/$defs/RecordPerson"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/StrikeTeam"
+          },
+          "type": "array"
+        },
+        "totals": {
+          "$ref": "#/$defs/StrikeCounts"
+        }
+      },
+      "required": [
+        "at",
+        "first",
+        "last",
+        "person",
+        "starts",
+        "teams",
+        "totals"
+      ],
+      "type": "object"
+    },
+    "StrikeCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "podiums": {
+          "type": "integer"
+        },
+        "points": {
+          "type": "integer"
+        },
+        "poles": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "podiums",
+        "points",
+        "poles",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "StrikeStarts": {
+      "additionalProperties": false,
+      "properties": {
+        "podiums": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "points": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "poles": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "wins": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "podiums",
+        "points",
+        "poles",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "StrikeTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "season": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/Ref"
+        }
+      },
+      "required": [
+        "season",
+        "starts",
+        "team"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/StrikeCareer",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "strike-career"
+}

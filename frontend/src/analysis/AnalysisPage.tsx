@@ -99,7 +99,7 @@ export function ComparePage() {
   return <main className={`championship analysis ${championshipClass}`} aria-labelledby="analysis-title">
     <header className="champ-heading">
       <div>
-        <p className="eyebrow">Every season since {view.since}</p>
+        <p className="eyebrow">Every {view.of ?? 'season'} since {view.since}</p>
         <h1 className="[&&]:mt-2 [&&]:text-[clamp(34px,3.2vw,46px)]" id="analysis-title">{view.label}</h1>
       </div>
     </header>

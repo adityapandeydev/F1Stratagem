@@ -29,6 +29,8 @@ var Contracts = map[string]any{
 	"records":               RecordsResponse{},
 	"record":                RecordDetail{},
 	"record-reach":          RecordReach{},
+	"strike-rate":           StrikeRateResponse{},
+	"strike-career":         StrikeCareer{},
 	"garage-side":           GarageSide{},
 	"constructor":           ConstructorResponse{},
 }

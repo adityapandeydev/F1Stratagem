@@ -35,7 +35,7 @@ and globe is drawn by the site's own SVG and canvas code.
 | `/history/seasons/:season` | One season: races, standings, statistics |
 | `/history/seasons/:season/:round` | One race: results, qualifying, head-to-heads, circuit |
 | `/history/{drivers, constructors, engines, nations, circuits}` | Directories: every career as one line with a bar for each season, or as a table |
-| `/history/{across-eras, champions, dominant-cars, rookies}` | The [views of every season at once](#views-of-every-season) |
+| `/history/{across-eras, champions, dominant-cars, rookies, strike-rate}` | The [views of every season at once](#views-of-every-season) |
 | `/history/records/{drivers, constructors, engines, nations}` | **Records:** one record through the years with everybody who held it, first times by age, the fewest starts to every number, and every record as a tile; `?record=` opens one |
 | `/history/drivers/:id`, `/history/circuits/:circuit` | One driver's career, down to every start; one circuit with its map, layouts and races |
 | `/community`, `/community/calendars/:id` | **Community:** what was new on the cars at every weekend, on a car seen from above, and published fan calendars; one fan calendar |
@@ -124,6 +124,7 @@ They need no season or race and stand in History, under Compare.
 | **Champions** | Champions side by side, every title car since 1950, its rivals, how close the field was, how hard the title was to win |
 | **Dominant cars** | The best car of every season since 1950, and how far it was clear of the next |
 | **Rookies** | Every first season since 1980 |
+| **Strike rate** | Up to four careers since 1950 at the same race, in total and as a share of their starts; every driver by how long and how often |
 
 A card that shows a gap has a switch between percent and the unit it was measured in: km/h for speed through corners, seconds a lap for pace. The API supplies the lap the seconds stand for;
 teammate pairs and rookies, which span many seasons, use a lap of 90 s. Shares, chances and comparisons across eras are percent only.

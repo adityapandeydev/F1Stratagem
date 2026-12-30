@@ -12,9 +12,9 @@ export const ICONS = { line: 'M2 14 8 8l5 4 6-8 7 3', columns: 'M3 16V9m6 7V4m6 
 
 /** `line`: what the view holds, in a few words; `say`: a sentence under its picture in the menu. `since`: a view of every season at once,
  *  from that year; it stands in History (Compare) or beside the ratings (All seasons), the others in the Analysis. `load`: fetches the
- *  view's code, when it is opened or pointed at. */
+ *  view's code, when it is opened or pointed at. `of`: what it holds every one of, when that is not the season. */
 export type View = { id: string; group: typeof groups[number] | 'Compare' | 'All seasons'; label: string; line: string; say: string; icon: keyof typeof ICONS
-  tag?: string; since?: number; load: () => Promise<Draw> }
+  tag?: string; since?: number; of?: 'driver'; load: () => Promise<Draw> }
 
 const pace = (session: 'race' | 'qualifying') => async (): Promise<Draw> => {
   const [{ PaceView }, { Development }, { SaturdaySunday }] = await Promise.all([import('./PaceView'), import('./Development'), import('./SaturdaySunday')])
@@ -47,6 +47,7 @@ export const views: View[] = [
   { id: 'champions', group: 'Compare', label: 'Champions', since: 1950, line: 'How hard each title was', say: 'Every title car, its rivals, and how hard the title was to win.', icon: 'columns', load: () => import('./Champions').then(m => () => <m.ChampionsView/>) },
   { id: 'dominant-cars', group: 'Compare', label: 'Dominant cars', since: 1950, line: 'The best car of every season', say: 'The best car of every season, and how much clear road it had.', icon: 'bars', load: () => import('./DominantCars').then(m => () => <m.DominantCarsView/>) },
   { id: 'rookies', group: 'Compare', label: 'Rookies', since: 1980, line: 'First seasons, race by race', say: 'Every first season since 1980, race by race.', icon: 'line', load: () => import('./Rookies').then(m => () => <m.RookiesView/>) },
+  { id: 'strike-rate', group: 'Compare', label: 'Strike rate', since: 1950, of: 'driver', line: 'How often each driver won', say: 'Any careers side by side: who had won more after as many races, and how often.', icon: 'line', load: () => import('./strike/StrikeRate').then(m => () => <m.StrikeRateView/>) },
   { id: 'best-drives', group: 'All seasons', label: 'Best drives', since: 2018, line: 'The best race of each season', say: 'The best rated races of every season since 2018.', icon: 'dots', load: () => import('./BestDrives').then(m => () => <m.BestDrivesView/>) },
 ]
 export const viewOf = (id: string | undefined) => views.find(v => v.id === (id ?? 'race-pace'))

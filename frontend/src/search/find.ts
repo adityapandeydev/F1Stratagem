@@ -24,7 +24,7 @@ const COUNTRY: Record<string, string> = { UK: 'britain england', USA: 'america u
 /** Other words people use for a page. */
 const ALSO: Record<string, string> = {
   tyres: 'tyre wear deg', strategies: 'strategy pit stops stints tyre', 'race-story': 'gaps positions lap times stints', 'top-speed': 'trap tow drs', overtaking: 'overtakes passes', teammates: 'teammate head',
-  'driver-swap': 'swap car', drivers: 'compare', champions: 'champion titles', 'dominant-cars': 'dominance fastest car greatest best car ever', reliability: 'breakdowns failures retirements', 'circuit-fit': 'tracks suit', 'car-profile': 'corners straights', 'fastest-laps': 'sectors', rookies: 'rookie debut',
+  'driver-swap': 'swap car', drivers: 'compare', champions: 'champion titles', 'dominant-cars': 'dominance fastest car greatest best car ever', reliability: 'breakdowns failures retirements', 'circuit-fit': 'tracks suit', 'car-profile': 'corners straights', 'fastest-laps': 'sectors', rookies: 'rookie debut', 'strike-rate': 'careers compare percentage share wins podiums poles per start win rate',
 }
 const SITE: { id: string; name: string; sub: string; icon: View['icon']; to: string; also?: string }[] = [
   { id: 'championship', name: 'Championship', sub: 'The standings, race by race', icon: 'line', to: '/championship', also: 'points standings' },

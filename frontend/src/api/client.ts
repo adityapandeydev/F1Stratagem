@@ -54,6 +54,8 @@ import type { CarAndDrivers } from './types/car-and-drivers'
 import type { FastestDrivers } from './types/fastest-drivers'
 import type { RatingsAllTime } from './types/ratings-all-time'
 import type { Rookies } from './types/rookies'
+import type { StrikeCareer } from './types/strike-career'
+import type { StrikeRate } from './types/strike-rate'
 import type { DriverStarts } from './types/driver-starts'
 import type { Records } from './types/records'
 import type { Record as RecordDetail } from './types/record'
@@ -217,6 +219,9 @@ export const api = {
     getJson<ChampionDriver>(`/api/v1/champions/drivers/${encodeURIComponent(id)}${q({ session, basis })}`, signal),
   // every Grand Prix a driver started
   driverStarts: (id: string, signal?: AbortSignal) => getJson<DriverStarts>(`/api/v1/history/drivers/${encodeURIComponent(id)}/starts`, signal),
+  // how often it was done per start, for every driver, and one career start by start
+  strikeRate: (count: string, signal?: AbortSignal) => getJson<StrikeRate>(`/api/v1/history/strike-rate${q({ count })}`, signal),
+  strikeCareer: (driver: string, signal?: AbortSignal) => getJson<StrikeCareer>(`/api/v1/history/strike-rate/${encodeURIComponent(driver)}`, signal),
   // the records since 1950, and one of them with the careers behind it
   records: (kind: string, signal?: AbortSignal) => getJson<Records>(`/api/v1/records/${kind}`, signal),
   record: (kind: string, id: string, signal?: AbortSignal) => getJson<RecordDetail>(`/api/v1/records/${kind}/${id}`, signal),

@@ -51,6 +51,7 @@ const SETS = {
   'cornering-style': () => [['lines', 957]],
   'driver-swap': () => [{ side: [['lanes', 890, undefined, 'Expected finishing position'], ['sides', 890, 'What he brings', 'Why']], cols: 'minmax(0,1.3fr) minmax(0,1fr)' }],
   rookies: () => [['lines', 811], ['matrix', 1033, 'Every rookie, race by race'], ['bars', 802, 'Who was quickest, and who learned fastest']],
+  'strike-rate': () => [['lines', 1142], ['bars', 501, undefined, 'Three ways to count'], ['dots', 1147]],
   teammates: y => [['lanes', 641, 'Every pair on one line', 'Tug of war'], ['bars', 745, 'Race by race', y ? `Teammates · ${y} season` : 'Teammates']],
   pace: y => [['bars', 1406, undefined, season(y)], ['lanes', 931, 'What the car could do, and what the drivers made of it']],
   ratings: () => [podium(568), ['matrix', 1255, 'Everyone, category by category', 'The whole field'], ['bars', 800, 'The season, drive by drive'], ['bars', 460, undefined, 'Head to head']],
