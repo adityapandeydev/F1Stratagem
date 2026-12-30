@@ -52,8 +52,9 @@ func intQuery(r *http.Request, name string) (int, error) {
 }
 
 // Routes: the catalog, and per measure the routes its family serves (listed in the catalog), plus lap data.
-func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
-	route := func(pattern string, f func(*http.Request) (any, error)) {
+// wrap is the response cache; each route names the query parameters it reads.
+func (s *Store) Routes(mux *http.ServeMux, wrap web.Wrap) {
+	route := func(pattern string, f func(*http.Request) (any, error), params ...string) {
 		mux.Handle(pattern, wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			out, err := f(r)
 			if err != nil {
@@ -61,7 +62,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 				return
 			}
 			web.JSON(w, http.StatusOK, out)
-		})))
+		}), params...))
 	}
 	// measureOf resolves the {measure} of a route and checks its family serves the route.
 	measureOf := func(r *http.Request, routeName string) (measure, site, error) {
@@ -114,7 +115,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("as_of", "as_of must be the key of a published event like 2024-05")
 		}
 		return s.PaceSeason(r.Context(), m, season, asOf)
-	})
+	}, "as_of")
 	route("GET /api/v1/analysis/{measure}/seasons/{season}/events", func(r *http.Request) (any, error) {
 		m, _, err := measureOf(r, "seasons/{season}/events")
 		if err != nil {
@@ -144,7 +145,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			season = n
 		}
 		return s.SkillsDriver(r.Context(), m, id, season)
-	})
+	}, "season")
 	route("GET /api/v1/events/{event}/laps", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {
@@ -170,7 +171,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("drivers", "at most 30 drivers")
 		}
 		return s.Laps(r.Context(), event, session, drivers)
-	})
+	}, "drivers", "session")
 	route("GET /api/v1/events/{event}/pit-stops", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {
@@ -184,7 +185,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("session", "session must be race or sprint")
 		}
 		return s.EventPitStops(r.Context(), event, session)
-	})
+	}, "session")
 	route("GET /api/v1/seasons/{season}/pit-stops", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -205,7 +206,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("session", "session must be race or sprint")
 		}
 		return s.EventTyreWear(r.Context(), event, session)
-	})
+	}, "session")
 	route("GET /api/v1/seasons/{season}/tyre-wear", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -226,7 +227,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("session", "session must be race or sprint")
 		}
 		return s.EventUndercuts(r.Context(), event, session)
-	})
+	}, "session")
 	route("GET /api/v1/seasons/{season}/undercuts", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -247,7 +248,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("session", "session must be race or sprint")
 		}
 		return s.EventTraffic(r.Context(), event, session)
-	})
+	}, "session")
 	route("GET /api/v1/seasons/{season}/traffic", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -268,7 +269,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			asOf = &v
 		}
 		return s.SaturdaySunday(r.Context(), season, asOf)
-	})
+	}, "as_of")
 	route("GET /api/v1/events/{event}/corners", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {
@@ -282,7 +283,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("session", "session must be qualifying or sprint_qualifying")
 		}
 		return s.EventCorners(r.Context(), event, session)
-	})
+	}, "session")
 	route("GET /api/v1/seasons/{season}/corners", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -311,7 +312,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.CircuitFit(r.Context(), season, asOf)
-	})
+	}, "as_of")
 	route("GET /api/v1/seasons/{season}/corner-speeds", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -336,7 +337,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.CircuitPassing(r.Context(), season, asOf)
-	})
+	}, "as_of")
 	route("GET /api/v1/events/{event}/cornering-style", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {
@@ -350,7 +351,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("session", "session must be qualifying or sprint_qualifying")
 		}
 		return s.EventStyle(r.Context(), event, session)
-	})
+	}, "session")
 	route("GET /api/v1/seasons/{season}/cornering-style", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -390,7 +391,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("drivers", "at most 12 drivers")
 		}
 		return s.LapTraces(r.Context(), event, session, drivers)
-	})
+	}, "drivers", "session")
 	// driver swap and driver comparison (full-data skills)
 	yearQuery := func(r *http.Request, name string, def int) (int, error) {
 		v := r.URL.Query().Get(name)
@@ -456,7 +457,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.Swap(r.Context(), d, from, car, season, rep, round)
-	})
+	}, "car", "driver", "from", "race", "replacing", "season")
 	route("GET /api/v1/driver-swap/people", func(r *http.Request) (any, error) {
 		return s.SwapPeople(r.Context())
 	})
@@ -466,7 +467,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.Champions(r.Context(), view)
-	})
+	}, "basis", "session")
 	route("GET /api/v1/champions/drivers/{id}", func(r *http.Request) (any, error) {
 		id := r.PathValue("id")
 		if !idRe.MatchString(id) {
@@ -477,7 +478,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.ChampionDriver(r.Context(), id, view)
-	})
+	}, "basis", "session")
 	route("GET /api/v1/dominant-cars", func(r *http.Request) (any, error) {
 		return s.DominantCars(r.Context())
 	})
@@ -491,14 +492,14 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.DominantSeason(r.Context(), season, session)
-	})
+	}, "session")
 	route("GET /api/v1/rookies", func(r *http.Request) (any, error) {
 		from, session, against, err := rookiesQuery(r)
 		if err != nil {
 			return nil, err
 		}
 		return s.Rookies(r.Context(), from, session, against)
-	})
+	}, "against", "from", "session")
 	route("GET /api/v1/seasons/{season}/car-and-drivers", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -517,14 +518,14 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.CarAndDrivers(r.Context(), st, session, season, event)
-	})
+	}, "event", "session")
 	route("GET /api/v1/fastest-drivers", func(r *http.Request) (any, error) {
 		session, err := fastestSession(r)
 		if err != nil {
 			return nil, err
 		}
 		return s.FastestDrivers(r.Context(), session)
-	})
+	}, "session")
 	route("GET /api/v1/ratings/all-time", func(r *http.Request) (any, error) { return s.AllTime(r.Context()) })
 	route("GET /api/v1/careers/{id}", func(r *http.Request) (any, error) {
 		id := r.PathValue("id")
@@ -536,28 +537,28 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.Career(r.Context(), id, session)
-	})
+	}, "session")
 	route("GET /api/v1/typical-career", func(r *http.Request) (any, error) {
 		session, err := fastestSession(r)
 		if err != nil {
 			return nil, err
 		}
 		return s.TypicalCareer(r.Context(), session)
-	})
+	}, "session")
 	route("GET /api/v1/teammate-pairs", func(r *http.Request) (any, error) {
 		session, err := fastestSession(r)
 		if err != nil {
 			return nil, err
 		}
 		return s.TeammatePairs(r.Context(), session)
-	})
+	}, "session")
 	route("GET /api/v1/closest-grids", func(r *http.Request) (any, error) {
 		session, err := fastestSession(r)
 		if err != nil {
 			return nil, err
 		}
 		return s.ClosestGrids(r.Context(), session)
-	})
+	}, "session")
 	route("GET /api/v1/teammate-graph", func(r *http.Request) (any, error) {
 		return s.TeammateGraph(r.Context())
 	})
@@ -579,7 +580,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.SwapMatrix(r.Context(), season, round, d, from)
-	})
+	}, "driver", "from", "race", "season")
 	route("GET /api/v1/driver-compare", func(r *http.Request) (any, error) {
 		a, err := idQuery(r, "a", true)
 		if err != nil {
@@ -598,7 +599,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.DriverCompare(r.Context(), a, as, b, bs)
-	})
+	}, "a", "a_season", "b", "b_season")
 	route("GET /api/v1/seasons/{season}/lap-explorer", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -624,7 +625,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("laps", "at most 3 laps")
 		}
 		return s.LapExplorer(r.Context(), event, ids)
-	})
+	}, "laps")
 	route("GET /api/v1/events/{event}/quali-runs", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {
@@ -642,7 +643,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("driver", "driver must be a driver id or code")
 		}
 		return s.QualiRuns(r.Context(), event, session, driver)
-	})
+	}, "driver", "session")
 	route("GET /api/v1/events/{event}/car-updates", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {
@@ -670,7 +671,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("session", "session must be race or sprint")
 		}
 		return s.EventRaceSummary(r.Context(), event, session)
-	})
+	}, "session")
 	route("GET /api/v1/events/{event}/race-events", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {
@@ -684,7 +685,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("session", "session must be race or sprint")
 		}
 		return s.EventRaceEvents(r.Context(), event, session)
-	})
+	}, "session")
 	route("GET /api/v1/seasons/{season}/race-events", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -705,7 +706,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("session", "session must be race or sprint")
 		}
 		return s.EventStarts(r.Context(), event, session)
-	})
+	}, "session")
 	route("GET /api/v1/events/{event}/safety-car-luck", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {
@@ -747,7 +748,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("session", "session must be qualifying or sprint_qualifying")
 		}
 		return s.EventEnvelope(r.Context(), event, session)
-	})
+	}, "session")
 	route("GET /api/v1/seasons/{season}/envelope", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -768,7 +769,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("session", "session must be race, sprint, qualifying or sprint_qualifying")
 		}
 		return s.EventTopSpeeds(r.Context(), event, session)
-	})
+	}, "session")
 	route("GET /api/v1/seasons/{season}/top-speeds", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -789,7 +790,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("session", "session must be race, sprint, qualifying or sprint_qualifying")
 		}
 		return s.FastestLaps(r.Context(), event, session)
-	})
+	}, "session")
 	route("GET /api/v1/seasons/{season}/fastest-laps", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -803,5 +804,5 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("session", "session must be race or qualifying")
 		}
 		return s.SeasonFastest(r.Context(), season, session)
-	})
+	}, "session")
 }

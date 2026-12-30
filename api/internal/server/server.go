@@ -24,6 +24,9 @@ import (
 	"github.com/aditya/f1stratagem/api/internal/weekend"
 )
 
+// momentSeconds is how long an answer that can change at any time is kept.
+const momentSeconds = 20
+
 type Server struct {
 	Handler http.Handler
 	Auth    *auth.Service
@@ -71,12 +74,17 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 	authSvc.ControlRoutes(mux, web.NewLimiter(10*time.Second, 5))
 
 	version := &db.Version{}
-	cache := web.NewCache(64 << 20)
-	history.NewStore(pool).Routes(mux, func(h http.Handler) http.Handler { return cache.Handler(version.Get, h) })
+	// answers not in memory yet, per address: 300 at once (a page asks for about 20), then 10 a second
+	computed := web.NewLimiter(100*time.Millisecond, 300)
+	cache := web.NewCache(64<<20, computed)
+	published := cache.Wrap(version.Get)
+	history.NewStore(pool).Routes(mux, published)
 	an := analysis.NewStore(pool)
-	an.Routes(mux, func(h http.Handler) http.Handler { return cache.Handler(version.Get, h) })
-	// ratings: not cached (the control panel's overrides change them at once)
-	an.RatingsRoutes(mux)
+	an.Routes(mux, published)
+	// forecasts and ratings change without the analysis publishing: kept for a moment, and the control panel's
+	// reviews empty them at once
+	moment := web.NewCache(16<<20, computed).Wrap(func() int64 { return time.Now().Unix()/momentSeconds + an.Reviewed.Load() })
+	an.RatingsRoutes(mux, moment)
 
 	garage.New(pool).Routes(mux)
 
@@ -87,7 +95,7 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 	jobsSvc.Routes(mux, cfg.RunnerToken)
 	// a visitor's driver swaps: 20 at once per address, then one every 5 seconds
 	an.SimulationRoutes(mux, jobsSvc, web.NewLimiter(5*time.Second, 20))
-	forecast.NewStore(pool).Routes(mux)
+	forecast.NewStore(pool).Routes(mux, moment)
 	weekends := weekend.New(pool, jobsSvc)
 	weekends.Routes(mux, cfg.WeekendJobs)
 	live.New(pool).Routes(mux, cfg.RunnerToken)

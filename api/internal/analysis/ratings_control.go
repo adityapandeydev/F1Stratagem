@@ -337,6 +337,7 @@ func (s *Store) controlRatingsRoutes(mux *http.ServeMux, reply func(http.Respons
 			web.Fail(w, r, err)
 			return
 		}
+		s.Reviewed.Add(1)
 		out, err := s.ControlRace(r.Context(), v[0], v[1])
 		reply(w, r, out, err)
 	})
@@ -360,6 +361,7 @@ func (s *Store) controlRatingsRoutes(mux *http.ServeMux, reply func(http.Respons
 				web.Fail(w, r, err)
 				return
 			}
+			s.Reviewed.Add(1)
 			out, err := s.ControlRace(r.Context(), v[0], v[1])
 			reply(w, r, out, err)
 		}

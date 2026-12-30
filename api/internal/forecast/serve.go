@@ -520,10 +520,10 @@ func (s *Store) Titles(ctx context.Context, season int, asOf string) (Titles, er
 	return out, err
 }
 
-// Routes registers the forecasts' routes. They are asked for again by every open page, so they are kept only for a moment.
-func (s *Store) Routes(mux *http.ServeMux) {
-	route := func(pattern string, f func(r *http.Request, season int) (any, error)) {
-		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+// Routes registers the forecasts' routes. They are asked for again by every open page, so they are kept only for a moment (keep).
+func (s *Store) Routes(mux *http.ServeMux, keep web.Wrap) {
+	route := func(pattern string, f func(r *http.Request, season int) (any, error), params ...string) {
+		mux.Handle(pattern, keep(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			season, err := strconv.Atoi(r.PathValue("season"))
 			if err != nil || season < 1950 || season > 2100 {
 				web.Fail(w, r, web.Errorf(http.StatusUnprocessableEntity, "invalid_season", "season must be a year from 1950"))
@@ -536,7 +536,7 @@ func (s *Store) Routes(mux *http.ServeMux) {
 			}
 			w.Header().Set("Cache-Control", "public, max-age=20")
 			web.JSON(w, http.StatusOK, out)
-		})
+		}), params...))
 	}
 	route("GET /api/v1/seasons/{season}/rounds/{round}/forecast", func(r *http.Request, season int) (any, error) {
 		round, err := strconv.Atoi(r.PathValue("round"))
@@ -551,5 +551,5 @@ func (s *Store) Routes(mux *http.ServeMux) {
 			return nil, web.Errorf(http.StatusUnprocessableEntity, "invalid_as_of", "as_of must be an event key like 2027-05")
 		}
 		return s.Titles(r.Context(), season, asOf)
-	})
+	}, "as_of")
 }

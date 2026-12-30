@@ -283,6 +283,7 @@ sequenceDiagram
 ```
 
 A response cache of 64 MiB is keyed by the data version. Publishing an analysis run changes the version and empties it.
+Equal requests that arrive together share one computation, and one address can only have a limited number of answers computed.
 
 ### Live timing
 

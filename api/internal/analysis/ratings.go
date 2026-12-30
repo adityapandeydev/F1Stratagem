@@ -681,7 +681,7 @@ func (s *Store) raceDrives(ctx context.Context, season int, event string, rules 
 }
 
 // RatingsRoutes: the public ratings (not cached: a review changes them at once) and the control panel's ratings.
-func (s *Store) RatingsRoutes(mux *http.ServeMux) {
+func (s *Store) RatingsRoutes(mux *http.ServeMux, keep web.Wrap) {
 	reply := func(w http.ResponseWriter, r *http.Request, v any, err error) {
 		if err != nil {
 			web.Fail(w, r, err)
@@ -689,11 +689,11 @@ func (s *Store) RatingsRoutes(mux *http.ServeMux) {
 		}
 		web.JSON(w, http.StatusOK, v)
 	}
-	mux.Handle("GET /api/v1/ratings/drives", web.NoStore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("GET /api/v1/ratings/drives", keep(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		out, err := s.BestDrives(r.Context())
 		reply(w, r, out, err)
 	})))
-	mux.Handle("GET /api/v1/ratings/{season}", web.NoStore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("GET /api/v1/ratings/{season}", keep(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		season, err := strconv.Atoi(r.PathValue("season"))
 		if err != nil {
 			web.Fail(w, r, notFound("no season %q", r.PathValue("season")))
@@ -702,7 +702,7 @@ func (s *Store) RatingsRoutes(mux *http.ServeMux) {
 		out, err := s.RatingsSeason(r.Context(), season)
 		reply(w, r, out, err)
 	})))
-	mux.Handle("GET /api/v1/ratings/{season}/{round}", web.NoStore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("GET /api/v1/ratings/{season}/{round}", keep(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		season, err1 := strconv.Atoi(r.PathValue("season"))
 		round, err2 := strconv.Atoi(r.PathValue("round"))
 		if err1 != nil || err2 != nil {

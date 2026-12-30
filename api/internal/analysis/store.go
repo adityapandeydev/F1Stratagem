@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,6 +25,8 @@ import (
 type Store struct {
 	pool    *pgxpool.Pool
 	history *history.Store
+	// Reviewed counts the reviews and approvals the control panel saved: the ratings kept in memory are out of date after one.
+	Reviewed atomic.Int64
 }
 
 func NewStore(pool *pgxpool.Pool) *Store { return &Store{pool: pool, history: history.NewStore(pool)} }

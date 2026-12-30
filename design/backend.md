@@ -206,8 +206,16 @@ sequenceDiagram
 - The version is the id of the latest published analysis job. The API also re-reads it every minute, so a missed notification
   costs a minute at most.
 - Successful responses are kept in memory for the current version, least recently used dropped first. Errors are never cached.
-- Responses carry an `ETag` and `Cache-Control: no-cache`: the browser asks each time and gets `304 Not Modified` until something
-  changed.
+- A response is kept under its path and the query parameters its route names; any other parameter is removed before the route
+  sees the request, so it can neither change an answer nor make a second copy of it.
+- Requests for the same answer that is not in memory wait for one computation. It goes on when the client that started it
+  leaves, and stops after 20 seconds.
+- Responses carry an `ETag` made of their content and `Cache-Control: no-cache`: the browser asks each time and gets
+  `304 Not Modified` until the answer itself changes. The tag is the same after a restart and from another server.
+- Forecasts, title chances and ratings change without an analysis run: they are kept for 20 seconds, and a review or approval
+  saved on the control panel empties the ratings at once.
+- One address can have 300 answers computed at once, then 10 a second; answers in memory are not counted. The database stops any
+  query of the API after 25 seconds.
 
 ## Live timing
 

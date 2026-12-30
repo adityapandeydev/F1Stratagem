@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io/fs"
 	"sort"
+	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,8 +16,23 @@ import (
 )
 
 // Open connects to Postgres and checks the connection.
-func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
-	pool, err := pgxpool.New(ctx, url)
+func Open(ctx context.Context, url string) (*pgxpool.Pool, error) { return open(ctx, url, 0) }
+
+// OpenServing is Open for the API: the database stops a query of a request after the
+// limit, so a slow one cannot hold a connection the other requests need.
+func OpenServing(ctx context.Context, url string, limit time.Duration) (*pgxpool.Pool, error) {
+	return open(ctx, url, limit)
+}
+
+func open(ctx context.Context, url string, limit time.Duration) (*pgxpool.Pool, error) {
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		return nil, fmt.Errorf("connect: %w", err)
+	}
+	if limit > 0 {
+		cfg.ConnConfig.RuntimeParams["statement_timeout"] = strconv.FormatInt(limit.Milliseconds(), 10)
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("connect: %w", err)
 	}

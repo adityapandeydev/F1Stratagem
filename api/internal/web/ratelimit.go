@@ -59,10 +59,14 @@ func (l *Limiter) Allow(key string) (bool, time.Duration) {
 func (l *Limiter) Limit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if ok, wait := l.Allow(ClientIP(r)); !ok {
-			w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
-			Fail(w, r, Errorf(http.StatusTooManyRequests, "rate_limited", "too many requests, try again shortly"))
+			tooMany(w, r, wait)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func tooMany(w http.ResponseWriter, r *http.Request, wait time.Duration) {
+	w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+	Fail(w, r, Errorf(http.StatusTooManyRequests, "rate_limited", "too many requests, try again shortly"))
 }

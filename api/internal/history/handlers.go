@@ -15,9 +15,10 @@ var (
 	layoutRe   = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}/[A-Za-z0-9_.-]{1,64}$`)
 )
 
-// Routes registers the history routes; wrap is applied to each (the response cache).
-func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
-	route := func(pattern string, f func(*http.Request) (any, error)) {
+// Routes registers the history routes; wrap is the response cache; each route names the
+// query parameters it reads.
+func (s *Store) Routes(mux *http.ServeMux, wrap web.Wrap) {
+	route := func(pattern string, f func(*http.Request) (any, error), params ...string) {
 		mux.Handle(pattern, wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			out, err := f(r)
 			if err != nil {
@@ -25,7 +26,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 				return
 			}
 			web.JSON(w, http.StatusOK, out)
-		})))
+		}), params...))
 	}
 	route("GET /api/v1/seasons", func(r *http.Request) (any, error) { return s.Seasons(r.Context()) })
 	route("GET /api/v1/search/index", func(r *http.Request) (any, error) { return s.SearchIndex(r.Context()) })
@@ -66,7 +67,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			}
 		}
 		return s.CircuitLeaderboard(r.Context(), circuit, entity, from, to)
-	})
+	}, "entity", "from", "to")
 	route("GET /api/v1/seasons/{season}/teammates", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -77,7 +78,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.Teammates(r.Context(), season, asOf)
-	})
+	}, "as_of")
 	route("GET /api/v1/seasons/{season}/driver-pace", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -88,7 +89,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.DriverPace(r.Context(), season, asOf)
-	})
+	}, "as_of")
 	route("GET /api/v1/history/circuits/{circuit}", func(r *http.Request) (any, error) {
 		circuit := r.PathValue("circuit")
 		if !idRe.MatchString(circuit) {
@@ -111,7 +112,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalidParam("layout", "layout must be a layout id like yas_marina/2021")
 		}
 		return s.CircuitMap(r.Context(), circuit, event, layout)
-	})
+	}, "event", "layout")
 	route("GET /api/v1/history/drivers", func(r *http.Request) (any, error) { return s.Directory(r.Context(), "drivers") })
 	route("GET /api/v1/history/drivers/{id}/starts", func(r *http.Request) (any, error) {
 		id, _, err := entityParams(r)
@@ -130,7 +131,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 				return nil, invalidParam("circuit", "circuit must be a circuit id like yas_marina")
 			}
 			return read(r.Context(), id, circuit)
-		})
+		}, "circuit")
 	}
 	route("GET /api/v1/history/constructors", func(r *http.Request) (any, error) {
 		return s.Directory(r.Context(), "constructors")
@@ -158,7 +159,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.Standings(r.Context(), season, champ, asOf)
-	})
+	}, "as_of", "championship")
 	route("GET /api/v1/seasons/{season}/races", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -176,7 +177,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.Progression(r.Context(), season, asOf)
-	})
+	}, "as_of")
 	route("GET /api/v1/seasons/{season}/rounds/{round}/stakes", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
@@ -202,7 +203,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.SeasonStats(r.Context(), season, entity, asOf)
-	})
+	}, "as_of", "entity")
 	route("GET /api/v1/events/{event}", func(r *http.Request) (any, error) {
 		return withEvent(r, s.Event)
 	})
@@ -212,7 +213,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return withEvent(r, func(ctx context.Context, key string) (ResultsResponse, error) { return s.Results(ctx, key, session) })
-	})
+	}, "session")
 	route("GET /api/v1/events/{event}/qualifying", func(r *http.Request) (any, error) {
 		return withEvent(r, s.Qualifying)
 	})
@@ -222,14 +223,14 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, err
 		}
 		return s.Driver(r.Context(), id, asOf)
-	})
+	}, "as_of")
 	route("GET /api/v1/constructors/{id}", func(r *http.Request) (any, error) {
 		id, asOf, err := entityParams(r)
 		if err != nil {
 			return nil, err
 		}
 		return s.Constructor(r.Context(), id, asOf)
-	})
+	}, "as_of")
 }
 
 func invalidParam(name, format string, args ...any) error {
