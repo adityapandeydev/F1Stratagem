@@ -11,14 +11,15 @@ import { PoleForecast, RaceForecast, useForecast, useTitleChances } from '../wee
 import { TitleForecast } from '../weekend/TitleForecast'
 import { raceDay, RaceHead, Sessions, Stakes, TrackFacts } from '../weekend/RaceWeek'
 import { useRains } from '../weekend/rain'
+import { Reach } from '../weekend/Reach'
 import { shadesOf } from '../weekend/shades'
 import { Stage } from '../weekend/Stage'
 
 /** The first forecast is made three days before the first session: from then on the forecasts are fetched, and shown below the countdown. */
 const AHEAD = 72 * 3_600_000
 
-/** Weekend. Between two race weekends: the next Grand Prix, its countdown and circuit, and its sessions with their chance of rain once
- *  their times are out. From the end of the countdown until the race is over: the live stage, every session, the forecasts and what is
+/** Weekend. Between two race weekends: the next Grand Prix, its countdown and circuit, its sessions with their chance of rain once
+ *  their times are out, and the records that can fall. From the end of the countdown until the race is over: the live stage, every session, the forecasts and what is
  *  at stake. */
 export function WeekendPage() {
   const { snap, trails, lag, lost } = useLive(), now = useNow(1000)
@@ -66,6 +67,7 @@ export function WeekendPage() {
   const coming = next ? comingWeekend(next) : null
   const made = near && !!forecast?.race.some(m => m.state === 'made')
   return page('before', coming ? <><Hero coming={coming} next={next ?? undefined} rains={rains} clock={clock} setClock={setClock}/>
+    {next?.weekend.round && <div className="mt-[clamp(22px,1.7vw,32px)]"><Reach next={next}/></div>}
     {made && <div className="mt-[clamp(28px,3.4vw,52px)] gap-[clamp(16px,1.5vw,22px)] grid grid-cols-[minmax(0,1fr)]">{outlook(new Map())}</div>}</>
     : <header className="min-h-[calc(100svh-120px)]"><p className="eyebrow">Weekend</p><h1 className="mt-3 bg-none text-ink w-auto" id="weekend-title">Between weekends</h1>
         <p className="mt-3 text-muted text-[15px] max-w-[70ch]">{next === undefined ? 'Loading the calendar…' : 'No session is scheduled. The next season’s calendar is not published yet; once it is, this page counts down to its first session.'}</p></header>)

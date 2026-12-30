@@ -30,6 +30,8 @@ type ComingRace struct {
 	// the circuit's three-letter code
 	Code   string `json:"code"`
 	Sprint bool   `json:"sprint"`
+	// the circuit's id
+	circuit string
 }
 
 // every race has counted towards both titles since 1991
@@ -123,11 +125,10 @@ func (s *Store) comingRaces(ctx context.Context, season, after int) ([]ComingRac
 	defer rows.Close()
 	for rows.Next() {
 		var c ComingRace
-		var circuit string
-		if err := rows.Scan(&c.Round, &c.Name, &circuit, &c.Sprint); err != nil {
+		if err := rows.Scan(&c.Round, &c.Name, &c.circuit, &c.Sprint); err != nil {
 			return nil, err
 		}
-		c.Code = circuits.Code(circuit)
+		c.Code = circuits.Code(c.circuit)
 		out = append(out, c)
 	}
 	return out, rows.Err()

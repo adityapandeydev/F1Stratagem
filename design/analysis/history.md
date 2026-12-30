@@ -126,6 +126,38 @@ One record is one line of the list: a count (wins, poles, points ...) and a rule
 - **Second source.** The drivers' records are counted once more with every settled difference between our results and F1DB put in.
   Where that gives another holder or figure, the record carries a mark.
 
+### Records within reach
+
+Before every race the Weekend page says which drivers' records can have a new holder this season, and when. The job stores what every
+driver of the latest season can still add to (`analysis.record_chances`): the figure now and the average of the last 24 starts. The API
+puts the calendar to it (`api/internal/history/reach.go`), because a race that moves or falls out changes the answer without any new
+result.
+
+```mermaid
+flowchart LR
+    now["Every driver's figure<br/>and pace"] --> gap["What is missing<br/>to the record"]
+    calendar["Races still to come,<br/>with their sprints"] --> gap
+    gap --> first["First race<br/>it can fall"]
+    gap --> pace["Race it would fall<br/>at the driver's pace"]
+    first --> near{"This season, and within<br/>two seasons at the pace?"}
+    pace --> near
+    near -- "yes" --> card["Told, the earliest first"]
+```
+
+- **First race.** The driver adds the most a race allows from now on: one win, one start, the points of the weekend, a sprint win only at
+  a sprint weekend. A holder who still races adds nothing.
+- **At the pace.** Where a holder still adds to the record, only the difference between the two paces closes the gap; without one it does not
+  close.
+- **Within two seasons.** A driver could win every race left, so nearly every record could fall on paper. One is told only when the driver's own pace
+  leads there within 48 starts, two seasons of today.
+- **One season, and in a row.** A new season begins at none for everybody, so its records are told only when the pace leads there before its end. A run
+  is told while it lasts and once it is half as long as the record.
+- **Left out.** Titles, which a season decides and not a race, and laps raced, whose number is not known before a race.
+- **One weekend.** The records that a single weekend is enough for stand beside it, with the most wins at that circuit.
+- **Line-ups.** Everyone who raced in the latest season counts, with the team of their latest race. Those of a new season are not known before its
+  first race.
+- **Waiting.** While the result of the last race is missing nothing is told, because every figure would be one race behind.
+
 ## Teammate head-to-heads
 
 Every pair of drivers who started for one constructor, at every race.

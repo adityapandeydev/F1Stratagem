@@ -28,6 +28,7 @@ var Contracts = map[string]any{
 	"driver-starts":         DriverStartsResponse{},
 	"records":               RecordsResponse{},
 	"record":                RecordDetail{},
+	"record-reach":          RecordReach{},
 	"garage-side":           GarageSide{},
 	"constructor":           ConstructorResponse{},
 }

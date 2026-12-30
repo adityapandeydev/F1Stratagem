@@ -161,6 +161,7 @@ GET /records/{kind}/{record}                               one record: its holde
 GET /history/circuits/{circuit}          GET /history/circuits/{circuit}/leaderboard
 GET /circuits/{circuit}/map              GET /circuits/{circuit}/rain
 GET /circuits/{circuit}/races            GET /seasons/{season}/rounds/{round}/stakes
+GET /seasons/{season}/rounds/{round}/records               the records that can fall from this weekend on
 ```
 
 **Forecasts**

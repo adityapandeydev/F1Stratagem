@@ -66,7 +66,7 @@ export function Hero({ coming, next, rains, clock, setClock }: { coming: Coming;
     {next && sessions.length > 0 && <>
       <div className="relative mt-8 mb-4 min-h-10 gap-4 flex flex-wrap items-center justify-end upto-960:justify-between">
         <div className="gap-2 flex items-center [&_[data-notes]]:mt-0"><span className="text-muted text-[12.5px]">{rainSource(rains)}</span><Method m={weekendRain}/></div>
-        {place && <Segments label="Times" options={CLOCKS} value={clock} change={setClock}/>}
+        {place && <div data-aside=""><Segments label="Times" options={CLOCKS} value={clock} change={setClock}/></div>}
       </div>
       <section aria-label="The sessions of the weekend" className="wk-strip relative rounded-3xl border border-line overflow-hidden grid grid-flow-col auto-cols-fr upto-960:grid-flow-row bg-[linear-gradient(180deg,rgb(24_27_38/78%),rgb(10_11_17/86%))] light:bg-[linear-gradient(180deg,#f5f5f8,#eeeff5)]">
         {sessions.map((s, i) => { const rain = rains.get(s.start_utc)

@@ -107,6 +107,16 @@ export const titleForecast = method({ id: 'title-forecast', area: 'Weekend', car
   ['The champion', 'Shown as soon as nobody else can reach the leader on points any more. The ring has one part for each race of the season.'],
   ['When it is made', 'Before each weekend and after each race.'],
   ['What it does not know', 'Upgrades to come, and penalties not yet given.']] })
+export const recordReach = method({ id: 'record-reach', area: 'Weekend', card: 'Records within reach', at: '/', parts: () => [
+  ['The light', 'The first race where the record can have a new holder: the driver does it at every race from now on, and a holder who still races adds nothing. Sprint wins count only at sprint weekends.'],
+  ['The dotted line', "Where it would happen at the driver's average of the last 24 starts. A holder who still adds to the record moves it at their own average. Without a circle at its end: not this season."],
+  ['Which records', 'Those that grow race by race: over a career, with one team, at one circuit, in one season and in a row. A record is within reach when it can fall this season and the pace of the driver leads there within two seasons, 48 starts. A record of one season is shown when the pace leads there before its end, a run once it is half as long as the record.'],
+  ['One driver a record', 'The one who can take it first.'],
+  ['Already this weekend', 'Records that this weekend alone is enough for, also those a holder moves on. The four best known ones are shown, a new holder first; the table has all of them.'],
+  ['Not in it', 'Titles, which a season decides and not a race; laps raced, because how many a race will have is not known; ages; and the records of having done something without something else. Points can bring a light, but are not listed for this weekend alone.'],
+  ['Who races', 'Everyone who started a race of the latest season, with the team of their latest race. Before a new season its line-ups are not known here: a driver who stops or changes teams leaves the list after the first race.'],
+  ['When it changes', 'After every race, once its result is in.']] })
+
 export const weekendStakes = method({ id: 'weekend-stakes', area: 'Weekend', card: 'What the race can change', at: '/', parts: () => [
   ['The bar', "From a driver's points before the weekend to the points with a win; on a sprint weekend with both wins. Once the sprint's official result is published, from the points with the sprint's to the points with a win in the race."],
   ['The mark', "The points at the start of the bar and those the newest race forecast gives the driver on average. A sprint still to come is not in it."],

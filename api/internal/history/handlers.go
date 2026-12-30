@@ -202,17 +202,21 @@ func (s *Store) Routes(mux *http.ServeMux, wrap web.Wrap) {
 		}
 		return s.Progression(r.Context(), season, asOf)
 	}, "as_of")
-	route("GET /api/v1/seasons/{season}/rounds/{round}/stakes", func(r *http.Request) (any, error) {
-		season, err := seasonParam(r)
-		if err != nil {
-			return nil, err
-		}
-		round, err := strconv.Atoi(r.PathValue("round"))
-		if err != nil || round < 1 || round > 99 {
-			return nil, web.Errorf(http.StatusBadRequest, "invalid_round", "round must be a positive whole number")
-		}
-		return s.Stakes(r.Context(), season, round)
-	})
+	weekend := func(path string, read func(context.Context, int, int) (any, error)) {
+		route("GET /api/v1/seasons/{season}/rounds/{round}/"+path, func(r *http.Request) (any, error) {
+			season, err := seasonParam(r)
+			if err != nil {
+				return nil, err
+			}
+			round, err := strconv.Atoi(r.PathValue("round"))
+			if err != nil || round < 1 || round > 99 {
+				return nil, web.Errorf(http.StatusBadRequest, "invalid_round", "round must be a positive whole number")
+			}
+			return read(r.Context(), season, round)
+		})
+	}
+	weekend("stakes", func(ctx context.Context, season, round int) (any, error) { return s.Stakes(ctx, season, round) })
+	weekend("records", func(ctx context.Context, season, round int) (any, error) { return s.RecordReach(ctx, season, round) })
 	route("GET /api/v1/seasons/{season}/stats", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {

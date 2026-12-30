@@ -31,7 +31,8 @@ const over = (w: Weekend, now: number) => {
   return race ? Date.parse(race) + 12 * HOUR < now : Date.parse(w.date + 'T00:00:00Z') + 36 * HOUR < now
 }
 
-export type NextWeekend = { weekend: Weekend; rounds: number; season: number }
+/** `races`: the season's Grands Prix on the schedule, in order. */
+export type NextWeekend = { weekend: Weekend; rounds: number; season: number; races: Weekend[] }
 
 /** The weekend that runs or comes next (this season's, else next season's), with its season's round count; null when none is
  *  known; undefined while loading. Looked up again every quarter of an hour, for a page that stays open. */
@@ -45,7 +46,7 @@ export function useNextWeekend(): NextWeekend | null | undefined {
       for (const season of [year, year + 1]) {
         const cal = await seasonCalendar(season, ctl.signal)
         const weekend = cal?.weekends.find(w => w.status !== 'cancelled' && !over(w, Date.now()))
-        if (cal && weekend) return { weekend, rounds: cal.rounds, season }
+        if (cal && weekend) return { weekend, rounds: cal.rounds, season, races: cal.weekends.filter(w => w.round && w.status !== 'cancelled').sort((a, b) => a.round! - b.round!) }
       }
       return null
     }

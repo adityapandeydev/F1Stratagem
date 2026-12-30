@@ -555,6 +555,71 @@ fn chaser(rule: Rule, places: &[(String, Figure)], careers: &Careers, racing: &B
     }).min_by(|a, b| a.2.total_cmp(&b.2))
 }
 
+/// What is counted, by the name the API reads; none: not decided by a single race, or its size not known before it.
+fn counted(c: Count) -> Option<&'static str> {
+    Some(match c {
+        Count::Starts => "starts",
+        Count::Wins => "wins",
+        Count::Podiums => "podiums",
+        Count::Poles => "poles",
+        Count::FastestLaps => "fastest_laps",
+        Count::Points => "points",
+        Count::PointsFinishes => "points_finishes",
+        Count::Finishes => "finishes",
+        Count::SprintWins => "sprint_wins",
+        Count::WinsFromPole => "wins_from_pole",
+        Count::HatTricks => "hat_tricks",
+        Count::FrontRows => "front_rows",
+        Count::Titles | Count::RunnerUps | Count::Laps | Count::OneTwos => return None,
+    })
+}
+
+/// A figure a career can still add to with its next race.
+#[derive(Debug, PartialEq)]
+struct Chance {
+    way: &'static str,
+    counted: &'static str,
+    key: Option<String>,
+    value: f64,
+    pace: f64,
+}
+
+/// What a career still adds to for a record: its total, that with the present team, in the latest season, or its run if the
+/// latest race belongs to it. At circuits only a figure that equals the record (`top`): one race a year cannot bring more.
+fn chances(rule: Rule, career: &[Did], top: f64, races: &[Race]) -> Vec<Chance> {
+    let (c, way) = match rule {
+        Rule::Total(c) => (c, "total"),
+        Rule::With(c, Key::Team) => (c, "team"),
+        Rule::With(c, Key::Circuit) => (c, "circuit"),
+        Rule::With(c, Key::Season) => (c, "season"),
+        Rule::FirstSeason(c) => (c, "first_season"),
+        Rule::InARow(c) => (c, "row"),
+        _ => return vec![],
+    };
+    let latest: Vec<&Did> = career.iter().rev().filter(|d| d.starts).take(LATEST_STARTS).collect();
+    let (Some(name), Some(last), Some(now)) = (counted(c), latest.first(), races.last()) else { return vec![] };
+    let pace = latest.iter().map(|d| d.of(c)).sum::<f64>() / latest.len() as f64;
+    let of = |key: Option<String>, on: &dyn Fn(&Did) -> bool| {
+        let n: f64 = career.iter().filter(|d| on(d)).map(|d| d.of(c)).sum();
+        Chance { way, counted: name, key, value: (n * 100.0).round() / 100.0, pace }
+    };
+    let season = || of(Some(now.season.to_string()), &|d| races[d.race].season == now.season);
+    match rule {
+        Rule::Total(_) => vec![of(None, &|_| true)],
+        Rule::With(_, Key::Team) => vec![of(Some(last.team.clone()), &|d| d.team == last.team)],
+        Rule::With(_, Key::Season) => vec![season()],
+        Rule::FirstSeason(_) => career.iter().find(|d| d.starts).filter(|d| races[d.race].season == now.season).map(|_| season()).into_iter().collect(),
+        Rule::With(_, Key::Circuit) => {
+            let circuits: BTreeSet<&str> = career.iter().filter(|d| d.of(c) > 0.0).map(|d| races[d.race].circuit.as_str()).collect();
+            circuits.into_iter().map(|k| of(Some(k.to_string()), &|d| races[d.race].circuit == k)).filter(|x| x.value >= top).collect()
+        }
+        _ => {
+            let run = career.iter().rev().zip((0..races.len()).rev()).take_while(|(d, race)| d.race == *race && d.of(c) > 0.0).count();
+            (run > 0).then_some(Chance { way, counted: name, key: None, value: run as f64, pace }).into_iter().collect()
+        }
+    }
+}
+
 /// A career total to draw: the races, the starts and the total after each, where the line bends; for the others the ends of
 /// their seasons.
 struct Line {
@@ -826,6 +891,7 @@ impl Product for Records {
         let mut steps_rows = Rows::of(tx, "analysis.record_steps", "output_id, entity_type, record_id, event_key, entity_id, value, taken")?;
         let mut lines_rows = Rows::of(tx, "analysis.record_lines", "output_id, entity_type, record_id, entity_id, named, events, starts, totals")?;
         let mut people_rows = Rows::of(tx, "analysis.record_people", "output_id, entity_type, entity_id, name, born, team_id, team_name, team_season, racing, first_start, first_points, first_podium, first_pole, first_win, first_title")?;
+        let mut chances_rows = Rows::of(tx, "analysis.record_chances", "output_id, entity_type, record_id, entity_id, way, counted, key, value, pace")?;
         let mut quickest_rows = Rows::of(tx, "analysis.record_quickest", "output_id, entity_type, counted, entity_id, starts, total, all_starts")?;
         for (k, kind) in KINDS.iter().enumerate() {
             let (careers, people) = (&facts.careers[k], &facts.people[k]);
@@ -844,6 +910,12 @@ impl Product for Records {
                     let key = f.key.as_ref().map(|(k, x)| (match k { Key::Team => "team", Key::Circuit => "circuit", Key::Season => "season" }, x.as_str()));
                     places_rows.add(&[&out_id, kind, &r.id, &(place as i32 + 1), id, &f.value, &races[f.race].key, &f.from.map(|x| races[x].key.as_str()), &key.map(|x| x.0), &key.map(|x| x.1),
                         &key.filter(|x| x.0 == "season").and_then(|x| of_season(x.1))])?;
+                }
+                // the coming races are looked at for drivers only
+                for id in racing.iter().filter(|_| *kind == "driver") {
+                    for c in chances(r.rule, &careers[*id], figure.value, races) {
+                        chances_rows.add(&[&out_id, kind, &r.id, id, &c.way, &c.counted, &c.key, &c.value, &c.pace])?;
+                    }
                 }
                 if let Rule::Total(c) = r.rule {
                     for l in lines_of(c, &places, &steps, careers, races) {
@@ -879,7 +951,7 @@ impl Product for Records {
                 }
             }
         }
-        for rows in [records, places_rows, steps_rows, lines_rows, people_rows, quickest_rows] {
+        for rows in [records, places_rows, steps_rows, lines_rows, people_rows, chances_rows, quickest_rows] {
             rows.save(tx)?;
         }
         Ok(())
@@ -956,6 +1028,26 @@ mod tests {
         assert_eq!(record(Rule::With(Count::Wins, Key::Season), &c).0[0].1, 3.0);
         assert_eq!(record(Rule::FirstSeason(Count::Wins), &c).0[0].1, 2.0);
         assert_eq!(record(Rule::Different(Count::Wins, Key::Circuit), &c).0[0].1, 2.0);
+    }
+
+    #[test]
+    fn a_chance_is_what_the_next_race_adds_to() {
+        let c = all(&[("a", &[1, 1, 2, 2, 1, 1]), ("b", &[2, 2, 1, 1, 99, 2]), ("c", &[3, 3, 3, 3, 3, 0])]);
+        let now = |rule, id: &str, top| chances(rule, &c[id], top, &races()).into_iter().map(|x| (x.key, x.value)).collect::<Vec<_>>();
+        // two of the four wins came with the present team; a run counts only while it lasts
+        assert_eq!(now(Rule::Total(Count::Wins), "a", 9.0), [(None, 4.0)]);
+        assert_eq!(now(Rule::With(Count::Wins, Key::Team), "a", 9.0), [(Some("y".into()), 2.0)]);
+        assert_eq!(now(Rule::With(Count::Wins, Key::Season), "a", 9.0), [(Some("2001".into()), 2.0)]);
+        assert_eq!(now(Rule::InARow(Count::Wins), "a", 9.0), [(None, 2.0)]);
+        assert_eq!(now(Rule::InARow(Count::Finishes), "b", 9.0), [(None, 1.0)]);
+        assert!(now(Rule::InARow(Count::Podiums), "c", 9.0).is_empty());
+        // the first season is over, and a title is not won in one race
+        assert!(now(Rule::FirstSeason(Count::Wins), "a", 9.0).is_empty());
+        assert!(now(Rule::Total(Count::Titles), "a", 9.0).is_empty());
+        // won at a, b, a and b: only where the record is reached
+        assert_eq!(now(Rule::With(Count::Wins, Key::Circuit), "a", 2.0), [(Some("a".into()), 2.0), (Some("b".into()), 2.0)]);
+        assert!(now(Rule::With(Count::Wins, Key::Circuit), "a", 3.0).is_empty());
+        assert_eq!(chances(Rule::Total(Count::Podiums), &c["b"], 9.0, &races())[0].pace, 5.0 / 6.0);
     }
 
     #[test]
