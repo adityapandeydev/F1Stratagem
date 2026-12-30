@@ -38,9 +38,11 @@ flowchart LR
     check -- "no" --> list["Named, check fails"]
 ```
 
-- **Who started.** A car that set off on the formation lap has started. That includes a car that stopped on that lap, went into the
-  pits after it, or took part in a first start and not in the second. A car that stopped earlier, on its way to the grid or on the
-  grid, has not. This is wider than the official "did not start", which counts only cars at the start itself.
+- **Who started.** As the official records count it: a driver whose car stood on the grid, or at the end of the pit lane, for the start
+  of the race. A car that stopped on the formation lap or went into the pits after it has not started, such as the fourteen cars of the
+  2005 United States Grand Prix. When a race is stopped and started again, the first part counts only when it counted for the result, so a
+  driver who took part only in the first start in Belgium in 2001 has no start there. A driver who took over a teammate's car during
+  the race, as the rules of the 1950s allowed, has a start.
 - **Who is classified.** A car that covered 90 % of the winner's laps, rounded down, also when it had stopped by then.
 - **The check.** `analysis results-check` compares every Grand Prix and sprint with F1DB, a second source: who started, in how many
   cars, the place, the points, and the laps where they are more than three apart (the sources count the last lap of a stopped car
@@ -77,7 +79,7 @@ are their latest row at or before it.
 
 | Figure | Rule |
 |---|---|
-| Start | A Grand Prix the car set off for, from the formation lap on ([results](#results)). A driver who shared several cars in one race has one start, with the best result |
+| Start | A Grand Prix the driver took the start of, or joined in a teammate's car ([results](#results)). A driver who shared several cars in one race has one start, with the best result |
 | Pole | The car that started from grid position 1. On the 2022 sprint weekends, the fastest qualifier |
 | Fastest lap | The results source from 2004, F1DB before. Ties are credited to each driver |
 | Points | As awarded at each race and sprint, before dropped results |

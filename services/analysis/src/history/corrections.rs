@@ -5,9 +5,10 @@
 //! puts right itself is never changed again. The place `-` takes a row out: it is another
 //! driver's, who then stands in the list of missing results.
 //!
-//! `W` as the place means the car never started. A car that set off on the formation lap
-//! has started, also when it stopped on that lap, went to the pit lane after it, or did
-//! not take part in a second start after the race was stopped.
+//! `W` as the place means the car did not start, as the official records count it: it was
+//! not on the grid or at the end of the pit lane for the start. A car that stopped on the
+//! formation lap has not started, nor has one that took part only in a first start that
+//! did not count for the result.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
