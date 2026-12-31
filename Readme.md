@@ -232,6 +232,7 @@ cd frontend; bun run build                  # type check and production build
 | [All-time rating](design/analysis/all-time-rating.md) | One rating for a whole career, race by race since 1950 |
 | [Laps, tyres and race events](design/analysis/laps-and-races.md) | Clean laps, traffic, consistency, tyre wear, stops, passes |
 | [Turning point and comebacks](design/analysis/turning-point.md) | Every driver's chance of winning after every lap since 1996 |
+| [Rewatch](design/analysis/rewatch.md) | Every race since 1996 by how much it is worth watching again |
 | [Telemetry](design/analysis/telemetry.md) | Straights and corners, car envelope, cornering style, lap traces, circuit maps |
 | [Circuit fit](design/analysis/circuit-fit.md) | What each car is good at and where that helps |
 | [Overtaking by circuit](design/analysis/circuit-passing.md) | Where it is hard to pass |

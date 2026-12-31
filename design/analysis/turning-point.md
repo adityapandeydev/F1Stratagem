@@ -97,4 +97,4 @@ seen as slow laps, and shown as such.
 
 ## Related
 
-[Laps, tyres and race events](laps-and-races.md) · [Safety-car luck](safety-car-luck.md) · [History](history.md)
+[Rewatch](rewatch.md) · [Laps, tyres and race events](laps-and-races.md) · [Safety-car luck](safety-car-luck.md) · [History](history.md)

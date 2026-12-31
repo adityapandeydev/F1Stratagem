@@ -142,6 +142,7 @@ GET /typical-career            GET /fastest-drivers            GET /closest-grid
 GET /champions                 GET /champions/drivers/{id}     GET /rookies
 GET /dominant-cars             GET /seasons/{season}/dominant-car
 GET /comebacks                 every winner by the lowest chance, every lost win, when each season's races were decided
+GET /rewatch                   every race by how much it is worth watching again, with the reasons and the result
 GET /teammate-pairs            GET /teammate-graph             GET /driver-compare
 GET /driver-swap               GET /driver-swap/{matrix | people | seasons/{season}}
 GET /driver-swap/simulation    GET /driver-swap/simulation/matrix

@@ -137,6 +137,8 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(crate::swap::job::SeasonSwaps),
         // after the results and reliability of every race, sprint and qualifying
         Box::new(crate::all_time::AllTime::new()),
+        // after the win chances, race events and the measured speeds (rain): reads their exact outputs by fingerprint
+        Box::new(crate::rewatch::Rewatch),
         // the site's catalog and wording (configuration only)
         Box::new(crate::site_copy::SiteCopy::new()),
         // last: reads the exact outputs of all six measurements by fingerprint

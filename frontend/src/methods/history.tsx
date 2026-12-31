@@ -145,6 +145,20 @@ export const comebacks = method<{ said: number; won: number; races: number }>({ 
   ['Lost wins', 'Every driver who did not win although they were given at least 50 %, by the highest chance.'], ...CHANCE,
   ['Tested', c.said != null && c.won != null ? `On ${c.races} races, each judged only by others: of the drivers given about ${c.said} %, ${c.won} % won.` : 'Every race is judged only by others: of the drivers given about 70 %, about 70 % have to win.']] })
 
+export const rewatch = method<{ races: number }>({ id: 'rewatch', area: 'History', card: 'Races worth watching', at: '/history/records/rewatch', parts: () => [
+  ['Every part', 'Is compared with every other race since 1996: a bar at 90 % means that nine of ten races had less of it. So laps, chances and seconds can be added without one of them counting more for its unit.'],
+  ['Thrillers', 'How open the race was in its last third (35 %) and overall (20 %), how often the favourite changed (20 %) and how small the winner’s chance once was (25 %). The end counts most, because that is what one stays for.'],
+  ['Comebacks', 'Races won from a chance of 10 % or less, or in which one driver beat 15 cars or more that had been ahead. By the winner’s lowest chance (60 %) and that drive through the field (40 %). Cars that went out are not counted: nobody drove past them.'],
+  ['Masterclass', 'Races whose winner was quicker than everyone, the teammate too, by 20 seconds or more over the distance, about one stop in the pits, and still quicker than the next driver in the last third. By that lead (60 %), the laps quicker than everybody else’s (20 %) and the lead in the last third (20 %).'],
+  ['Pure pace', 'Every lap against the middle of the field on the same lap, so that fuel and the state of the track count for nobody. The first lap, slow laps behind a safety car or in a downpour, and laps into and out of the pits are left out.'],
+  ['The chances', 'Those of Comebacks and of the turning point: worked out after every lap from what was known by then.']] })
+
+export const rewatchAll = method<{ races: number }>({ id: 'rewatch-all', area: 'History', card: 'Every race as a tile', at: '/history/records/rewatch', parts: c => [
+  ['The colour', `The best place a race has in one of the three lists, so that a great comeback or a masterclass counts as much as a thriller. The best tenth of the ${c.races ?? ''} races is purple.`.replace('  ', ' ')],
+  ['Open to the end', 'On a lap of the last tenth of the race nobody had half a chance to win.'],
+  ['Rain', 'Races recorded as wet, for all or a part of the distance.'],
+  ['Races left out', 'Belgium 2021: it ran no full lap at racing speed.']] })
+
 export const whenDecided = method({ id: 'when-decided', area: 'History', card: 'When the races were decided', at: '/history/comebacks', parts: () => [
   ['A dot', 'One race, at the lap from which its winner stayed the favourite. At the foot: the favourite from the start won. From left to right through the season.'],
   ['A column', 'Up to the middle race of the season: half of the races had turned before, half after.'],

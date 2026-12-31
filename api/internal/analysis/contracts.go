@@ -51,6 +51,7 @@ var Contracts = map[string]any{
 	"turning-point":               TurningPointResponse{},
 	"turning-point-season":        TurningPointsResponse{},
 	"comebacks":                   ComebacksResponse{},
+	"rewatch":                     RewatchResponse{},
 	"ratings-season":              RatingsSeasonResponse{},
 	"ratings-race":                RatingsRaceResponse{},
 	"ratings-drives":              RatingDrivesResponse{},

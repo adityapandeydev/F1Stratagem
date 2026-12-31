@@ -54,6 +54,7 @@ const SETS = {
   'turning-race': () => [['lines', 985, undefined, 'Turning point'], ['ranges', 540, undefined, 'How close they came']],
   'turning-season': () => [['lanes', 1040, undefined, 'Turning point']],
   comebacks: () => [['lines', 1040], ['bars', 515]],
+  rewatch: () => [['map', 1282], ['matrix', 634]],
   'strike-rate': () => [['lines', 1142], ['bars', 501, undefined, 'Three ways to count'], ['dots', 1147]],
   teammates: y => [['lanes', 641, 'Every pair on one line', 'Tug of war'], ['bars', 745, 'Race by race', y ? `Teammates · ${y} season` : 'Teammates']],
   pace: y => [['bars', 1406, undefined, season(y)], ['lanes', 931, 'What the car could do, and what the drivers made of it']],

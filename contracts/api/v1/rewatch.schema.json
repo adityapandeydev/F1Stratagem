@@ -1,0 +1,383 @@
+{
+  "$defs": {
+    "ChanceDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "driver",
+        "step",
+        "team"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "RewatchClimb": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "fallen": {
+          "type": "integer"
+        },
+        "finish": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver",
+        "fallen",
+        "finish"
+      ],
+      "type": "object"
+    },
+    "RewatchCount": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "part": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "count",
+        "part"
+      ],
+      "type": "object"
+    },
+    "RewatchFigure": {
+      "additionalProperties": false,
+      "properties": {
+        "part": {
+          "type": "number"
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "part",
+        "value"
+      ],
+      "type": "object"
+    },
+    "RewatchOpen": {
+      "additionalProperties": false,
+      "properties": {
+        "laps": {
+          "type": "integer"
+        },
+        "last": {
+          "type": "integer"
+        },
+        "part": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "laps",
+        "last",
+        "part"
+      ],
+      "type": "object"
+    },
+    "RewatchPace": {
+      "additionalProperties": false,
+      "properties": {
+        "ahead": {
+          "$ref": "#/$defs/RewatchFigure"
+        },
+        "compared": {
+          "type": "integer"
+        },
+        "late": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RewatchFigure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quickest": {
+          "type": "integer"
+        },
+        "quickest_part": {
+          "type": "number"
+        },
+        "teammate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RewatchFigure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "ahead",
+        "compared",
+        "late",
+        "quickest",
+        "quickest_part",
+        "teammate"
+      ],
+      "type": "object"
+    },
+    "RewatchRace": {
+      "additionalProperties": false,
+      "properties": {
+        "ahead_line": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "changes": {
+          "$ref": "#/$defs/RewatchCount"
+        },
+        "climb": {
+          "$ref": "#/$defs/RewatchCount"
+        },
+        "comeback": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RewatchScore"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "layout": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lowest": {
+          "$ref": "#/$defs/RewatchFigure"
+        },
+        "masterclass": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RewatchScore"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "open": {
+          "$ref": "#/$defs/RewatchOpen"
+        },
+        "open_line": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "pace": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RewatchPace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "passes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RewatchCount"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "place": {
+          "type": "integer"
+        },
+        "rain": {
+          "type": "boolean"
+        },
+        "result": {
+          "$ref": "#/$defs/RewatchResult"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "slowed": {
+          "$ref": "#/$defs/RewatchCount"
+        },
+        "thriller": {
+          "$ref": "#/$defs/RewatchScore"
+        }
+      },
+      "required": [
+        "ahead_line",
+        "changes",
+        "climb",
+        "comeback",
+        "event_key",
+        "kind",
+        "laps",
+        "layout",
+        "lowest",
+        "masterclass",
+        "name",
+        "open",
+        "open_line",
+        "pace",
+        "passes",
+        "place",
+        "rain",
+        "result",
+        "round",
+        "season",
+        "slowed",
+        "thriller"
+      ],
+      "type": "object"
+    },
+    "RewatchResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/RewatchRace"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "from",
+        "races"
+      ],
+      "type": "object"
+    },
+    "RewatchResult": {
+      "additionalProperties": false,
+      "properties": {
+        "climber": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RewatchClimb"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "margin": {
+          "type": "string"
+        },
+        "winner": {
+          "$ref": "#/$defs/ChanceDriver"
+        }
+      },
+      "required": [
+        "climber",
+        "margin",
+        "winner"
+      ],
+      "type": "object"
+    },
+    "RewatchScore": {
+      "additionalProperties": false,
+      "properties": {
+        "place": {
+          "type": "integer"
+        },
+        "score": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "place",
+        "score"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/RewatchResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rewatch"
+}

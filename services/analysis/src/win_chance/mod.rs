@@ -7,7 +7,7 @@
 //! - Every season also stores how often drivers with a given chance went on to win, to show that 70 % means 70 %.
 
 mod model;
-mod races;
+pub(crate) mod races;
 mod story;
 
 use anyhow::{Context, Result};
@@ -23,7 +23,7 @@ use crate::timing::session_laps::SessionLaps;
 use races::{Sources, LAPS, STOPS};
 
 /// Lap times start here; the seasons before [`ALONE`] learn from each other.
-const FIRST: i64 = 1996;
+pub(crate) const FIRST: i64 = 1996;
 const ALONE: i64 = 2006;
 /// The feed's laps start here.
 const FEED: i64 = 2018;

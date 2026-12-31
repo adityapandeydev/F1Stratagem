@@ -496,6 +496,9 @@ func (s *Store) Routes(mux *http.ServeMux, wrap web.Wrap) {
 	route("GET /api/v1/comebacks", func(r *http.Request) (any, error) {
 		return s.Comebacks(r.Context())
 	})
+	route("GET /api/v1/rewatch", func(r *http.Request) (any, error) {
+		return s.Rewatch(r.Context())
+	})
 	route("GET /api/v1/dominant-cars", func(r *http.Request) (any, error) {
 		return s.DominantCars(r.Context())
 	})

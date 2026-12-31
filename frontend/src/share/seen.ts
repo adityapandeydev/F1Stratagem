@@ -20,7 +20,8 @@ function switchOf(el: HTMLElement): Switch | null {
   if (el.matches('.seg')) {
     const label = el.getAttribute('aria-label'), on = el.querySelector('button[aria-pressed=true]')
     if (!label || !on) return null
-    return { key: label, value: words(on), words: words(on), set: v => { [...el.querySelectorAll('button')].find(b => words(b) === v && !b.disabled)?.click() } }
+    // a choice for a part that no picture shows is not told in it
+    return { key: label, value: words(on), words: el.closest('[data-screen]') ? '' : words(on), set: v => { [...el.querySelectorAll('button')].find(b => words(b) === v && !b.disabled)?.click() } }
   }
   if (el.matches('.round-picker')) {
     const label = el.querySelector('.round-options')?.getAttribute('aria-label'), options = [...el.querySelectorAll<HTMLButtonElement>('.round-options button')]

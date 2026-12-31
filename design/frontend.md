@@ -37,6 +37,7 @@ and globe is drawn by the site's own SVG and canvas code.
 | `/history/{drivers, constructors, engines, nations, circuits}` | Directories: every career as one line with a bar for each season, or as a table |
 | `/history/{across-eras, champions, comebacks, dominant-cars, rookies, strike-rate}` | The [views of every season at once](#views-of-every-season) |
 | `/history/records/{drivers, constructors, engines, nations}` | **Records:** one record through the years with everybody who held it, first times by age, the fewest starts to every number, and every record as a tile; `?record=` opens one |
+| `/history/records/rewatch` | **Rewatch:** the races worth watching again as thrillers, comebacks and masterclasses, each drawn once round its track, the result hidden until asked for; every race as a tile; `?list=` and `?race=` open one |
 | `/history/drivers/:id`, `/history/circuits/:circuit` | One driver's career, down to every start; one circuit with its map, layouts and races |
 | `/community`, `/community/calendars/:id` | **Community:** what was new on the cars at every weekend, on a car seen from above, and published fan calendars; one fan calendar |
 | `/calendar/build` | The calendar builder, in three steps: start, choose and place, check and publish |
@@ -153,7 +154,7 @@ flowchart LR
 | `nav/` | The tabs, their menus, the bar of a phone and the row inside a tab |
 | `search/` | The search window, its matching and the pages opened last |
 | `account/` | Sign-in and registration, in a dialog |
-| `records/` | The records: the big chart, the ages, the fewest starts and the tiles |
+| `records/` | The records: the big chart, the ages, the fewest starts and the tiles; the races worth watching again |
 | `garage/` | My garage: the picks, the badge, the choice, the page and the marks |
 | `methods/` | The method of every card and the glossary |
 | `ui/` | Card, notes, tooltips, empty and error states, buttons, dialogs, times |

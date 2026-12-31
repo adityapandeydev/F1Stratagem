@@ -69,6 +69,7 @@ func TestResponsesMatchContracts(t *testing.T) {
 		"/api/v1/seasons/2023/dominant-car":                          "season-dominant-car",
 		"/api/v1/seasons/1955/dominant-car?session=qualifying":       "season-dominant-car",
 		"/api/v1/comebacks":                                          "comebacks",
+		"/api/v1/rewatch":                                            "rewatch",
 		"/api/v1/events/2020-16/turning-point":                       "turning-point",
 		"/api/v1/events/1999-14/turning-point":                       "turning-point",
 		"/api/v1/events/2021-12/turning-point":                       "turning-point",

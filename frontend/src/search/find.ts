@@ -40,6 +40,7 @@ const SITE: { id: string; name: string; sub: string; icon: View['icon']; to: str
   { id: 'engines', name: 'Engines', sub: 'Every engine maker since 1950', icon: 'bars', to: '/history/engines', also: 'power history' },
   { id: 'nations', name: 'Nations', sub: 'Every nationality on the grid', icon: 'bars', to: '/history/nations', also: 'countries history' },
   { id: 'records', name: 'Records', sub: 'Who holds what, and since when', icon: 'line', to: '/history/records/drivers', also: 'record most youngest oldest streak fewest history' },
+  { id: 'rewatch', name: 'Rewatch', sub: 'The races worth watching again', icon: 'line', to: '/history/records/rewatch', also: 'best races exciting thriller masterclass comeback rain classic spoiler watch history' },
   { id: 'methods', name: 'How we measure', sub: 'Every method, and the words we use', icon: 'bars', to: '/methods', also: 'methods glossary' },
 ]
 

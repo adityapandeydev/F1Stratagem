@@ -61,6 +61,7 @@ export const historyGroups: Group[] = [
     { id: 'record-constructors', label: 'Constructors', line: 'The records of the teams', say: 'Every record of the teams, and who held it when.', to: '/history/records/constructors', drawing: 'records', load: load.records },
     { id: 'record-engines', label: 'Engines', line: 'The records of the engine makers', say: 'Every record of the engine makers, and who held it when.', to: '/history/records/engines', drawing: 'records', load: load.records },
     { id: 'record-nations', label: 'Nations', line: 'The records by flag', say: 'Every record of the nations, and who held it when.', to: '/history/records/nations', drawing: 'records', load: load.records },
+    { id: 'record-rewatch', label: 'Rewatch', line: 'The races worth watching again', say: 'Thrillers, comebacks and masterclasses, the results hidden until you ask.', to: '/history/records/rewatch', drawing: 'rewatch', load: load.rewatch },
   ] },
 ]
 
