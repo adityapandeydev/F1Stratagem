@@ -27,18 +27,18 @@ export function ShareWindow({ card, own, label = 'Share this card', onClose }: {
     if (!blob) { blob = own ? drawOwn(own.draw(s, p), s, c) : drawCard(seen, s, c).then(x => x.blob); made.current.set(key, blob); blob.catch(() => made.current.delete(key)) }
     return blob
   }
-  useEffect(() => { // the shape in which this card reads best
+  useEffect(() => { // the shape in which this card reads best, unless one was picked meanwhile
     if (shape) return
     let gone = false
     const c = colours
-    const ready = (s: Shape, blob: Blob) => { made.current.set(s + c, Promise.resolve(blob)); if (!gone) setShape(s) }
+    const ready = (s: Shape, blob: Blob) => { made.current.set(s + c, Promise.resolve(blob)); if (!gone) setShape(was => was ?? s) }
     void (async () => {
       try {
         const wide = await drawCard(seen, 'Wide', c)
         if (wide.text >= READABLE) return ready('Wide', wide.blob)
         const square = await drawCard(seen, 'Square', c)
         if (square.text > wide.text * 1.2) ready('Square', square.blob); else ready('Wide', wide.blob)
-      } catch { if (!gone) setShape('Wide') }
+      } catch { if (!gone) setShape(was => was ?? 'Wide') }
     })()
     return () => { gone = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
