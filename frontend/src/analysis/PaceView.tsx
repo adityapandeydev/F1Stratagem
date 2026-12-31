@@ -62,6 +62,8 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
       : (average === 'Mean' ? (reb ? r.rebased_mean_s : r.mean_s) : (reb ? r.rebased_median_s : r.median_s))
     return v ?? null
   }
+  // these three order the season: one race has a single gap, and the last five races are taken as measured
+  const one = !!round && 'Changes the order of the whole season. One race has a single gap.', five = one || average === 'Last 5' && 'The last 5 races are always taken as measured.'
   /** the races a team was measured at, of those the average is over */
   const measured = (r: PaceSeasonRow) => Math.min(r.events, r.events_in_view)
   const order = [...seasonRows].sort((a, b) => (seasonValue(a) ?? 99) - (seasonValue(b) ?? 99)).map(r => r.team.id)
@@ -116,9 +118,9 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
           ? 'Not shown before 2008: the drivers’ skill on one lap is not known surely enough to take it out of the car’s pace.' : `No ${view === 'Car only' ? 'car-only ' : ''}${noun} pace to show for ${year}.`}</Empty>
         : <PaceBoard rows={board} events={events.data.events} unit={unit} year={year} codes={codes} selected={key} shows={shows} head={head} noun={noun}
           average={<div className={controls}>
-            <label><span>Average</span><Segments label="Average" options={['Mean', 'Median', 'Last 5'] as const} value={average} change={setAverage}/></label>
-            <label><span>Scale</span><Segments label="Scale" options={['As measured', 'Rebased to 0'] as const} value={scale} change={setScale}/></label>
-            {session === 'race' && <label><span>Races</span><Segments label="Races" options={['All races', 'Common races'] as const} value={races} change={setRaces}/></label>}</div>}
+            <label><span>Average</span><Segments label="Average" options={['Mean', 'Median', 'Last 5'] as const} value={average} change={setAverage} idle={one}/></label>
+            <label><span>Scale</span><Segments label="Scale" options={['As measured', 'Rebased to 0'] as const} value={scale} change={setScale} idle={five}/></label>
+            {session === 'race' && <label><span>Races</span><Segments label="Races" options={['All races', 'Common races'] as const} value={races} change={setRaces} idle={five}/></label>}</div>}
           colours={<div className={controls}><label><span>Colours show</span><Segments label="Colours show" options={['Gap to the fastest', 'Against their own average'] as const} value={shows} change={setShows}/></label></div>}/>}
       <Method m={session === 'race' ? (view === 'Car only' ? paceCarRace : paceTeamRace) : (view === 'Car only' ? paceCarQuali : paceTeamQuali)} lead={events.status === 'ok' && <BoardKey shows={shows} uncounted={events.data.events.some(e => e.rows.some(r => !r.counted && r.gap_pct != null))}/>} notes={notes}/>
       {tools}

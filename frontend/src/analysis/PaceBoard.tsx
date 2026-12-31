@@ -39,7 +39,7 @@ function Ranking({ rows, unit, year }: { rows: BoardRow[]; unit: Unit; year: num
       <span className="pace-team pr-2 min-w-0 [&&]:font-[680]"><i className="flex-none"/><span className="truncate">{name}</span></span>
       <span className="relative h-3.5 rounded-[5px] bg-surface" {...(r.value == null ? tip({ who: name, why: r.why ?? 'No figure for this team.' }) : tip({ who: name, side: r.under, big: r.value === 0 ? 'Fastest' : fmtGap(r.value, unit), say: r.value === 0 ? 'the quickest team' : 'to the quickest team',
         range: r.range && { at: r.value, lo: r.range[0], hi: r.range[1] }, foot: r.foot }))}>
-        {r.value == null ? <span className="pl-2 text-[11.5px] text-quiet whitespace-nowrap">not measured</span> : r.value > 0
+        {r.value == null ? <span className="absolute inset-0 flex items-center pl-2 text-[11px] leading-none text-quiet whitespace-nowrap">not measured</span> : r.value > 0
           ? <span className="left-0 inset-y-0 rounded-[5px] absolute bg-[linear-gradient(90deg,color-mix(in_srgb,var(--series)_45%,transparent),var(--series))] origin-left animate-[bar-grow_.6s_ease-out_both]" style={{ width: r.value / most * 100 + '%' }}/>
           : <span className="left-0 top-0.5 size-2.5 rounded-circle absolute bg-(color:--series)"/>}
         {r.range && r.range[1] > r.range[0] && <span className="top-1.5 absolute h-0.5 bg-ink opacity-80 before:absolute before:left-0 before:-top-1 before:h-2.5 before:w-0.5 before:bg-ink before:content-[''] after:absolute after:right-0 after:-top-1 after:h-2.5 after:w-0.5 after:bg-ink after:content-['']"
