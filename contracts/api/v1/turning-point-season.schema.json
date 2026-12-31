@@ -1,0 +1,367 @@
+{
+  "$defs": {
+    "ChanceCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "said": {
+          "type": "number"
+        },
+        "won": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "said",
+        "won"
+      ],
+      "type": "object"
+    },
+    "ChanceDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "driver",
+        "step",
+        "team"
+      ],
+      "type": "object"
+    },
+    "ChanceExtreme": {
+      "additionalProperties": false,
+      "properties": {
+        "chance": {
+          "type": "number"
+        },
+        "driver": {
+          "$ref": "#/$defs/ChanceDriver"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "finish": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "grid": {
+          "type": "integer"
+        },
+        "lap": {
+          "type": "integer"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "place": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "round": {
+          "type": "integer"
+        },
+        "running": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "chance",
+        "driver",
+        "event_key",
+        "finish",
+        "grid",
+        "lap",
+        "laps",
+        "name",
+        "place",
+        "round",
+        "running",
+        "season"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Favourite": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "to": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code",
+        "driver",
+        "from",
+        "step",
+        "team",
+        "to"
+      ],
+      "type": "object"
+    },
+    "NeverInDoubt": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "driver",
+        "races",
+        "step",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "TurningBlank": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_key",
+        "name",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "TurningFacts": {
+      "additionalProperties": false,
+      "properties": {
+        "latest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurningRace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lost": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChanceExtreme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "never": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NeverInDoubt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "surprise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChanceExtreme"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "latest",
+        "lost",
+        "never",
+        "surprise"
+      ],
+      "type": "object"
+    },
+    "TurningPointsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/ChanceCheck"
+          },
+          "type": "array"
+        },
+        "early": {
+          "type": "integer"
+        },
+        "facts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurningFacts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "never": {
+          "type": "integer"
+        },
+        "none": {
+          "items": {
+            "$ref": "#/$defs/TurningBlank"
+          },
+          "type": "array"
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/TurningRace"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "checks",
+        "early",
+        "facts",
+        "never",
+        "none",
+        "races",
+        "season"
+      ],
+      "type": "object"
+    },
+    "TurningRace": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "favourites": {
+          "items": {
+            "$ref": "#/$defs/Favourite"
+          },
+          "type": "array"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "turn": {
+          "type": "integer"
+        },
+        "winner": {
+          "$ref": "#/$defs/ChanceDriver"
+        }
+      },
+      "required": [
+        "event_key",
+        "favourites",
+        "laps",
+        "name",
+        "round",
+        "turn",
+        "winner"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/TurningPointsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "turning-point-season"
+}

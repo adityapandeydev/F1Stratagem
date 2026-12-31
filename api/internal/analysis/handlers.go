@@ -479,6 +479,23 @@ func (s *Store) Routes(mux *http.ServeMux, wrap web.Wrap) {
 		}
 		return s.ChampionDriver(r.Context(), id, view)
 	}, "basis", "session")
+	route("GET /api/v1/events/{event}/turning-point", func(r *http.Request) (any, error) {
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.TurningPoint(r.Context(), event)
+	})
+	route("GET /api/v1/seasons/{season}/turning-points", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.TurningPoints(r.Context(), season)
+	})
+	route("GET /api/v1/comebacks", func(r *http.Request) (any, error) {
+		return s.Comebacks(r.Context())
+	})
 	route("GET /api/v1/dominant-cars", func(r *http.Request) (any, error) {
 		return s.DominantCars(r.Context())
 	})

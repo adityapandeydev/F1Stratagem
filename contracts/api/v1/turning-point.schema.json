@@ -1,0 +1,353 @@
+{
+  "$defs": {
+    "ChanceCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "said": {
+          "type": "number"
+        },
+        "won": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "said",
+        "won"
+      ],
+      "type": "object"
+    },
+    "ChanceRun": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "type": "number"
+        },
+        "before": {
+          "type": "number"
+        },
+        "driver": {
+          "type": "string"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "other": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "other_stops": {
+          "type": "integer"
+        },
+        "out": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "place_after": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "place_before": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "slow": {
+          "type": "boolean"
+        },
+        "stops": {
+          "type": "integer"
+        },
+        "to": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "after",
+        "before",
+        "driver",
+        "from",
+        "other",
+        "other_stops",
+        "out",
+        "place_after",
+        "place_before",
+        "slow",
+        "stops",
+        "to"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "Neutralisation": {
+      "additionalProperties": false,
+      "properties": {
+        "from_lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "to_lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "from_lap",
+        "kind",
+        "to_lap"
+      ],
+      "type": "object"
+    },
+    "RaceChance": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "type": "number"
+        },
+        "best_lap": {
+          "type": "integer"
+        },
+        "chances": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "code": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "finish": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "grid": {
+          "type": "integer"
+        },
+        "low": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "low_lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "places": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "rank": {
+          "type": "integer"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "stops": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "best",
+        "best_lap",
+        "chances",
+        "code",
+        "driver",
+        "finish",
+        "grid",
+        "low",
+        "low_lap",
+        "places",
+        "rank",
+        "step",
+        "stops",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Turn": {
+      "additionalProperties": false,
+      "properties": {
+        "cause": {
+          "type": "string"
+        },
+        "from": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lap": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cause",
+        "from",
+        "lap"
+      ],
+      "type": "object"
+    },
+    "TurningPointResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/ChanceCheck"
+          },
+          "type": "array"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/RaceChance"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "neutral": {
+          "items": {
+            "$ref": "#/$defs/Neutralisation"
+          },
+          "type": "array"
+        },
+        "ranked": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "runs": {
+          "items": {
+            "$ref": "#/$defs/ChanceRun"
+          },
+          "type": "array"
+        },
+        "turn": {
+          "$ref": "#/$defs/Turn"
+        },
+        "winner": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "checks",
+        "drivers",
+        "event",
+        "from",
+        "laps",
+        "neutral",
+        "ranked",
+        "reason",
+        "runs",
+        "turn",
+        "winner"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/TurningPointResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "turning-point"
+}

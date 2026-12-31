@@ -1,0 +1,251 @@
+{
+  "$defs": {
+    "ChanceCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "said": {
+          "type": "number"
+        },
+        "won": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "said",
+        "won"
+      ],
+      "type": "object"
+    },
+    "ChanceDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "driver",
+        "step",
+        "team"
+      ],
+      "type": "object"
+    },
+    "ChanceExtreme": {
+      "additionalProperties": false,
+      "properties": {
+        "chance": {
+          "type": "number"
+        },
+        "driver": {
+          "$ref": "#/$defs/ChanceDriver"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "finish": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "grid": {
+          "type": "integer"
+        },
+        "lap": {
+          "type": "integer"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "place": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "round": {
+          "type": "integer"
+        },
+        "running": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "chance",
+        "driver",
+        "event_key",
+        "finish",
+        "grid",
+        "lap",
+        "laps",
+        "name",
+        "place",
+        "round",
+        "running",
+        "season"
+      ],
+      "type": "object"
+    },
+    "ComebacksResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/ChanceCheck"
+          },
+          "type": "array"
+        },
+        "comebacks": {
+          "items": {
+            "$ref": "#/$defs/ChanceExtreme"
+          },
+          "type": "array"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "lost": {
+          "items": {
+            "$ref": "#/$defs/ChanceExtreme"
+          },
+          "type": "array"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/TurningSeason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "checks",
+        "comebacks",
+        "from",
+        "lost",
+        "races",
+        "seasons"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "TurningDate": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "lap": {
+          "type": "integer"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "winner": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_key",
+        "lap",
+        "laps",
+        "name",
+        "winner"
+      ],
+      "type": "object"
+    },
+    "TurningSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "middle": {
+          "type": "number"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "turns": {
+          "items": {
+            "$ref": "#/$defs/TurningDate"
+          },
+          "type": "array"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "middle",
+        "season",
+        "team",
+        "turns",
+        "wins"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/ComebacksResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "comebacks"
+}
