@@ -44,6 +44,8 @@
 .sp-slot { position: relative; min-width: 0; min-height: 0; overflow: hidden; display: grid; align-content: center; justify-content: center; }
 .sp-slot[data-cut] { align-content: start; mask-image: linear-gradient(#000 calc(100% - 90px), transparent); }
 .sp-slot .card-sub { margin-top: 0; }
+/* the labels that stood beside the heading stand above the chart here, with room under them */
+.sp-slot .card > .card-actions { margin-bottom: 14px; }
 .sp-slot * { scrollbar-width: none !important; }
 .sp-slot .card, .sp-slot [data-share] { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; height: auto; max-height: none; min-height: 0; width: 100%; position: static; overflow: visible; }
 
