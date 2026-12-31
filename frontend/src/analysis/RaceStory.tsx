@@ -94,7 +94,7 @@ export function RaceStory({ year, round, races }: { year: number; round?: number
   return <Hold id={!round ? 'season' : `${year}-${round}-${shown}`}>{year < CHANCES
     ? <Card eyebrow="Race story" title="Before the lap times"><Empty>The race story starts in 1996, with the first season whose lap times are recorded.</Empty></Card>
     : !round
-    ? <><SeasonTurns year={year} races={races}/>{year >= LAPS && <><SeasonTraffic year={year}/><SeasonConsistency year={year}/></>}<SeasonEventsCards year={year} races={races}/></>
+    ? <>{year >= LAPS && <SeasonTraffic year={year}/>}<SeasonTurns year={year} races={races}/>{year >= LAPS && <SeasonConsistency year={year}/>}<SeasonEventsCards year={year} races={races}/></>
     : year < LAPS ? <RaceTurning year={year} round={round}/>
     : <RaceStoryFor year={year} round={round} session={shown} race={race} switcher={<SessionSwitch race={race} session={shown} set={setSession}/>}/>}</Hold>
 }
