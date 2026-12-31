@@ -44,6 +44,9 @@ import type { DriverSwapAsked } from './types/driver-swap-asked'
 import type { DriverSwapPeople } from './types/driver-swap-people'
 import type { TeammateGraph } from './types/teammate-graph'
 import type { Champions } from './types/champions'
+import type { Comebacks } from './types/comebacks'
+import type { TurningPoint } from './types/turning-point'
+import type { TurningPointSeason } from './types/turning-point-season'
 import type { DominantCars } from './types/dominant-cars'
 import type { SeasonDominantCar } from './types/season-dominant-car'
 import type { Career } from './types/career'
@@ -207,6 +210,10 @@ export const api = {
   rookies: (from: 1996 | 1980, session: 'qualifying' | 'race', against: 'average' | 'teammate', signal?: AbortSignal) =>
     getJson<Rookies>(`/api/v1/rookies${q({ from: String(from), session, against })}`, signal),
   // the best car of every season since 1950, its drivers taken out, and how far ahead it was
+  // the chance of winning after every lap: one race, a season's races, and the comebacks and lost wins since 1996
+  turningPoint: (event: string, signal?: AbortSignal) => getJson<TurningPoint>(`/api/v1/events/${encodeURIComponent(event)}/turning-point`, signal),
+  turningPoints: (season: number, signal?: AbortSignal) => getJson<TurningPointSeason>(`/api/v1/seasons/${season}/turning-points`, signal),
+  comebacks: (signal?: AbortSignal) => getJson<Comebacks>('/api/v1/comebacks', signal),
   dominantCars: (signal?: AbortSignal) => getJson<DominantCars>('/api/v1/dominant-cars', signal),
   // one season's cars race by race, behind the best one
   dominantSeason: (season: number, session: 'both' | 'qualifying' | 'race', signal?: AbortSignal) =>

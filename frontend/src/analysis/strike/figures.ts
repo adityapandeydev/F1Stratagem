@@ -32,7 +32,7 @@ export const and = (names: string[]) => names.length < 2 ? names.join('') : `${n
 export const years = (d: { first: number; last: number }) => d.first === d.last ? String(d.first) : `${d.first}–${d.last}`
 
 /** The family name of each, with an initial where two of them have the same. */
-export function shorts(people: Person[]): Map<string, string> {
+export function shorts(people: { id: string; name: string }[]): Map<string, string> {
   const of = people.map(p => surname(p.name))
   return new Map(people.map((p, i) => [p.id, of.some((s, k) => k !== i && s === of[i]) ? `${p.name[0]}. ${of[i]}` : of[i]]))
 }

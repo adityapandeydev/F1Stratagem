@@ -18,7 +18,7 @@ import { ReignCard } from './DominantReigns'
 import { SeasonCard } from './DominantSeason'
 import { WinsCard } from './DominantWins'
 import { CarPicture, RaceCar } from './RaceCar'
-import { runs } from './picked'
+import { lanes, runs } from './picked'
 import { ordinal } from './Tyre'
 
 /* The best car of every season since 1950, its drivers taken out: how much clear road it had to the others, how long each reign lasted, one
@@ -126,17 +126,6 @@ function Stage({ s, measure, of }: { s: DominantSeason; measure: Measure; of: nu
 
 /** Room a car's drawing takes on the road, in its own units. */
 const CAR_LONG = 126
-/** The lane of every car, the best in the middle: the nearest free one, so that no car stands on another. */
-function lanes(xs: number[], long: number): number[] {
-  const tail = [Infinity, Infinity, Infinity]
-  return xs.map((x, i) => {
-    let k = 0
-    if (i) { const free = [1, 2, 0].filter(j => tail[j] > x + 12); k = free.length ? free[(i - 1) % free.length] : tail.indexOf(Math.max(...tail)) }
-    tail[k] = x - long
-    return k
-  })
-}
-
 function Road({ s, measure }: { s: DominantSeason; measure: Measure }) {
   const [el, W] = useWidth<HTMLDivElement>(280, 1200, 2)
   const small = W < 560, H = small ? 214 : 270, T = 16, B = H - 26, mid = (T + B) / 2, k = small ? .58 : W < 800 ? .78 : .93, long = CAR_LONG * k

@@ -35,7 +35,7 @@ and globe is drawn by the site's own SVG and canvas code.
 | `/history/seasons/:season` | One season: races, standings, statistics |
 | `/history/seasons/:season/:round` | One race: results, qualifying, head-to-heads, circuit |
 | `/history/{drivers, constructors, engines, nations, circuits}` | Directories: every career as one line with a bar for each season, or as a table |
-| `/history/{across-eras, champions, dominant-cars, rookies, strike-rate}` | The [views of every season at once](#views-of-every-season) |
+| `/history/{across-eras, champions, comebacks, dominant-cars, rookies, strike-rate}` | The [views of every season at once](#views-of-every-season) |
 | `/history/records/{drivers, constructors, engines, nations}` | **Records:** one record through the years with everybody who held it, first times by age, the fewest starts to every number, and every record as a tile; `?record=` opens one |
 | `/history/drivers/:id`, `/history/circuits/:circuit` | One driver's career, down to every start; one circuit with its map, layouts and races |
 | `/community`, `/community/calendars/:id` | **Community:** what was new on the cars at every weekend, on a car seen from above, and published fan calendars; one fan calendar |
@@ -104,7 +104,7 @@ A row above every view holds the group (car, race, drivers) and its views in alp
 | **Circuit fit** | What each car is good at, and which circuits suit it | What the circuit asks for, who it suits and what happened |
 | **Top speed** | Each car on the straight and in the corners, linked | The same for one qualifying session, every lap's top speed, the tow, gear and engine speed |
 | **Reliability** | What broke and where it sits on the car, race by race; engine by engine and car by car | The same for the cars that broke down in the race |
-| **Race story** | Clear air and traffic, the most consistent drivers, safety cars by circuit, every race with its passes, interruptions and cars out | Positions lap by lap, gaps, lap times, every lap against the field, two drivers stint by stint, consistency, traffic, penalties |
+| **Race story** | The lap every race turned on (from 1996), clear air and traffic, the most consistent drivers, safety cars by circuit, every race with its passes, interruptions and cars out | Every driver's chance of winning after every lap, the turning point, how close they came (all from 1996), positions lap by lap, gaps, lap times, every lap against the field, two drivers stint by stint, consistency, traffic, penalties |
 | **Fastest laps** | Who was quickest at every race, over the lap and in each sector, in qualifying and in the race | Where every lap lost its time, sectors, qualifying part by part, speed traps |
 | **Tyre degradation** | Who is easier on the tyres, which races ate the tyres | Time lost as the tyres age, by compound; every stint |
 | **Strategies** | Pit crews, what a stop costs, stopping first or staying out | Every stint; every stop on one time line and car by car; what each plan was worth; the order before and after a safety car; stopping first or staying out |
@@ -122,6 +122,7 @@ They need no season or race and stand in History, under Compare.
 |---|---|
 | **Across eras** | Two drivers of any year compared, the teammate graph, the fastest drivers, teammate pairs, the best years of a career |
 | **Champions** | Champions side by side, every title car since 1950, its rivals, how close the field was, how hard the title was to win |
+| **Comebacks** | The wins since 1996 that looked least likely, the wins that were lost, and when the races of every season were decided |
 | **Dominant cars** | The best car of every season since 1950, and how far it was clear of the next |
 | **Rookies** | Every first season since 1980 |
 | **Strike rate** | Up to four careers since 1950 at the same race, in total and as a share of their starts; every driver by how long and how often |

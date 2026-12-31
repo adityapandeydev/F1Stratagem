@@ -25,3 +25,14 @@ export const median = (xs: number[]) => { if (!xs.length) return null; const s =
 /** "1950–1953, 1996, 1997" from a list of seasons in order. */
 export const runs = (ys: number[]) => ys.reduce<number[][]>((a, y) => { const l = a[a.length - 1]; if (l && l[1] === y - 1) l[1] = y; else a.push([y, y]); return a }, [])
   .map(([a, b]) => a === b ? String(a) : `${a}–${b}`).join(', ')
+
+/** The lane of every car, the best in the middle: the nearest free one, so that no car stands on another. */
+export function lanes(xs: number[], long: number): number[] {
+  const tail = [Infinity, Infinity, Infinity]
+  return xs.map((x, i) => {
+    let k = 0
+    if (i) { const free = [1, 2, 0].filter(j => tail[j] > x + 12); k = free.length ? free[(i - 1) % free.length] : tail.indexOf(Math.max(...tail)) }
+    tail[k] = x - long
+    return k
+  })
+}

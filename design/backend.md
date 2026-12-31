@@ -121,7 +121,7 @@ GET /seasons/{season}/{part}
     standings  stats  progression  races  points-systems  reliability  calendar  calendar.ics  calendar/route
     car-and-drivers  driver-pace  teammates  saturday-sunday  development  circuit-fit  circuit-passing
     corners  corner-speeds  cornering-style  envelope  envelope/rounds  top-speeds  fastest-laps  traffic  following
-    tyre-wear  pit-stops  undercuts  starts  race-events  car-updates  lap-explorer
+    tyre-wear  pit-stops  undercuts  starts  race-events  car-updates  lap-explorer  turning-points
 ```
 
 **A race weekend**
@@ -131,7 +131,7 @@ GET /events/{event}
 GET /events/{event}/{part}
     results  qualifying  laps  lap-traces  lap-explorer  fastest-laps  quali-runs
     corners  cornering-style  envelope  top-speeds  traffic  tyre-wear  pit-stops  undercuts
-    starts  race-events  race-summary  safety-car-luck  car-updates
+    starts  race-events  race-summary  safety-car-luck  car-updates  turning-point
 ```
 
 **Drivers and eras**
@@ -141,6 +141,7 @@ GET /drivers/{id}              GET /constructors/{id}          GET /careers/{id}
 GET /typical-career            GET /fastest-drivers            GET /closest-grids
 GET /champions                 GET /champions/drivers/{id}     GET /rookies
 GET /dominant-cars             GET /seasons/{season}/dominant-car
+GET /comebacks                 every winner by the lowest chance, every lost win, when each season's races were decided
 GET /teammate-pairs            GET /teammate-graph             GET /driver-compare
 GET /driver-swap               GET /driver-swap/{matrix | people | seasons/{season}}
 GET /driver-swap/simulation    GET /driver-swap/simulation/matrix

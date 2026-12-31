@@ -66,6 +66,7 @@ Fifty-one kinds of output.
 | `tyres.wear` | Tyre wear by compound and stint | 2018 |
 | `pits.stops`, `pits.unpriced`, `pits.undercuts` | Every stop and its cost; stops without a price; undercuts and overcuts | 2018 |
 | `races.events` | Start, neutralisations, penalties, retirements, passes | 2018 |
+| `races.win_chance` | Every driver's chance of winning after every lap, the turning point, comebacks and lost wins ([design](../../design/analysis/turning-point.md)) | 1996 |
 | `races.starts` | Standing starts ([design](../../design/analysis/starts.md)) | 2020 |
 | `races.safety_car_luck` | Who each neutralisation moved ([design](../../design/analysis/safety-car-luck.md)) | 2018 |
 | `cars.updates` | Parts declared to the FIA | 2024 |
@@ -120,6 +121,7 @@ Fifty-one kinds of output.
 | `table`, `archive` | Column access over Parquet; session lookup and per-session tables |
 | `laps`, `timing::*` | Lap rules; laps, weather, traffic, following, starts, race events, stops, undercuts, tyre wear, safety-car luck |
 | `pace`, `held_up`, `sprint_runs` | The race pace fit; what the laps behind other cars say; sprints on dry and wet tyres |
+| `win_chance` | The chance of winning after every lap: `races` what is known of each race, `model` the chances, `story` the turn |
 | `tyre_history` | Tyre wear by layout and physical tyre, for races that cannot measure their own |
 | `corners`, `envelope`, `pass_places`, `race_laps`, `circuit_maps` | Telemetry measurements |
 | `level::*` | Drivers and cars solved together: `speeds` what was measured, `skill` the driver skill of the site, `course` a season looked back on from its end, `results` what the all-time rating also hears |

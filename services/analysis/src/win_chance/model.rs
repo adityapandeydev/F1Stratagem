@@ -2,7 +2,7 @@
 //!
 //! A driver's score is a weighted sum of [`FIGURES`]: where they are, how far behind, the same with the stops still to come paid, pace,
 //! and what was known before the start. The chances are the softmax of the scores. The weights change over the race (straight lines
-//! between [`KNOTS`]), with an addition behind a safety car, and are fitted by maximum likelihood on who won earlier races.
+//! between [`KNOTS`]), with an addition behind a safety car that fades after the restart, and are fitted by maximum likelihood on who won earlier races.
 
 use std::collections::HashMap;
 
@@ -19,6 +19,9 @@ const STOP_RANGE: std::ops::Range<f64> = 8.0..45.0;
 const SLOW_STOP: f64 = 0.6;
 /// The whole field this much slower than its usual lap: a safety car or a downpour.
 const SLOW: f64 = 1.18;
+/// After a restart the gaps are still closed up and say little; what the safety car changed fades by half in this many laps. Without it
+/// the favourite's chance falls by eight points at every restart, although such favourites win as often as was said before it.
+const RESTART: f64 = 2.0;
 /// Pace is taken from laps at most this much slower.
 const FREE: f64 = 1.12;
 /// Laps the pace is the middle of, and the laps' worth of doubt it is drawn towards the field by.
@@ -66,6 +69,8 @@ pub struct Moment {
     pub lap: usize,
     left: f64,
     pub slow: bool,
+    /// How much of a safety car is still felt: 1 behind it, fading after the restart.
+    closed: f64,
     pub drivers: Vec<Driver>,
     winner: usize,
     stop_s: f64,
@@ -127,14 +132,15 @@ fn of_race(index: usize, race: &Race, before: &mut Before, out: &mut Vec<Moment>
     let mut grid = start.clone();
     grid.sort_by(|a, b| a.grid.total_cmp(&b.grid));
     grid.iter_mut().enumerate().for_each(|(i, d)| d.place = i + 1);
-    let moment = |lap, left, slow, drivers| Moment { race: index, lap, left, slow, drivers, winner, stop_s, lasts };
-    out.push(moment(0, race.scheduled as f64, false, grid));
+    let moment = |lap, left, slow, closed, drivers| Moment { race: index, lap, left, slow, closed, drivers, winner, stop_s, lasts };
+    out.push(moment(0, race.scheduled as f64, false, 0.0, grid));
 
     // the field's middle lap time, without the laps into and out of the pits
     let stopping = |c: usize, lap: usize| race.cars[c].stops.iter().any(|&s| s == lap || s + 1 == lap);
     let field: Vec<f64> = (1..=race.laps).map(|k| median(&mut (0..race.cars.len()).filter(|&c| !stopping(c, k)).filter_map(|c| race.cars[c].lap(k)).collect::<Vec<_>>())).collect();
     let field = |lap: usize| field[lap - 1];
     let (mut elapsed, mut laps): (f64, Vec<f64>) = (0.0, vec![]);
+    let mut free: Option<f64> = None; // laps since the restart
     for k in 1..race.laps {
         let mut on: Vec<(usize, f64)> = race.cars.iter().enumerate().filter_map(|(i, c)| Some((i, c.at(k)?))).collect();
         on.sort_by(|a, b| a.1.total_cmp(&b.1));
@@ -174,7 +180,9 @@ fn of_race(index: usize, race: &Race, before: &mut Before, out: &mut Vec<Moment>
             let last = made.checked_sub(1).map_or(0, |i| race.cars[c].stops[i]);
             Driver { place: i + 1, gap: t - on[0].1, age: (k - last) as f64, stops: made as f64, pace: (pace.unwrap_or(1.0) - quickest).min(4.0), later: (race.cars[c].stops.len() - made) as f64, ..start[c].clone() }
         }).collect();
-        out.push(moment(k, left, slow, drivers));
+        free = if slow { Some(0.0) } else { free.map(|f| f + 1.0) };
+        let closed = free.map_or(0.0, |f| 0.5f64.powf((f - 1.0).max(0.0) / RESTART));
+        out.push(moment(k, left, slow, closed, drivers));
     }
 
     // for the races to come: the price of a stop here, and how often a car at the front did not last
@@ -269,7 +277,7 @@ struct Row {
     figures: Vec<[f64; FIGURES]>,
     /// The two knots around it, with their shares.
     knots: [(usize, f64); 2],
-    slow: bool,
+    closed: f64,
     winner: usize,
     counts: f64,
 }
@@ -283,11 +291,11 @@ impl Row {
             let share = ((m.done() - KNOTS[k]) / (KNOTS[k + 1] - KNOTS[k])).clamp(0.0, 1.0);
             [(k, 1.0 - share), (k + 1, share)]
         };
-        Some(Row { figures: figures(m, owed), knots, slow: m.slow, winner: m.drivers.iter().position(|d| d.car == m.winner)?, counts })
+        Some(Row { figures: figures(m, owed), knots, closed: m.closed, winner: m.drivers.iter().position(|d| d.car == m.winner)?, counts })
     }
 
     fn chances(&self, w: &[f64]) -> Vec<f64> {
-        let now: Vec<f64> = (0..FIGURES).map(|f| self.knots.iter().map(|(k, share)| w[k * FIGURES + f] * share).sum::<f64>() + if self.slow { w[SLOWED * FIGURES + f] } else { 0.0 }).collect();
+        let now: Vec<f64> = (0..FIGURES).map(|f| self.knots.iter().map(|(k, share)| w[k * FIGURES + f] * share).sum::<f64>() + self.closed * w[SLOWED * FIGURES + f]).collect();
         let score: Vec<f64> = self.figures.iter().map(|x| x.iter().zip(&now).map(|(a, b)| a * b).sum()).collect();
         let top = score.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let e: Vec<f64> = score.iter().map(|s| (s - top).exp()).collect();
@@ -308,7 +316,7 @@ fn loss(rows: &[Row], w: &[f64]) -> (f64, Vec<f64>) {
                 let off = r.counts * (p[i] - (i == r.winner) as i32 as f64);
                 d.iter_mut().zip(x).for_each(|(d, x)| *d += off * x);
             }
-            for (k, share) in r.knots.into_iter().chain(r.slow.then_some((SLOWED, 1.0))) {
+            for (k, share) in r.knots.into_iter().chain([(SLOWED, r.closed)]) {
                 g[k * FIGURES..][..FIGURES].iter_mut().zip(&d).for_each(|(g, d)| *g += share * d);
             }
         }

@@ -6,7 +6,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { best, slips, wordsOf } from './words'
 
 /** Laps, telemetry and ratings begin here. */
-const MEASURED = 2018, GRAPH = 1996
+const MEASURED = 2018, GRAPH = 1996, CHANCES = 1996
 
 export type Page = { label: string; to: string }
 /** The small picture before a result. */
@@ -23,8 +23,8 @@ const EMPTY = new Set(['gp', 'grand', 'prix', 'the', 'in', 'at', 'of', 'f1', 'vs
 const COUNTRY: Record<string, string> = { UK: 'britain england', USA: 'america us states', UAE: 'emirates' }
 /** Other words people use for a page. */
 const ALSO: Record<string, string> = {
-  tyres: 'tyre wear deg', strategies: 'strategy pit stops stints tyre', 'race-story': 'gaps positions lap times stints', 'top-speed': 'trap tow drs', overtaking: 'overtakes passes', teammates: 'teammate head',
-  'driver-swap': 'swap car', drivers: 'compare', champions: 'champion titles', 'dominant-cars': 'dominance fastest car greatest best car ever', reliability: 'breakdowns failures retirements', 'circuit-fit': 'tracks suit', 'car-profile': 'corners straights', 'fastest-laps': 'sectors', rookies: 'rookie debut', 'strike-rate': 'careers compare percentage share wins podiums poles per start win rate',
+  tyres: 'tyre wear deg', strategies: 'strategy pit stops stints tyre', 'race-story': 'gaps positions lap times stints turning point win probability chances favourite', 'top-speed': 'trap tow drs', overtaking: 'overtakes passes', teammates: 'teammate head',
+  'driver-swap': 'swap car', drivers: 'compare', champions: 'champion titles', 'dominant-cars': 'dominance fastest car greatest best car ever', reliability: 'breakdowns failures retirements', 'circuit-fit': 'tracks suit', 'car-profile': 'corners straights', 'fastest-laps': 'sectors', rookies: 'rookie debut', comebacks: 'comeback lost wins turning point chance of winning surprise underdog from last win probability', 'strike-rate': 'careers compare percentage share wins podiums poles per start win rate',
 }
 const SITE: { id: string; name: string; sub: string; icon: View['icon']; to: string; also?: string }[] = [
   { id: 'championship', name: 'Championship', sub: 'The standings, race by race', icon: 'line', to: '/championship', also: 'points standings' },
@@ -183,7 +183,7 @@ function raceHit(x: SearchRace, p: Prepared, group: string, score: number): Hit 
   return { id: `r:${y}:${x.round}`, group, tag: 'Race', name: `${x.name} ${y}`, sub: who ? `Won by ${who}` : `Round ${x.round}`, tile: { drawing: p.places.get(x.circuit_id)?.drawing ?? null }, score,
     about: { title: `${x.name.replace('Grand Prix', 'GP')} ${y}`, text: `Round ${x.round} · ${date}${who ? `. Won by ${who}${second && gap ? `, ${gap} from ${second}` : ''}` : ''}` },
     pages: [{ label: 'Result', to: `/history/seasons/${y}/${x.round}` }, ...(y >= MEASURED ? [['Race story', 'race-story'], ['Strategies', 'strategies'], ['Race pace', 'race-pace']].map(([label, v]) => ({ label, to: `/analysis/${y}/${v}?race=${x.round}` })).concat({ label: 'Driver ratings', to: `/ratings/${y}/${x.round}` })
-      : [{ label: `${y} season`, to: `/history/seasons/${y}` }, { label: 'The circuit', to: '/history/circuits/' + x.circuit_id }])] }
+      : [...(y >= CHANCES ? [{ label: 'Race story', to: `/analysis/${y}/race-story?race=${x.round}` }] : []), { label: `${y} season`, to: `/history/seasons/${y}` }, { label: 'The circuit', to: '/history/circuits/' + x.circuit_id }])] }
 }
 function seasonHit(y: number, p: Prepared, score: number, as?: { id: string; name: string; sub: string }): Hit {
   const s = p.d.seasons.find(q => q.season === y)!, now = y === p.now, first = s.champion ?? s.leader, line = `${s.rounds} races${first ? ` · ${first.name} ${s.champion ? 'champion' : 'leads'}` : ''}`
@@ -193,5 +193,5 @@ function seasonHit(y: number, p: Prepared, score: number, as?: { id: string; nam
 function pageHit(v: View, p: Prepared, score: number, y?: number, race?: SearchRace): Hit {
   const base = viewPath(v, { year: y ?? p.now }), last = p.latest, at = (r: SearchRace) => ({ label: `${r.name.replace('Grand Prix', 'GP')} ${r.season}`, to: `/analysis/${r.season}/${v.id}?race=${r.round}` })
   return { id: `v:${v.id}:${y ?? ''}:${race?.round ?? ''}`, group: 'Pages', tag: v.group === 'Compare' ? 'History' : v.group === 'All seasons' ? 'Ratings' : 'Analysis', name: v.label, sub: race ? `${race.name} ${race.season}` : y ? `${y} · ${v.line}` : v.line, tile: { icon: v.icon }, score, about: { title: v.label, text: v.line },
-    pages: v.since ? [{ label: `Every season since ${v.since}`, to: base }] : [...(race ? [at(race)] : []), { label: `${y ?? p.now} season`, to: base }, ...(!race && (y ?? p.now) === last.season ? [at(last)] : [])] }
+    pages: v.since ? [{ label: `Every ${v.of ?? 'season'} since ${v.since}`, to: base }] : [...(race ? [at(race)] : []), { label: `${y ?? p.now} season`, to: base }, ...(!race && (y ?? p.now) === last.season ? [at(last)] : [])] }
 }

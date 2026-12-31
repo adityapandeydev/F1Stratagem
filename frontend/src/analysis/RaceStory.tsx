@@ -19,6 +19,8 @@ import { SafetyCarLuck } from './SafetyCarLuck'
 import { SeasonStrategies } from './SeasonStrategies'
 import { RaceUndercuts } from './Undercuts'
 import { RaceTraffic, SeasonTraffic } from './Traffic'
+import { CHANCES, SeasonTurns } from './turning/SeasonTurns'
+import { RaceTurning } from './turning/Turning'
 import { RaceConsistency, SeasonConsistency } from './Consistency'
 import { Bands, LapRows, WhatHappened, fmtLap, type Driver, type Lap } from './RaceStoryViews'
 import { Duel } from './Duel'
@@ -81,13 +83,19 @@ function Gate({ state, year, of, children }: { state: ReturnType<typeof useRaceL
   return <>{children}</>
 }
 
-/** Race story: positions, the race trace, lap-time spread, smoothed pace and two drivers stint by stint. */
+/** The first season with every lap's places and gaps; the chance of winning goes back further. */
+const LAPS = 2018
+
+/** Race story: the turning point, positions, the race trace, lap-time spread, smoothed pace and two drivers stint by stint. */
 export function RaceStory({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
   const race = races.find(r => r.event.round === round)
   const shown = shownSession(race, session)
-  return <Hold id={!round ? 'season' : `${year}-${round}-${shown}`}>{!round
-    ? <><SeasonTraffic year={year}/><SeasonConsistency year={year}/><SeasonEventsCards year={year} races={races}/></>
+  return <Hold id={!round ? 'season' : `${year}-${round}-${shown}`}>{year < CHANCES
+    ? <Card eyebrow="Race story" title="Before the lap times"><Empty>The race story starts in 1996, with the first season whose lap times are recorded.</Empty></Card>
+    : !round
+    ? <><SeasonTurns year={year} races={races}/>{year >= LAPS && <><SeasonTraffic year={year}/><SeasonConsistency year={year}/></>}<SeasonEventsCards year={year} races={races}/></>
+    : year < LAPS ? <RaceTurning year={year} round={round}/>
     : <RaceStoryFor year={year} round={round} session={shown} race={race} switcher={<SessionSwitch race={race} session={shown} set={setSession}/>}/>}</Hold>
 }
 
@@ -108,6 +116,7 @@ function RaceStoryFor({ year, round, session, race, switcher }: { year: number; 
         style={colour(d.team, year, d.step)} onClick={() => setFocus(focus === d.id ? null : d.id)} {...tip(focus === d.id ? 'Show everyone again' : 'Highlight this driver')}><i className="rounded-[2px] w-0.75 h-3 bg-(color:--series)"/>{d.code}</button>)}</p>
     </div>
     <WhatHappened drivers={drivers} ev={ev.status === 'ok' ? ev.data : null} year={year}/>
+    {id === 'race' && <RaceTurning year={year} round={round}/>}
     <Card className="champ-full" eyebrow="Positions" title="Lap by lap" table={false}
       share={storyPicture({ drivers, names, summary: summary.status === 'ok' ? summary.data : null, when: [`${year} · Round ${round}`, race?.event.name ?? ''], year, session: id })}><PositionChart drivers={drivers} hi={hi} year={year} focus={focus} neutral={neutral}/></Card>
     <Card className="champ-full" eyebrow="Race trace" title="Gap to the leader" table={false}><RaceTrace drivers={drivers} hi={hi} year={year} focus={focus} neutral={neutral}/></Card>

@@ -35,7 +35,7 @@ type TurningPointResponse struct {
 	Turn   Turn   `json:"turn"`
 	// in finishing order
 	Drivers []RaceChance `json:"drivers"`
-	// safety cars, virtual safety cars and red flags; measured from 2018
+	// safety cars, virtual safety cars and red flags, measured from 2018; before, the laps the whole field ran slowly (kind slow)
 	Neutral []Neutralisation `json:"neutral"`
 	// the laps that moved the chances most, in order
 	Runs []ChanceRun `json:"runs"`
@@ -323,6 +323,13 @@ func (s *Store) TurningPoint(ctx context.Context, event string) (TurningPointRes
 	}); err != nil {
 		return out, err
 	}
+	if out.Event.Season < laps2018 {
+		var slow []int
+		if err := s.pool.QueryRow(ctx, `select slow_laps from analysis.win_chance_races_current where event_key = $1`, event).Scan(&slow); err != nil {
+			return out, err
+		}
+		out.Neutral = slowSpells(slow)
+	}
 	runs, err := s.pool.Query(ctx, `select from_lap, to_lap, driver_id, before, after, place_before, place_after, stops, slow, other_id, other_stops, out_ids
 		from analysis.win_chance_runs_current where event_key = $1 order by from_lap, to_lap`, event)
 	if err != nil {
@@ -333,6 +340,23 @@ func (s *Store) TurningPoint(ctx context.Context, event string) (TurningPointRes
 	}
 	out.Checks, err = s.chanceChecks(ctx)
 	return out, err
+}
+
+// laps2018 is the first season with the state of the track on every lap.
+const laps2018 = 2018
+
+// slowSpells joins neighbouring slow laps.
+func slowSpells(laps []int) []Neutralisation {
+	out := []Neutralisation{}
+	for i, lap := range laps {
+		if i > 0 && laps[i-1] == lap-1 {
+			*out[len(out)-1].ToLap = lap
+			continue
+		}
+		from, to := lap, lap
+		out = append(out, Neutralisation{Kind: "slow", FromLap: &from, ToLap: &to})
+	}
+	return out
 }
 
 // lostRanks: each driver's place among every lost win by the highest chance; the winner's among every winner by the lowest.

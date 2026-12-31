@@ -274,3 +274,25 @@ export const trafficSeason = method({ id: 'traffic-season', area: 'Race', card: 
   ['Typical race', "The median over the season's races, so one race stuck in a train does not set the season. A team's race: both cars together."],
   ['Named at the top', 'Only those measured in at least half of the season\'s races; everyone is in the list.'],
   ...traffic.parts({})] })
+
+/** What the chance of winning is worked out from; the same on every card that shows it. */
+export const CHANCE: Part[] = [
+  ['The chance', 'How often a driver in that position went on to win: the place, the gap to the first, the stops still to come and what one costs at that circuit, the pace of the last ten free laps, the laps left, the place on the grid, qualifying, and how the driver and the car had finished before that race.'],
+  ['Learnt from', 'Every Grand Prix since 1996. A race is judged only by earlier seasons, never by its own result; the races of 1996 to 2005 by the other seasons of those ten years. Older races count less.'],
+  ['Three laps', 'A favourite, a best and a lowest chance count once they held for three laps, so a round of pit stops is no turn.']]
+const tested = ({ said, won }: { said?: number; won?: number }): Part => ['Tested', said != null && won != null
+  ? `On races it had not learnt from: of the drivers given about ${said} %, ${won} % won.` : 'On races it had not learnt from: of the drivers given about 70 %, about 70 % have to win, and the same at every other level.']
+
+export const turningPoint = method<{ said: number; won: number }>({ id: 'turning-point', area: 'Race', card: 'Turning point', at: at('race-story'), parts: c => [...CHANCE,
+  ['The turn', 'The lap from which the winner stayed the favourite until the flag.'],
+  ['The laps that moved it most', 'Neighbouring laps on which one driver’s chance moved the same way, ranked by what was left of the change three laps later. The turn is always among them.'],
+  ['The bands', 'Each driver with a chance of 8 % or more at some moment has a band; the others share the grey one. The bands always add up to 100 %.'], tested(c)] })
+
+export const howClose = method({ id: 'how-close', area: 'Race', card: 'How close they came', at: at('race-story'), parts: () => [
+  ['The place on the road', 'The highest chance of winning a driver had, once it held for three laps. The winner stands at the flag.'],
+  ['Lost wins', 'A driver who was likelier to win than all the others together, and did not. The place is among every such driver since 1996.'], ...CHANCE.slice(0, 2)] })
+
+export const turningSeason = method({ id: 'turning-season', area: 'Race', card: 'Turning point, race by race', at: at('race-story'), parts: () => [
+  ['The bars', 'Every race from the start to the flag. The colour is the favourite: the driver most likely to win at that moment.'],
+  ['The turn', 'The lap from which the winner stayed the favourite. A race without a white mark had its winner as the favourite from the start.'],
+  ['Biggest surprise', 'The winner with the lowest chance at the start.'], ['Biggest lost win', 'The highest chance of a driver who did not win.'], ...CHANCE] })

@@ -156,4 +156,5 @@ reason (performance, circuit specific, reliability, other), the change and its d
 
 ## Related
 
-[Starts](starts.md) · [Following](following.md) · [Overtaking by circuit](circuit-passing.md) · [Safety-car luck](safety-car-luck.md)
+[Starts](starts.md) · [Following](following.md) · [Overtaking by circuit](circuit-passing.md) · [Safety-car luck](safety-car-luck.md) ·
+[Turning point](turning-point.md)

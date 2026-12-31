@@ -109,3 +109,10 @@ func TestTurningPoints(t *testing.T) {
 		t.Errorf("season column: %+v", y)
 	}
 }
+
+func TestSlowSpells(t *testing.T) {
+	got := slowSpells([]int{3, 4, 5, 9})
+	if len(got) != 2 || *got[0].FromLap != 3 || *got[0].ToLap != 5 || *got[1].FromLap != 9 || *got[1].ToLap != 9 {
+		t.Errorf("neighbouring laps are one spell: %+v", got)
+	}
+}

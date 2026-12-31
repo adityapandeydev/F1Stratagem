@@ -8,8 +8,8 @@ pub type Lines = Vec<Vec<Option<f64>>>;
 /// Laps this far from the biggest of their run still belong to it (points of chance), and the most laps in a run.
 const PART: f64 = 0.03;
 const LONGEST: usize = 10;
-/// A run is worth what is left of it over the next laps, so that a stop the others still have to make is not a story. Below this it
-/// is not told.
+/// A run is worth what is left of it over the next laps, against the laps before it: neither a stop the others still have to make nor
+/// the way back from a lap's flicker is a story. Below this it is not told.
 const LASTS: usize = 3;
 const SMALLEST: f64 = 0.05;
 const MOST: usize = 4;
@@ -102,20 +102,17 @@ pub fn tell(race: &Race, lines: &Lines, places: &[Vec<Option<usize>>], slow: &[u
     let n = race.laps;
     let winner = race.winner().expect("a race with a winner");
     let at = |c: usize, k: usize| lines[c][k].unwrap_or(0.0);
-    let mut favourites: Vec<(usize, usize)> = vec![];
+    let mut every: Vec<(usize, usize)> = vec![];
     for k in 0..=n {
         // the first of equals keeps it
         let top = (0..lines.len()).reduce(|a, b| if at(b, k) > at(a, k) { b } else { a }).expect("cars");
-        if favourites.last().map(|f| f.1) != Some(top) {
-            favourites.push((k, top));
+        if every.last().map(|f| f.1) != Some(top) {
+            every.push((k, top));
         }
     }
-    let every = favourites.clone();
-    for i in (1..favourites.len().saturating_sub(1)).rev() {
-        if favourites[i + 1].0 - favourites[i].0 < SPELL {
-            favourites.remove(i);
-        }
-    }
+    // each spell by its own length: several short ones after each other are no long one
+    let last = every.len() - 1;
+    let mut favourites: Vec<(usize, usize)> = every.iter().enumerate().filter(|&(i, f)| i == 0 || i == last || every[i + 1].0 - f.0 >= SPELL).map(|(_, f)| *f).collect();
     favourites.dedup_by_key(|f| f.1);
     let stopped = |c: usize, from: usize, to: usize| race.cars[c].stops.iter().filter(|s| (from..=to).contains(s)).count();
     let lap = favourites.last().expect("a favourite").0;
@@ -163,7 +160,9 @@ pub fn tell(race: &Race, lines: &Lines, places: &[Vec<Option<usize>>], slow: &[u
             a -= 1;
         }
         let way = if up { 1.0 } else { -1.0 };
-        let worth = (b..=n.min(b + LASTS)).map(|k| way * (at(car, k) - at(car, a - 1))).fold(f64::INFINITY, f64::min);
+        let level = |laps: std::ops::RangeInclusive<usize>, side: f64| laps.map(|k| side * way * at(car, k)).fold(f64::INFINITY, f64::min);
+        // from where it had stood before to where it stayed after
+        let worth = level(b..=n.min(b + LASTS), 1.0) + level((a - 1).saturating_sub(LASTS)..=a - 1, -1.0);
         (worth, a, b, car)
     };
     let mut told = vec![false; n + 1];
@@ -241,6 +240,17 @@ mod tests {
         let t = told(&race([2, 1], Some(3), [vec![], vec![]]), [0.6, 0.6, 0.7, 0.0]);
         assert_eq!((t.turn.lap, t.turn.cause), (3, Cause::Out));
         assert_eq!(t.runs.iter().find(|r| r.from == 3).unwrap().out, [0]);
+    }
+
+    #[test]
+    fn short_spells_after_each_other_are_no_turn() {
+        let car = |finish: i32| Car { finish: Some(finish), crossed: (1..=12).map(|k| Some(k as f64 * 90.0 + finish as f64)).collect(), ..Default::default() };
+        let r = Race { laps: 12, scheduled: 12, cars: vec![car(1), car(2), car(3)], ..Default::default() };
+        // the winner leads the chances for one lap on lap 5, two others follow, and only from lap 8 on it is the winner's
+        let tops = [1, 1, 1, 1, 1, 0, 2, 1, 0, 0, 0, 0, 0];
+        let lines: Lines = (0..3).map(|c| tops.iter().map(|t| Some(if *t == c { 0.6 } else { 0.2 })).collect()).collect();
+        let places: Vec<Vec<Option<usize>>> = (0..3).map(|c| vec![Some(c + 1); 13]).collect();
+        assert_eq!(tell(&r, &lines, &places, &[]).favourites, vec![(0, 1), (8, 0)]);
     }
 
     #[test]

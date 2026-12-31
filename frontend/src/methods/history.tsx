@@ -1,5 +1,6 @@
 import { T } from '../ui/Term'
 import { method } from './method'
+import { CHANCE } from './race'
 
 export const raceResult = method({ id: 'race-result', area: 'History', card: 'From the grid to the flag', at: '/history/seasons', parts: () => [
   ['The lines', 'From the place on the grid to the place in the classification, in the colour of the car. Dotted: a car that is not in the classification.'],
@@ -138,3 +139,13 @@ export const strikeField = method<{ from: number }>({ id: 'strike-field', area: 
   ['The ranking', `By the share of the starts, for drivers with ${from ?? 'enough'} starts or more. When two are equal, the one with the larger share of podiums is ahead, then of finishes in the points, then the longer career.`],
   ['Colours', 'The team the driver won most with; without a win, the one they started most for.'],
   ['Who has a name', 'The driver picked, those of the climb, the highest shares and the longest careers, where there is room.']] })
+
+export const comebacks = method<{ said: number; won: number; races: number }>({ id: 'comebacks', area: 'History', card: 'Comebacks and lost wins', at: '/history/comebacks', parts: c => [
+  ['Comebacks', 'Every winner by the lowest chance of the race. The lower it was, the bigger the comeback.'],
+  ['Lost wins', 'Every driver who did not win although they were given at least 50 %, by the highest chance.'], ...CHANCE,
+  ['Tested', c.said != null && c.won != null ? `On ${c.races} races, each judged only by others: of the drivers given about ${c.said} %, ${c.won} % won.` : 'Every race is judged only by others: of the drivers given about 70 %, about 70 % have to win.']] })
+
+export const whenDecided = method({ id: 'when-decided', area: 'History', card: 'When the races were decided', at: '/history/comebacks', parts: () => [
+  ['A dot', 'One race, at the lap from which its winner stayed the favourite. At the foot: the favourite from the start won. From left to right through the season.'],
+  ['A column', 'Up to the middle race of the season: half of the races had turned before, half after.'],
+  ['Its colour', 'The team with the most wins; of two teams level on wins, the one with more second places.']] })
