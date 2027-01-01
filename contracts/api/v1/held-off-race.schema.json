@@ -1,0 +1,281 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "HeldOffBy": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "type": "string"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "teammate": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "driver",
+        "laps",
+        "teammate"
+      ],
+      "type": "object"
+    },
+    "HeldOffDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "items": {
+            "$ref": "#/$defs/HeldOffBy"
+          },
+          "type": "array"
+        },
+        "code": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "excluded": {
+          "type": "boolean"
+        },
+        "finish": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "held": {
+          "type": "number"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "last": {
+          "type": "integer"
+        },
+        "likely": {
+          "type": "number"
+        },
+        "lost": {
+          "type": "integer"
+        },
+        "lost_to": {
+          "items": {
+            "$ref": "#/$defs/HeldOffPass"
+          },
+          "type": "array"
+        },
+        "out": {
+          "type": "boolean"
+        },
+        "runs": {
+          "items": {
+            "$ref": "#/$defs/HeldOffRun"
+          },
+          "type": "array"
+        },
+        "slowed": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "step": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "by",
+        "code",
+        "driver",
+        "excluded",
+        "finish",
+        "held",
+        "laps",
+        "last",
+        "likely",
+        "lost",
+        "lost_to",
+        "out",
+        "runs",
+        "slowed",
+        "step",
+        "team"
+      ],
+      "type": "object"
+    },
+    "HeldOffPass": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "type": "string"
+        },
+        "lap": {
+          "type": "integer"
+        },
+        "place": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver",
+        "lap",
+        "place"
+      ],
+      "type": "object"
+    },
+    "HeldOffRaceResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/HeldOffDriver"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "neutral": {
+          "items": {
+            "$ref": "#/$defs/Neutralisation"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "drivers",
+        "event",
+        "laps",
+        "neutral"
+      ],
+      "type": "object"
+    },
+    "HeldOffRun": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "type": "string"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "teammate": {
+          "type": "boolean"
+        },
+        "to": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver",
+        "from",
+        "teammate",
+        "to"
+      ],
+      "type": "object"
+    },
+    "Neutralisation": {
+      "additionalProperties": false,
+      "properties": {
+        "from_lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "to_lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "from_lap",
+        "kind",
+        "to_lap"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/HeldOffRaceResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "held-off-race"
+}

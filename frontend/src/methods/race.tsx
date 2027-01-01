@@ -204,6 +204,18 @@ export const passesLaps = method<{ window: number }>({ id: 'passes-laps', area: 
   ['Busiest laps', `The ${c.window === 5 ? 'five' : 'ten'} laps in a row with the most passes; five in a sprint or a race cut short.`],
   ['Longest without one', 'The longest run of green laps after the first without a pass. A safety car or a red flag ends the run.'],
   ['Into the points', 'Passes for a place that scores: the first ten in a race, the first eight in a sprint (three in 2021).']] })
+const FIGHT: Part[] = [
+  ['A fight', 'A car within three seconds behind another at the line, lap after lap, until it is past or no longer there. Both cars are racing: no lap into or out of the pits, no start, no lap behind a safety car and not the two laps after one.'],
+  ['Likely', 'The chance that such a fight ends with a pass, learned from every fight of 2018 to 2025: how close the car was, how much quicker, the tyres of both, the circuit, rain, yellow flags and how long it lasted. So holding a quick car off where passing is easy counts for much, and a queue in Monaco for little.'],
+  ['Held off', 'The passes that were likely less those that happened. Below nought, more places were lost than was likely.'],
+  ['Teammates', 'A teammate behind counts like any other car but is drawn in stripes: they may have been told to stay there.'],
+  ['Cars that stopped', 'They count up to the lap they stopped. A car that was breaking down let others past: from the lap on which it was more than 2 % slower than in the twelve laps before, and stayed so until it stopped, nothing counts.']]
+export const heldOffRace = method({ id: 'held-off-race', area: 'Race', card: 'Held off, one race', at: at('overtaking'), parts: () => [
+  ['The lanes', 'One lane a driver, one lap after the other. A block is the nearest car within a second behind at the line, in its own colour; an arrow is a place lost on that lap. Cars up to three seconds behind are in the figures too, but are not drawn.'], ...FIGHT,
+  ['Order', 'By passes held off, never by laps in front of somebody.']] })
+export const heldOffSeason = method({ id: 'held-off-season', area: 'Race', card: 'Held off, the season', at: at('overtaking'), parts: () => [
+  ['The bars', 'As long as the passes that were likely, or those suffered when there were more. Grey are the places lost, the coloured end was held off; red stripes are places lost beyond the likely.'],
+  ['Which races', 'Every Grand Prix a driver started, sprints left out; the number behind the figure says how many. On the right up to eight races of the driver picked, the most held off first.'], ...FIGHT] })
 export const passesDrivers = method<{ chart: boolean }>({ id: 'passes-drivers', area: 'Race', card: 'Places made on track', at: at('overtaking'), parts: c => [
   ...(c.chart !== false ? [['Chart', 'Passes made to the right, times passed to the left, on one scale; net is the first minus the second. The buttons put the highest figure first. The table has passes per race and the places made at the start.'],
     ['Hardest to pass', 'Passed the fewest times, among the drivers of at least half of the races. A car with clear air around it is also passed less.']] as const : []),

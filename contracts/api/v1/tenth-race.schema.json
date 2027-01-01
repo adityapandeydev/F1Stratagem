@@ -1,0 +1,238 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "TenthCar": {
+      "additionalProperties": false,
+      "properties": {
+        "career": {
+          "items": {
+            "$ref": "#/$defs/TenthYear"
+          },
+          "type": "array"
+        },
+        "code": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "next": {
+          "type": "boolean"
+        },
+        "part": {
+          "type": "integer"
+        },
+        "past": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "place": {
+          "type": "integer"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "time_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "to": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "career",
+        "code",
+        "driver",
+        "next",
+        "part",
+        "past",
+        "place",
+        "step",
+        "team",
+        "time_ms",
+        "to"
+      ],
+      "type": "object"
+    },
+    "TenthPart": {
+      "additionalProperties": false,
+      "properties": {
+        "first": {
+          "type": "integer"
+        },
+        "last": {
+          "type": "integer"
+        },
+        "part": {
+          "type": "integer"
+        },
+        "through": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TenthThrough"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "first",
+        "last",
+        "part",
+        "through"
+      ],
+      "type": "object"
+    },
+    "TenthRaceResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/TenthCar"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/TenthPart"
+          },
+          "type": "array"
+        },
+        "years": {
+          "items": {
+            "$ref": "#/$defs/TenthYear"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "drivers",
+        "event",
+        "parts",
+        "years"
+      ],
+      "type": "object"
+    },
+    "TenthThrough": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "type": "string"
+        },
+        "time_ms": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver",
+        "time_ms"
+      ],
+      "type": "object"
+    },
+    "TenthYear": {
+      "additionalProperties": false,
+      "properties": {
+        "places": {
+          "type": "number"
+        },
+        "qualifyings": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "places",
+        "qualifyings",
+        "season"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/TenthRaceResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tenth-race"
+}

@@ -7,6 +7,7 @@
 mod blame;
 mod cars;
 mod fights;
+pub mod held_off;
 mod math;
 mod pace;
 mod places;
@@ -684,25 +685,45 @@ fn finish_terms(n: f64, from: f64, car: f64) -> Vec<f64> {
     vec![1.0, g, g * g, -car, -car * g]
 }
 
+/// Every driver's pace in a race or a qualifying, with the skill going into it.
+fn paces(races: &[Race], kind: &str, of: &dyn Fn(&Race) -> Vec<(String, String, f64)>) -> Vec<Pace> {
+    races.iter().flat_map(|r| {
+        let mut v = of(r);
+        v.sort_by(|a, b| a.0.cmp(&b.0));
+        v.into_iter().map(|(driver, team, gap)| Pace { skill: r.skills.get(&(driver.clone(), kind.to_string())).copied().unwrap_or(0.0),
+            event: r.event.clone(), driver, team, gap }).collect::<Vec<_>>()
+    }).collect()
+}
+
+/// The cars in the race trim.
+fn race_field(races: &[Race]) -> Field {
+    Field::new(paces(races, "race", &|r| r.race_pace.iter().map(|(d, p)| (d.clone(), p.team.clone(), p.gap)).collect()))
+}
+
+/// The trend of a team going into a weekend: for a driver without a measured pace, and for the fights.
+fn trend(f: &Field, r: &Race, team: &Option<String>) -> f64 {
+    team.as_ref().map_or(0.0, |t| f.trend(&r.event, t).0)
+}
+
+fn starters(races: &[Race]) -> Vec<Vec<&Entrant>> {
+    races.iter().map(|r| r.entrants.iter().filter(|e| e.started()).collect()).collect()
+}
+
+fn fight_races<'a>(races: &'a [Race], started: &[Vec<&'a Entrant>], field: &Field) -> Vec<FRace<'a>> {
+    races.iter().zip(started).map(|(r, s)| FRace { event: &r.event, laps: &r.laps, start_lap: r.start_lap,
+        excluded: r.neutral_ends.iter().flat_map(|e| [e + 1, e + 2]).collect(), circuit: r.circuit.as_deref(),
+        car: s.iter().map(|e| (e.code.as_str(), trend(field, r, &e.team))).collect() }).collect()
+}
+
 fn rate(races: &[Race]) -> Result<Rating> {
-    let paces = |kind: &str, of: &dyn Fn(&Race) -> Vec<(String, String, f64)>| -> Vec<Pace> {
-        races.iter().flat_map(|r| {
-            let mut v = of(r);
-            v.sort_by(|a, b| a.0.cmp(&b.0));
-            v.into_iter().map(|(driver, team, gap)| Pace { skill: r.skills.get(&(driver.clone(), kind.to_string())).copied().unwrap_or(0.0),
-                event: r.event.clone(), driver, team, gap }).collect::<Vec<_>>()
-        }).collect()
-    };
-    let quali = Field::new(paces("qualifying", &|r| r.quali_pace.iter().map(|(d, (t, g))| (d.clone(), t.clone(), *g)).collect()));
+    let quali = Field::new(paces(races, "qualifying", &|r| r.quali_pace.iter().map(|(d, (t, g))| (d.clone(), t.clone(), *g)).collect()));
     let quali_car = quali.cars(None);
-    let field = Field::new(paces("race", &|r| r.race_pace.iter().map(|(d, p)| (d.clone(), p.team.clone(), p.gap)).collect()));
+    let field = race_field(races);
     let race_car = field.cars(Some(&quali.teammates()));
-    // the trend of a team going into a weekend: for a driver without a measured pace, and for the fights
-    let trend = |f: &Field, r: &Race, team: &Option<String>| team.as_ref().map_or(0.0, |t| f.trend(&r.event, t).0);
     let car_of = |r: &Race, e: &Entrant| race_car.get(&(r.event.clone(), e.driver.clone())).map_or_else(|| trend(&field, r, &e.team), |c| c.level);
     let learned = |k: usize| races[k].season <= LEARNED_THROUGH;
 
-    let started: Vec<Vec<&Entrant>> = races.iter().map(|r| r.entrants.iter().filter(|e| e.started()).collect()).collect();
+    let started = starters(races);
     let wet: Vec<bool> = races.iter().map(|r| r.laps.iter().filter(|l| l.wet_tyre()).count() as f64 / r.laps.len().max(1) as f64 > WET_SHARE).collect();
     let mut drives: Vec<Drive> = vec![];
     for (k, r) in races.iter().enumerate() {
@@ -782,10 +803,7 @@ fn rate(races: &[Race]) -> Result<Rating> {
 
     // ---- racecraft: places won at the start and the restarts, and in fights, each against what was likely; the more there was to win,
     // the more they vary by chance alone
-    let fraces: Vec<FRace> = races.iter().zip(&started).map(|(r, s)| FRace { event: &r.event, laps: &r.laps, start_lap: r.start_lap,
-        excluded: r.neutral_ends.iter().flat_map(|e| [e + 1, e + 2]).collect(), circuit: r.circuit.as_deref(),
-        car: s.iter().map(|e| (e.code.as_str(), trend(&field, r, &e.team))).collect() }).collect();
-    let fought = fights::fights(&fraces).context("the fights could not be fitted")?;
+    let fought = fights::fights(&fight_races(races, &started, &field)).context("the fights could not be fitted")?;
     let fight = |d: &Drive| fought.get(&(races[d.race].event.clone(), d.e.code.clone())).copied().unwrap_or_default();
     let moved = places::places(races);
     let on_track: Vec<Option<f64>> = drives.iter().map(|d| {

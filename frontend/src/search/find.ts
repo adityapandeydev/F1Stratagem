@@ -23,7 +23,7 @@ const EMPTY = new Set(['gp', 'grand', 'prix', 'the', 'in', 'at', 'of', 'f1', 'vs
 const COUNTRY: Record<string, string> = { UK: 'britain england', USA: 'america us states', UAE: 'emirates' }
 /** Other words people use for a page. */
 const ALSO: Record<string, string> = {
-  tyres: 'tyre wear deg', strategies: 'strategy pit stops stints tyre', 'race-story': 'gaps positions lap times stints turning point win probability chances favourite', 'top-speed': 'trap tow drs', overtaking: 'overtakes passes', teammates: 'teammate head',
+  tyres: 'tyre wear deg', strategies: 'strategy pit stops stints tyre', 'race-story': 'gaps positions lap times stints turning point win probability chances favourite', 'top-speed': 'trap tow drs', overtaking: 'overtakes passes held off defence defending holding up', 'qualifying-pace': 'tenth knockout pole q1 q2 q3', teammates: 'teammate head',
   'driver-swap': 'swap car', drivers: 'compare', champions: 'champion titles', 'dominant-cars': 'dominance fastest car greatest best car ever', reliability: 'breakdowns failures retirements', 'circuit-fit': 'tracks suit', 'car-profile': 'corners straights', 'fastest-laps': 'sectors', rookies: 'rookie debut', comebacks: 'comeback lost wins turning point chance of winning surprise underdog from last win probability', 'strike-rate': 'careers compare percentage share wins podiums poles per start win rate',
 }
 const SITE: { id: string; name: string; sub: string; icon: View['icon']; to: string; also?: string }[] = [

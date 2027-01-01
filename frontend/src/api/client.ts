@@ -46,6 +46,10 @@ import type { TeammateGraph } from './types/teammate-graph'
 import type { Champions } from './types/champions'
 import type { Comebacks } from './types/comebacks'
 import type { Rewatch } from './types/rewatch'
+import type { HeldOffRace } from './types/held-off-race'
+import type { HeldOffSeason } from './types/held-off-season'
+import type { TenthRace } from './types/tenth-race'
+import type { TenthSeason } from './types/tenth-season'
 import type { TurningPoint } from './types/turning-point'
 import type { TurningPointSeason } from './types/turning-point-season'
 import type { DominantCars } from './types/dominant-cars'
@@ -214,6 +218,12 @@ export const api = {
   // the chance of winning after every lap: one race, a season's races, and the comebacks and lost wins since 1996
   turningPoint: (event: string, signal?: AbortSignal) => getJson<TurningPoint>(`/api/v1/events/${encodeURIComponent(event)}/turning-point`, signal),
   turningPoints: (season: number, signal?: AbortSignal) => getJson<TurningPointSeason>(`/api/v1/seasons/${season}/turning-points`, signal),
+  // who held others off on track: the passes that were likely against those that happened, since 2018
+  heldOffRace: (event: string, signal?: AbortSignal) => getJson<HeldOffRace>(`/api/v1/events/${encodeURIComponent(event)}/held-off`, signal),
+  heldOffSeason: (season: number, signal?: AbortSignal) => getJson<HeldOffSeason>(`/api/v1/seasons/${season}/held-off`, signal),
+  // the places a tenth of a second was worth in qualifying, since 1996
+  tenthRace: (event: string, signal?: AbortSignal) => getJson<TenthRace>(`/api/v1/events/${encodeURIComponent(event)}/tenth`, signal),
+  tenthSeason: (season: number, signal?: AbortSignal) => getJson<TenthSeason>(`/api/v1/seasons/${season}/tenth`, signal),
   comebacks: (signal?: AbortSignal) => getJson<Comebacks>('/api/v1/comebacks', signal),
   // how much every race since 1996 is worth watching again
   rewatch: (signal?: AbortSignal) => getJson<Rewatch>('/api/v1/rewatch', signal),

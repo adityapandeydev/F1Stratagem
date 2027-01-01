@@ -21,6 +21,8 @@ import { Following } from './Following'
 import { RaceStartCard, SeasonStartsCard } from './Starts'
 import { GridFlag, PassBars } from './OvertakingViews'
 import { PassLapsCard } from './PassLaps'
+import { HeldOffRaceCard } from './heldoff/HeldOffRace'
+import { HeldOffSeasonCard } from './heldoff/HeldOffSeason'
 import { PassesPerRace } from './PassesPerRace'
 import { PASS_ORDERS, SeasonPasses, type PassOrder } from './SeasonPasses'
 import { SessionSwitch, shownSession } from './RaceStory'
@@ -53,7 +55,7 @@ export function Overtaking({ year, round, races }: { year: number; round?: numbe
   if (year < 2018) return <Card className="champ-full" eyebrow="Overtaking" title={`${year}`}><Empty>Lap data starts in 2018.</Empty></Card>
   const race = races.find(r => r.event.round === round), shown = shownSession(race, session)
   return <Hold id={round == null ? 'season' : `${year}-${round}-${shown}`}>{round == null
-    ? <><SeasonOvertaking year={year} races={races}/><Hold id={String(year)}><SeasonStartsCard year={year} races={races}/></Hold><Hold id={String(year)}><SeasonPassing year={year}/></Hold><Hold id={String(year)}><Following year={year} races={races}/></Hold></>
+    ? <><SeasonOvertaking year={year} races={races}/><Hold id={String(year)}><HeldOffSeasonCard year={year} races={races}/></Hold><Hold id={String(year)}><SeasonStartsCard year={year} races={races}/></Hold><Hold id={String(year)}><SeasonPassing year={year}/></Hold><Hold id={String(year)}><Following year={year} races={races}/></Hold></>
     : <><div className="story-bar"><SessionSwitch race={race} session={shown} set={setSession}/></div><RaceOvertaking year={year} round={round} session={shown === 'Race' ? 'race' : 'sprint'}/></>}</Hold>
 }
 
@@ -125,6 +127,7 @@ function RaceOvertaking({ year, round, session }: { year: number; round: number;
     </Card>
     <RaceStartCard year={year} round={round} session={session}/>
     <PassLapsCard d={d} focus={focus} year={year}/>
+    {session === 'race' && <HeldOffRaceCard year={year} round={round}/>}
     {session === 'race' && <RacePassing year={year} round={round}/>}
     <PassPlacesCard d={d} session={session}/>
   </>

@@ -68,6 +68,7 @@ Fifty-one kinds of output.
 | `races.events` | Start, neutralisations, penalties, retirements, passes | 2018 |
 | `races.win_chance` | Every driver's chance of winning after every lap, the turning point, comebacks and lost wins ([design](../../design/analysis/turning-point.md)) | 1996 |
 | `races.rewatch` | How much every race is worth watching again: thrillers, comebacks, masterclasses ([design](../../design/analysis/rewatch.md)) | 1996 |
+| `races.held_off` | Who was attacked by whom on track, the chance of a pass, and the places lost ([design](../../design/analysis/held-off.md)) | 2018 |
 | `races.starts` | Standing starts ([design](../../design/analysis/starts.md)) | 2020 |
 | `races.safety_car_luck` | Who each neutralisation moved ([design](../../design/analysis/safety-car-luck.md)) | 2018 |
 | `cars.updates` | Parts declared to the FIA | 2024 |

@@ -43,7 +43,9 @@ struct Moment {
     lap: u32,
     attacker: String,
     defender: String,
-    close: bool,
+    gap: f64,
+    /// the defender's place after the lap
+    place: u32,
     passed: bool,
     x: Vec<f64>,
 }
@@ -124,62 +126,93 @@ fn moments(r: &FRace, circuits: &[String]) -> Vec<Moment> {
                 ];
                 // a circuit not raced before counts as a typical one
                 x.extend(circuits.iter().map(|c| if Some(c.as_str()) == r.circuit { 0.7 } else { 0.0 }));
-                out.push(Moment { event: r.event.into(), lap, attacker: a.driver.clone(), defender: d.driver.clone(), close: gap <= CLOSE_S,
-                    passed: a.position < d.position, x });
+                out.push(Moment { event: r.event.into(), lap, attacker: a.driver.clone(), defender: d.driver.clone(), gap,
+                    place: d.position.unwrap_or(0), passed: a.position < d.position, x });
             }
         }
     }
     out
 }
 
-/// Every driver's fights in every race, by (event, driver).
-pub fn fights(races: &[FRace]) -> Option<HashMap<(String, String), Fights>> {
+/// The same two cars lap after lap (a gap of one lap does not end it), over once there is a pass.
+#[derive(Debug, Clone)]
+pub struct Fight {
+    pub event: String,
+    pub attacker: String,
+    pub defender: String,
+    /// every lap of it, with the gap (s) at the line before it
+    pub laps: Vec<(u32, f64)>,
+    /// the place the defender had after the pass that ended it
+    pub passed: Option<u32>,
+    /// the chance that it ends in a pass
+    pub chance: f64,
+    /// the chance that none of its laps does, were they independent
+    held: f64,
+}
+
+impl Fight {
+    pub fn close(&self) -> u32 {
+        self.laps.iter().filter(|l| l.1 <= CLOSE_S).count() as u32
+    }
+    /// What the chance of the whole fight rests on: it can end in one pass however long it lasts.
+    fn terms(&self) -> Vec<f64> {
+        let q = (1.0 - self.held).clamp(1e-4, 0.9999);
+        vec![(q / (1.0 - q)).ln(), (self.laps.len() as f64).ln()]
+    }
+}
+
+/// The laps put together to fights, in the order of event, attacker, defender and lap.
+fn gather<'a>(all: impl Iterator<Item = &'a Moment>, lap_model: &Logistic) -> Vec<Fight> {
+    let mut list: Vec<Fight> = vec![];
+    for m in all {
+        let same = list.last().is_some_and(|f| (&f.event, &f.attacker, &f.defender) == (&m.event, &m.attacker, &m.defender)
+            && f.laps.last().is_some_and(|l| m.lap - l.0 <= 2) && f.passed.is_none());
+        if !same {
+            list.push(Fight { event: m.event.clone(), attacker: m.attacker.clone(), defender: m.defender.clone(), laps: vec![], passed: None, chance: 0.0, held: 1.0 });
+        }
+        if let Some(f) = list.last_mut() {
+            f.laps.push((m.lap, m.gap));
+            f.held *= 1.0 - lap_model.p(&m.x);
+            f.passed = m.passed.then_some(m.place);
+        }
+    }
+    list
+}
+
+/// Every fight of every race. `until`: the first lap from which a car, by (event, driver), no longer counts as defending; what the
+/// chances are learned from is the same with and without it.
+pub fn each(races: &[FRace], until: &HashMap<(String, String), u32>) -> Option<Vec<Fight>> {
     let learned = |e: &str| season_of(e) <= LEARNED_THROUGH;
     let circuits: Vec<String> = races.iter().filter(|r| learned(r.event)).filter_map(|r| r.circuit).collect::<BTreeSet<_>>().into_iter().map(String::from).collect();
     let mut all: Vec<Moment> = races.iter().flat_map(|r| moments(r, &circuits)).collect();
     all.sort_by(|a, b| (&a.event, &a.attacker, &a.defender, a.lap).cmp(&(&b.event, &b.attacker, &b.defender, b.lap)));
     let learn: Vec<&Moment> = all.iter().filter(|m| learned(&m.event)).collect();
     let lap_model = Logistic::fit(&learn.iter().map(|m| m.x.clone()).collect::<Vec<_>>(), &learn.iter().map(|m| m.passed).collect::<Vec<_>>())?;
-    // a fight: the same two cars lap after lap (a gap of one lap does not end it), over once there is a pass
-    struct Fight<'a> {
-        m: &'a Moment,
-        laps: u32,
-        close: u32,
-        held: f64,
-        passed: bool,
+    let mut list = gather(all.iter(), &lap_model);
+    let known: Vec<&Fight> = list.iter().filter(|f| learned(&f.event)).collect();
+    let fight_model = Logistic::fit(&known.iter().map(|f| f.terms()).collect::<Vec<_>>(), &known.iter().map(|f| f.passed.is_some()).collect::<Vec<_>>())?;
+    if !until.is_empty() {
+        list = gather(all.iter().filter(|m| until.get(&(m.event.clone(), m.defender.clone())).is_none_or(|u| m.lap < *u)), &lap_model);
     }
-    let mut list: Vec<Fight> = vec![];
-    let mut last: Option<&Moment> = None;
-    for m in &all {
-        let same = last.is_some_and(|l| (&l.event, &l.attacker, &l.defender) == (&m.event, &m.attacker, &m.defender) && m.lap - l.lap <= 2 && !l.passed);
-        if !same {
-            list.push(Fight { m, laps: 0, close: 0, held: 1.0, passed: false });
-        }
-        let f = list.last_mut()?;
-        f.laps += 1;
-        f.close += u32::from(m.close);
-        f.held *= 1.0 - lap_model.p(&m.x);
-        f.passed |= m.passed;
-        last = Some(m);
+    for f in &mut list {
+        f.chance = fight_model.p(&f.terms());
     }
-    // the chance of the whole fight: it can end in one pass however long it lasts
-    let x: Vec<Vec<f64>> = list.iter().map(|f| {
-        let q = (1.0 - f.held).clamp(1e-4, 0.9999);
-        vec![(q / (1.0 - q)).ln(), f64::from(f.laps).ln()]
-    }).collect();
-    let idx: Vec<usize> = (0..list.len()).filter(|&i| learned(&list[i].m.event)).collect();
-    let fight_model = Logistic::fit(&idx.iter().map(|&i| x[i].clone()).collect::<Vec<_>>(), &idx.iter().map(|&i| list[i].passed).collect::<Vec<_>>())?;
+    Some(list)
+}
+
+/// Every driver's fights in every race, by (event, driver).
+pub fn fights(races: &[FRace]) -> Option<HashMap<(String, String), Fights>> {
     let mut out: HashMap<(String, String), Fights> = HashMap::new();
-    for (f, x) in list.iter().zip(&x) {
-        let p = fight_model.p(x);
-        let a = out.entry((f.m.event.clone(), f.m.attacker.clone())).or_default();
-        a.made += u32::from(f.passed);
-        a.made_likely += p;
-        a.close_behind += f.close;
-        let d = out.entry((f.m.event.clone(), f.m.defender.clone())).or_default();
-        d.lost += u32::from(f.passed);
-        d.lost_likely += p;
-        d.pressed += f.close;
+    for f in each(races, &HashMap::new())? {
+        let passed = u32::from(f.passed.is_some());
+        let a = out.entry((f.event.clone(), f.attacker.clone())).or_default();
+        a.made += passed;
+        a.made_likely += f.chance;
+        a.close_behind += f.close();
+        let d = out.entry((f.event.clone(), f.defender.clone())).or_default();
+        d.lost += passed;
+        d.lost_likely += f.chance;
+        d.pressed += f.close();
     }
     Some(out)
 }
@@ -216,5 +249,20 @@ mod tests {
         // over all fights as many passes are expected as there were
         let said: f64 = names.iter().map(|e| f[&(e.clone(), "b".to_string())].made_likely).sum();
         assert!((said - 10.0).abs() < 1e-6, "{said}");
+    }
+
+    #[test]
+    fn a_car_counts_as_defending_only_up_to_its_lap() {
+        let (x, y) = (race(true), race(false));
+        let names: Vec<String> = (1..=20).map(|r| format!("2019-{r:02}")).collect();
+        let races: Vec<FRace> = names.iter().enumerate().map(|(i, e)| FRace { event: e, laps: if i % 2 == 0 { &x } else { &y }, excluded: HashSet::new(), start_lap: 1,
+            car: HashMap::new(), circuit: Some("c") }).collect();
+        let of = |until: &HashMap<(String, String), u32>, e: &str| each(&races, until).unwrap().into_iter().find(|f| f.event == e && f.defender == "a").unwrap();
+        let (all, cut) = (of(&HashMap::new(), "2019-01"), of(&HashMap::from([(("2019-01".to_string(), "a".to_string()), 8)]), "2019-01"));
+        assert_eq!((all.laps.len(), all.passed), (9, Some(2)));
+        assert_eq!((cut.laps.last().unwrap().0, cut.passed), (7, None));
+        // what the other races' fights are worth is not touched by it
+        let other = of(&HashMap::from([(("2019-01".to_string(), "a".to_string()), 8)]), "2019-02");
+        assert_eq!(other.chance, of(&HashMap::new(), "2019-02").chance);
     }
 }

@@ -17,11 +17,12 @@ export type View = { id: string; group: typeof groups[number] | 'Compare' | 'All
   tag?: string; since?: number; of?: 'driver' | 'race'; load: () => Promise<Draw> }
 
 const pace = (session: 'race' | 'qualifying') => async (): Promise<Draw> => {
-  const [{ PaceView }, { Development }, { SaturdaySunday }] = await Promise.all([import('./PaceView'), import('./Development'), import('./SaturdaySunday')])
+  const [{ PaceView }, { Development }, { SaturdaySunday }, { Tenth }] = await Promise.all([import('./PaceView'), import('./Development'), import('./SaturdaySunday'), import('./tenth/Tenth')])
+  const codes = (races: SeasonRaces['races']) => new Map(races.map(r => [r.event.event_key, raceCode(r.event)]))
   return ({ year, round, races }) => <>
-    <Hold key={session} id={String(year)}><PaceView session={session} year={year} round={round} codes={new Map(races.map(r => [r.event.event_key, raceCode(r.event)]))}/></Hold>
+    <Hold key={session} id={String(year)}><PaceView session={session} year={year} round={round} codes={codes(races)}/></Hold>
     {session === 'race' && !round && <Hold id={String(year)}><Development year={year} races={races}/></Hold>}
-    {session === 'race' && <SaturdaySunday year={year} round={round}/>}</>
+    {session === 'race' ? <SaturdaySunday year={year} round={round}/> : <Hold id={`${year}-${round ?? ''}`}><Tenth year={year} round={round} codes={codes(races)}/></Hold>}</>
 }
 
 export const groups = ['Car', 'Race', 'Drivers'] as const

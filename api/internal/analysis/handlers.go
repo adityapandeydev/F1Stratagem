@@ -493,6 +493,34 @@ func (s *Store) Routes(mux *http.ServeMux, wrap web.Wrap) {
 		}
 		return s.TurningPoints(r.Context(), season)
 	})
+	route("GET /api/v1/events/{event}/held-off", func(r *http.Request) (any, error) {
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.HeldOffRace(r.Context(), event)
+	})
+	route("GET /api/v1/seasons/{season}/held-off", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.HeldOffSeason(r.Context(), season)
+	})
+	route("GET /api/v1/events/{event}/tenth", func(r *http.Request) (any, error) {
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.TenthRace(r.Context(), event)
+	})
+	route("GET /api/v1/seasons/{season}/tenth", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.TenthSeason(r.Context(), season)
+	})
 	route("GET /api/v1/comebacks", func(r *http.Request) (any, error) {
 		return s.Comebacks(r.Context())
 	})

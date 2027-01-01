@@ -19,6 +19,16 @@ const TIMES: Part = ['The times', <>The car's measured speed gives the time from
   the finish. At a sector line it had not been given, a time worked out this way was typically 0.02 s off.</>]
 const WINNER: Part = ['The winner', 'The one driver with the lowest time through the section, however small the gap.']
 
+const TENTH: Part[] = [
+  ['The figure', "A tenth of a second is taken off a driver's best time in the part of qualifying that decided the place, everybody else keeps theirs. The cars this gets past are the places it was worth."],
+  ['Q1 and Q2', 'With the tenth a driver may have been quick enough for the next part. What they would have done there nobody knows, so they are counted as its last car and no better.'],
+  ['Places', 'As they were in qualifying, before any grid penalty. A driver without a time in the deciding part, or put back afterwards, is not counted.'],
+  ['The seasons', 'The average over every driver at every qualifying of a season. Since 2006 qualifying has been a knockout in three parts; before, everybody was compared with everybody. At the first races of 2005 two laps were added up. A driver has a point for a season with five qualifyings or more.']]
+export const tenthSeason = method({ id: 'tenth-season', area: 'Car', card: 'What a tenth was worth, the season', at: at('qualifying-pace'), parts: () => [
+  ['The cars', 'Each column is a qualifying: the car where the driver qualified, and its outline where a tenth would have put it. Purple is pole.'], ...TENTH,
+  ['Level', 'Of drivers with as many places, the one who needed fewer qualifyings is ahead.']] })
+export const tenthRace = method({ id: 'tenth-race', area: 'Car', card: 'What a tenth was worth, one qualifying', at: at('qualifying-pace'), parts: () => [
+  ['The roads', 'One for each part, with the drivers whose place it decided: the quicker, the further right, all to the same scale. The green line is the slowest time that went through. Purple is the tenth of the driver picked.'], ...TENTH] })
 export const cpSections = method({ id: 'car-sections', area: 'Car', card: 'Every driver, every section', at: at('car-profile'), parts: () => [
   ['The figure', 'Seconds behind the quickest driver in each section; the stronger the rose, the more time lost there.'],
   ['Under each section', "The reference lap's top speed on a straight, its lowest speed in a corner section. The turns are F1's numbered turns; a turn on a straight is taken flat out."],

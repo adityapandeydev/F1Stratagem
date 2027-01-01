@@ -133,6 +133,8 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(crate::combined::CombinedPace::new()),
         // after laps, race events, pit stops, traffic, pace.race, pace.car_qualifying, teammates.qualifying, skills.weekend
         Box::new(crate::ratings::DriverRatings::new()),
+        // after laps, race events, pace.race, skills.weekend and circuits.facts
+        Box::new(crate::ratings::held_off::HeldOff),
         // after results, reliability, race events, grid penalties, pace.race, pace.car_qualifying and skills.season_end
         Box::new(crate::swap::job::SeasonSwaps),
         // after the results and reliability of every race, sprint and qualifying

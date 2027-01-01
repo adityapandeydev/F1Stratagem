@@ -1,0 +1,197 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "HeldOffBy": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "type": "string"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "teammate": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "driver",
+        "laps",
+        "teammate"
+      ],
+      "type": "object"
+    },
+    "HeldOffRace": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "items": {
+            "$ref": "#/$defs/HeldOffBy"
+          },
+          "type": "array"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "excluded": {
+          "type": "boolean"
+        },
+        "finish": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "held": {
+          "type": "number"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "likely": {
+          "type": "number"
+        },
+        "lost": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "out": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "by",
+        "event_key",
+        "excluded",
+        "finish",
+        "held",
+        "laps",
+        "likely",
+        "lost",
+        "name",
+        "out"
+      ],
+      "type": "object"
+    },
+    "HeldOffSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "items": {
+            "$ref": "#/$defs/HeldOffRace"
+          },
+          "type": "array"
+        },
+        "code": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "held": {
+          "type": "number"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "likely": {
+          "type": "number"
+        },
+        "lost": {
+          "type": "integer"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "best",
+        "code",
+        "driver",
+        "held",
+        "laps",
+        "likely",
+        "lost",
+        "races",
+        "step",
+        "team"
+      ],
+      "type": "object"
+    },
+    "HeldOffSeasonResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/HeldOffSeason"
+          },
+          "type": "array"
+        },
+        "races": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "drivers",
+        "races",
+        "season"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/HeldOffSeasonResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "held-off-season"
+}

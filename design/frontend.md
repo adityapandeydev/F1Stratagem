@@ -100,7 +100,7 @@ A row above every view holds the group (car, race, drivers) and its views in alp
 | View | Season | One race |
 |---|---|---|
 | **Race pace** | Every car against the quickest, team and car only, with every race on one board, coloured by the gap to the fastest or against the team's own average; what the car could do and what its drivers made of it; who developed their car; qualifying pace against race pace | Every car and driver; qualifying pace against race pace |
-| **Qualifying pace** | The same for one lap | Every car; each driver's runs |
+| **Qualifying pace** | The same for one lap; the places a tenth of a second was worth to every driver (from 1996) | Every car; each driver's runs; who a tenth more would have got past |
 | **Car profile** | Who is best in slow, medium and fast corners, cars and drivers; what each circuit asks for; how the cars got quicker, in metres and by speed; the car through the season | The lap section by section, every corner, two laps compared |
 | **Circuit fit** | What each car is good at, and which circuits suit it | What the circuit asks for, who it suits and what happened |
 | **Top speed** | Each car on the straight and in the corners, linked | The same for one qualifying session, every lap's top speed, the tow, gear and engine speed |
@@ -109,7 +109,7 @@ A row above every view holds the group (car, race, drivers) and its views in alp
 | **Fastest laps** | Who was quickest at every race, over the lap and in each sector, in qualifying and in the race | Where every lap lost its time, sectors, qualifying part by part, speed traps |
 | **Tyre degradation** | Who is easier on the tyres, which races ate the tyres | Time lost as the tyres age, by compound; every stint |
 | **Strategies** | Pit crews, what a stop costs, stopping first or staying out | Every stint; every stop on one time line and car by car; what each plan was worth; the order before and after a safety car; stopping first or staying out |
-| **Overtaking** | Passes by driver and race, starts, where it is hard to pass, how closely cars can follow | Who got away best, passes lap by lap and where on the track |
+| **Overtaking** | Passes by driver and race, who held off the most passes, starts, where it is hard to pass, how closely cars can follow | Who got away best, passes lap by lap, who was held off by whom, and where on the track they passed |
 | **Teammates** | Head to head and pace gap of every pair | The same up to that race, with the gap in every session of the weekend |
 | **Driver v Field** | Every driver measure by measure against the field, race pace standings | The same up to that race |
 | **Cornering style** | Speed kept to the slowest point and gained to the exit, teammate against teammate | The same for one session, and two drivers through one corner |

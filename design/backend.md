@@ -122,6 +122,7 @@ GET /seasons/{season}/{part}
     car-and-drivers  driver-pace  teammates  saturday-sunday  development  circuit-fit  circuit-passing
     corners  corner-speeds  cornering-style  envelope  envelope/rounds  top-speeds  fastest-laps  traffic  following
     tyre-wear  pit-stops  undercuts  starts  race-events  car-updates  lap-explorer  turning-points
+    held-off  tenth
 ```
 
 **A race weekend**
@@ -132,6 +133,7 @@ GET /events/{event}/{part}
     results  qualifying  laps  lap-traces  lap-explorer  fastest-laps  quali-runs
     corners  cornering-style  envelope  top-speeds  traffic  tyre-wear  pit-stops  undercuts
     starts  race-events  race-summary  safety-car-luck  car-updates  turning-point
+    held-off  tenth
 ```
 
 **Drivers and eras**
