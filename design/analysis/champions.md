@@ -6,6 +6,7 @@ Measurements that compare whole careers and seasons from 1950 on. They answer fi
 |---|---|---|
 | How good was each champion's car? | `champions.cars` | Champions |
 | How hard was the title to win? | `champions.cars` | Champions |
+| How many wins would an average driver have taken in the same cars? | `drivers.same_car` | Champions |
 | Who were the fastest drivers of all? | `drivers.fastest` | Across eras |
 | When in a career are drivers at their best? | `drivers.careers` | Across eras, a driver's page |
 | Which teammates were level, and which one-sided? | `teammates.pairs` | Across eras |
@@ -21,6 +22,7 @@ flowchart LR
     times --> whole["Driver skill<br/>over the whole career"] --> fastest["Fastest drivers"]
     times --> then["Driver skill<br/>of each season as known at its end"] --> careers["Careers"]
     then --> odds
+    then --> same["The same car<br/>with an average driver"]
     gaps["Teammate gaps"] --> steps["How far apart<br/>drivers were"]
     gaps --> pairs["Teammate pairs"]
 ```
@@ -102,6 +104,41 @@ only, so no title helps to predict itself.
 | Seat | The chance that the average driver wins in the champion's car |
 | Car | That chance plus the teammate's: the car wins the title |
 | Own | The chance given to the real champion |
+
+## The same car with an average driver
+
+For every winner since 1996: how many of their races an **average driver** would have won in the same cars, with every rival, every car and the teammate as they
+were. What is left of the real wins is what the driver added. The card starts in 1996 because no driver's race skill is measured before.
+
+### The car at a race
+
+The speeds of qualifying and of the race ([driver skills](driver-skills.md)), in usual gaps between two teammates so that every season is on one scale, with the
+season's skill of each driver taken out. Qualifying from 2003 to 2005 is not used: it was one lap with race fuel on board.
+
+- **Read from the other races.** What the car was at a race comes from the season's other Grands Prix, the nearest counting most: a race $n$ rounds away counts
+  $e^{-n^2/72}$. The race itself would credit the car with the winner's good day.
+- **Why so wide.** One weekend says little about a car, so the weight falls to 61 % only after six races. A car that improves over a season still does so here.
+- **Each weekend's own level** is taken out first, so a car that is missing somewhere gains or loses nothing by it.
+
+### The chance to win
+
+Everyone who started in a car that did not break down takes part. A car that fails wins with nobody in it; a driver who crashed could have won. Pace is the car plus the
+skill, qualifying and race counted equally, and the chance has the form used for the titles above:
+
+```math
+P_i = \frac{e^{b\,(c_i + s_i)}}{\sum_j e^{b\,(c_j + s_j)}}
+```
+
+$b$ is fitted on who won all these races, for each season on the other seasons only. It is about $-1.5$: a driver and car one usual teammate gap slower have
+$e^{-1.5} = 0.22$ times the chance. For the average driver $s_i$ is 0, because skills are measured against the average driver of the season's races.
+
+| Figure | Meaning |
+|---|---|
+| An average driver | The chances of all races, added up over a season or over all of them |
+| Added | The real wins less that: speed, racecraft, strategy and luck alike |
+| Likely | 80 % of 400 draws: every skill moved by its error together with those it is tied to, in the car and in the driver alike, and $b$ fitted on races drawn with replacement |
+
+A driver without a teammate to be compared with that season takes the skill of the nearest season within two years, and counts as average without one.
 
 ## The fastest drivers
 

@@ -145,6 +145,8 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(crate::findings::Findings),
         // after Rewatch, held off, pit stops, safety car luck, reliability and the standings: reads their exact outputs by fingerprint
         Box::new(crate::without_luck::WithoutLuck),
+        // after the results, reliability, the measured speeds and skills.full: reads their exact outputs by fingerprint
+        Box::new(crate::same_car::SameCar),
         // the site's catalog and wording (configuration only)
         Box::new(crate::site_copy::SiteCopy::new()),
         // last: reads the exact outputs of all six measurements by fingerprint

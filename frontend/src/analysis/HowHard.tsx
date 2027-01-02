@@ -57,7 +57,7 @@ const Notes = ({ data, titles, filters }: { data: Champions; titles: Title[]; fi
 
 function Key() {
   const i = '[&_i]:inline-block [&_i]:size-3 [&_i]:mr-1.75 [&_i]:rounded-[3px] [&_i]:align-[-1px]'
-  return <p className={`gap-x-6 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px] ${i}`}><span><i className="bg-ink opacity-35"/>pale: the car still wins the title</span>
+  return <p data-alone="" className={`gap-x-6 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px] ${i}`}><span><i className="bg-ink opacity-35"/>pale: the car still wins the title</span>
     <span><i className="bg-ink"/>full: the average driver wins it</span><span>a short bar is a hard title</span></p>
 }
 

@@ -20,6 +20,7 @@ import { CUP, Tile } from './Tile'
 import { ordinal } from './Tyre'
 import { runs, surname, TONE, tone, type Picked } from './picked'
 import { SideCard } from './SideBySide'
+import { SameCarCard } from './SameCar'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
@@ -129,6 +130,7 @@ export function ChampionsView() {
       <RaceFrom picks={picked} data={data}/>
     </Card>
     <HowHardCard data={data} picks={picked}/>
+    <SameCarCard picks={picked}/>
     <FieldCard data={data} picks={picked} span={span}/>
     <TitleCarCard data={data} picks={picked}/>
     <SideCard picks={picked} span={span}/>

@@ -225,7 +225,7 @@ cd frontend; bun run build                  # type check and production build
 | [Who developed their car](design/analysis/development.md) | Each car from the first third of a season to the last |
 | [Driver skills](design/analysis/driver-skills.md) | How much of the pace is the driver, since 1950; teammate gaps and driver comparison |
 | [Driver swap](design/analysis/driver-swap.md) | A driver in another car: pace, and the season simulated lap by lap |
-| [Champions and eras](design/analysis/champions.md) | Champions' cars, fastest drivers, careers, teammate pairs, closest grids |
+| [Champions and eras](design/analysis/champions.md) | Champions' cars, the same car with an average driver, fastest drivers, careers, teammate pairs, closest grids |
 | [Rookies](design/analysis/rookies.md) | Every first season since 1980 |
 | [Dominant cars](design/analysis/dominant-cars.md) | The best car of every season since 1950 and how far ahead it was |
 | [Driver ratings](design/analysis/driver-ratings.md) | Six categories against what the car allowed |

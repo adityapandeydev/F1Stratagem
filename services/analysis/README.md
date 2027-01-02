@@ -104,6 +104,7 @@ Fifty-one kinds of output.
 | Kind | Holds | From |
 |---|---|---|
 | `champions.cars`, `drivers.fastest`, `drivers.careers`, `teammates.pairs` | [Champions and eras](../../design/analysis/champions.md) | 1950 |
+| `drivers.same_car` | [The same car with an average driver](../../design/analysis/champions.md#the-same-car-with-an-average-driver) | 1996 |
 | `ratings.drivers` | [Driver ratings](../../design/analysis/driver-ratings.md) | 2018 |
 | `ratings.all_time` | [All-time rating](../../design/analysis/all-time-rating.md) | 1950 |
 
@@ -136,6 +137,7 @@ Fifty-one kinds of output.
 | `swap::*` | Driver swaps on the prediction engine's race simulator, a path dependency |
 | `team_quali`, `car_quali`, `car_race`, `combined` | Qualifying, car-only and combined pace |
 | `champions`, `champion_pace`, `title_odds` | Champions and their cars |
+| `same_car` | The winners' races with an average driver in their seat |
 | `fastest_drivers`, `careers`, `teammate_pairs`, `rookies` | Drivers across eras |
 | `ratings`, `all_time` | Driver ratings of each race and season; the all-time rating |
 | `history::*` | Results, standings, groups, statistics, circuit facts, head-to-heads, reliability |

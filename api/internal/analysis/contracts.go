@@ -57,6 +57,7 @@ var Contracts = map[string]any{
 	"tenth-season":                TenthSeasonResponse{},
 	"rewatch":                     RewatchResponse{},
 	"findings":                    FindingsResponse{},
+	"same-car":                    SameCarResponse{},
 	"without-luck":                WithoutLuckResponse{},
 	"without-luck-titles":         LuckTitlesResponse{},
 	"ratings-season":              RatingsSeasonResponse{},

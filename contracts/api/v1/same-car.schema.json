@@ -1,0 +1,155 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SameCar": {
+      "additionalProperties": false,
+      "properties": {
+        "average": {
+          "type": "number"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "earlier": {
+          "type": "integer"
+        },
+        "first": {
+          "type": "integer"
+        },
+        "high": {
+          "type": "number"
+        },
+        "last": {
+          "type": "integer"
+        },
+        "low": {
+          "type": "number"
+        },
+        "place": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "wins": {
+          "type": "integer"
+        },
+        "won": {
+          "items": {
+            "$ref": "#/$defs/SameCarWins"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "average",
+        "driver",
+        "earlier",
+        "first",
+        "high",
+        "last",
+        "low",
+        "place",
+        "starts",
+        "team",
+        "wins",
+        "won"
+      ],
+      "type": "object"
+    },
+    "SameCarResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "type": "string"
+        },
+        "careers": {
+          "items": {
+            "$ref": "#/$defs/SameCar"
+          },
+          "type": "array"
+        },
+        "first_season": {
+          "type": "integer"
+        },
+        "last_season": {
+          "type": "integer"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/SameCar"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "careers",
+        "first_season",
+        "last_season",
+        "seasons"
+      ],
+      "type": "object"
+    },
+    "SameCarWins": {
+      "additionalProperties": false,
+      "properties": {
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "type": "string"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "season",
+        "team",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SameCarResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "same-car"
+}

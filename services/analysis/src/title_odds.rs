@@ -58,7 +58,7 @@ fn pace(s: &Season, average_at: Option<usize>) -> Vec<f64> {
         .collect()
 }
 
-fn chances(pace: &[f64], slope: f64) -> Vec<f64> {
+pub(crate) fn chances(pace: &[f64], slope: f64) -> Vec<f64> {
     let top = pace.iter().map(|x| slope * x).fold(f64::NEG_INFINITY, f64::max);
     let e: Vec<f64> = pace.iter().map(|x| (slope * x - top).exp()).collect();
     let sum: f64 = e.iter().sum();
@@ -66,7 +66,7 @@ fn chances(pace: &[f64], slope: f64) -> Vec<f64> {
 }
 
 /// The slope that makes the real champions most likely (Newton's method; the likelihood has one maximum).
-fn slope(seasons: &[(Vec<f64>, usize)]) -> f64 {
+pub(crate) fn slope(seasons: &[(Vec<f64>, usize)]) -> f64 {
     let loss = |b: f64| -> f64 { seasons.iter().map(|(x, y)| -chances(x, b)[*y].max(1e-300).ln()).sum::<f64>() + PULL * b * b };
     let mut b = -1.0;
     for _ in 0..100 {

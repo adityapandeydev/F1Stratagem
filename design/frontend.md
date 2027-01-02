@@ -123,7 +123,7 @@ They need no season or race and stand in History, under Compare.
 | View | Shows |
 |---|---|
 | **Across eras** | Two drivers of any year compared, the teammate graph, the fastest drivers, teammate pairs, the best years of a career |
-| **Champions** | Champions side by side, every title car since 1950, its rivals, how close the field was, how hard the title was to win |
+| **Champions** | Champions side by side, every title car since 1950, its rivals, how close the field was, how hard the title was to win, and how many wins an average driver would have taken in the same cars |
 | **Comebacks** | The wins since 1996 that looked least likely, the wins that were lost, and when the races of every season were decided |
 | **Dominant cars** | The best car of every season since 1950, and how far it was clear of the next |
 | **Rookies** | Every first season since 1980 |

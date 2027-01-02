@@ -22,6 +22,7 @@ use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
 use crate::ratings::held_off::HeldOff;
 use crate::rewatch::Rewatch;
 use crate::rows::Rows;
+pub(crate) use load::{broken, FAILURES};
 use load::{Season, Standing};
 use rerun::{again, as_it_was, Again, Learned, Undo, MEASURED, RUNS};
 
@@ -148,7 +149,7 @@ impl Product for WithoutLuck {
                 inputs.insert(format!("{}/{}", p.kind(), t.scope_key), fingerprint(p.kind(), &t.inputs));
             }
         }
-        inputs.insert("config/car-failures".into(), sha256(load::FAILURES.as_bytes()));
+        inputs.insert("config/car-failures".into(), sha256(FAILURES.as_bytes()));
         Ok(vec![Target { inputs, ..all }])
     }
 

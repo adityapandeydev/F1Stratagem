@@ -503,6 +503,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap web.Wrap) {
 		}
 		return s.WithoutLuck(r.Context(), season)
 	})
+	route("GET /api/v1/same-car", func(r *http.Request) (any, error) { return s.SameCar(r.Context()) })
 	route("GET /api/v1/without-luck", func(r *http.Request) (any, error) { return s.LuckTitles(r.Context()) })
 	route("GET /api/v1/events/{event}/held-off", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)

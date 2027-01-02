@@ -71,6 +71,7 @@ func TestResponsesMatchContracts(t *testing.T) {
 		"/api/v1/comebacks":                                          "comebacks",
 		"/api/v1/rewatch":                                            "rewatch",
 		"/api/v1/findings":                                           "findings",
+		"/api/v1/same-car":                                           "same-car",
 		"/api/v1/without-luck":                                       "without-luck-titles",
 		"/api/v1/seasons/1997/without-luck":                          "without-luck",
 		"/api/v1/seasons/2021/without-luck":                          "without-luck",

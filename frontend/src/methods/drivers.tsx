@@ -88,6 +88,16 @@ export const champHard = method<{ right: number; of: number }>({ id: 'champ-hard
   ['How good it is', c.of ? `The real champion was the favourite in ${c.right} of the ${c.of} titles measured.` : 'The note on the card says how often the real champion was the favourite.'],
   ['What it leaves out', 'Reliability, luck, strategy, team orders and points systems. It says how hard a title was on pace, not how well it was driven.']] })
 
+export const sameCar = method<{ from: number }>({ id: 'same-car', area: 'History', card: 'Same car', at: '/history/champions', parts: c => [
+  ['The question', 'How many of these races would an average driver have won in the same cars? The rivals, all cars and the teammate stay as they were. The rest are the wins the driver added.'],
+  ['The average driver', <>Exactly as good as the average of everyone racing that season. How good each driver was is their <T k="skill">skill</T>, the one used for "How hard was it to win?".</>],
+  ['The car', <>Its speed with the drivers taken out (<T k="carOnly">car only</T>), qualifying and race counted equally. For each race it is read from the season's other races, the nearest counting most, so that a driver's best day is not put down to the car.</>],
+  ['From pace to wins', 'The quicker a driver and car together, the likelier the win. How much likelier comes from who really won all these races; for each season it is learned from the other seasons only. The chances of all races added up are the wins of the average driver.'],
+  ['Breakdowns', 'A car that broke down wins with nobody in it, so that race counts neither for the driver nor for the average driver. A driver who crashed could have won.'],
+  ['Likely', <>The <T k="range">80 % range</T>, from 400 draws of how good every driver was. It is wide where a driver was compared with few teammates.</>],
+  ['What counts as added', 'Everything won beyond the average driver: speed, racecraft, strategy and luck alike.'],
+  ['Why not earlier', `Race skill is measured from ${c.from ?? 1996}, when lap times of every race begin. Wins before that are left out.`]] })
+
 export const acrossGap = method({ id: 'across-gap', area: 'History', card: 'Two drivers compared', at: '/history/across-eras', parts: () => [
   ['The question', 'Who would have been quicker as teammates, each driving as they did in the chosen season?'],
   ['As known then', 'Each driver is judged by everything up to the end of the chosen season and nothing after it, so choosing an earlier year never uses what they did later. The figure is their average over the races they started in it, with the form they were in at each.'],

@@ -10,7 +10,7 @@ use crate::fastest_drivers::named;
 use crate::pipeline::Target;
 
 /// Exits filed as a crash that the car caused, and qualifyings the car spoiled, each with its source.
-pub const FAILURES: &str = include_str!("../../config/car-failures.csv");
+pub(crate) const FAILURES: &str = include_str!("../../config/car-failures.csv");
 /// Causes filed apart from the breakdowns: the tyre failed, nobody made a mistake.
 const TYRES: [&str; 4] = ["Tyre", "Puncture", "Tyre puncture", "Puncture damage"];
 /// A car this much longer in the pit lane than is usual in the race had a slow stop (s). The time lost on the track would not do: it also
@@ -124,6 +124,25 @@ pub fn failures() -> Result<[HashMap<(String, String), String>; 2]> {
     Ok(out)
 }
 
+type Key = (String, String);
+
+/// (event, driver) -> part, of every car that broke down in a race since 1996, a failed tyre and a crash the car caused among them.
+pub(crate) fn broken(tx: &mut Transaction, reliability: &[i64]) -> Result<HashMap<Key, String>> {
+    let [crashed, _] = failures()?;
+    let mut broke: HashMap<Key, String> = HashMap::new();
+    for r in tx.query("select event_key, driver_id, outcome, part, cause from analysis.reliability where output_id = any($1) and outcome <> 'ran' and season >= 1996", &[&reliability])? {
+        let (key, cause): (Key, Option<&str>) = ((r.get(0), r.get(1)), r.get(4));
+        let part = match crashed.get(&key) {
+            Some(p) => p.clone(),
+            None if cause.is_some_and(|c| TYRES.contains(&c)) => "Tyre".into(),
+            None if r.get::<_, &str>(2) == "broke" => r.get::<_, Option<String>>(3).unwrap_or_default(),
+            None => continue,
+        };
+        broke.insert(key, part);
+    }
+    Ok(broke)
+}
+
 pub fn middle(mut v: Vec<f64>) -> f64 {
     v.sort_by(f64::total_cmp);
     v[v.len() / 2]
@@ -135,23 +154,12 @@ pub fn seasons(tx: &mut Transaction, target: &Target) -> Result<BTreeMap<i32, Se
         "races.safety_car_luck", "pits.stops"] {
         ids.insert(kind, named(tx, target, kind)?);
     }
-    let [crashed, spoiled] = failures()?;
-    type Key = (String, String);
+    let [_, spoiled] = failures()?;
     let mut qualified: HashMap<Key, i32> = HashMap::new();
     for r in tx.query("select event_key, driver_id, position from analysis.qualifying_results where output_id = any($1) and position is not null", &[&ids["results.qualifying"]])? {
         qualified.insert((r.get(0), r.get(1)), r.get(2));
     }
-    let mut broke: HashMap<Key, String> = HashMap::new();
-    for r in tx.query("select event_key, driver_id, outcome, part, cause from analysis.reliability where output_id = any($1) and outcome <> 'ran' and season >= 1996", &[&ids["results.reliability"]])? {
-        let (key, cause): (Key, Option<&str>) = ((r.get(0), r.get(1)), r.get(4));
-        let part = match crashed.get(&key) {
-            Some(p) => p.clone(),
-            None if cause.is_some_and(|c| TYRES.contains(&c)) => "Tyre".into(),
-            None if r.get::<_, &str>(2) == "broke" => r.get::<_, Option<String>>(3).unwrap_or_default(),
-            None => continue,
-        };
-        broke.insert(key, part);
-    }
+    let broke = broken(tx, &ids["results.reliability"])?;
     let mut info: HashMap<String, Option<i32>> = HashMap::new();
     for r in tx.query("select event_key, case when reason is null then laps end from analysis.win_chance_races where output_id = any($1)", &[&ids["races.win_chance"]])? {
         info.insert(r.get(0), r.get(1));

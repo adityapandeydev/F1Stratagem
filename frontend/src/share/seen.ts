@@ -45,10 +45,11 @@ const SWITCHES = '.seg, .round-picker, label:has(> input[type=checkbox])'
 /** On the page and seen: not leaving it, and not the one of two controls that belongs to another width. */
 const live = (el: Element) => !el.closest('[inert], [data-ghost], [data-leaving], dialog') && el.getClientRects().length > 0
 /** The switches of a card, and those of its page that stand outside every card, or in a card that only holds switches (a year or a race in the heading is in the
- *  address already). A part marked `data-aside` has switches of its own that change no card. */
+ *  address already). A part marked `data-aside` has switches of its own that change no card; a card with a part marked `data-alone` is not changed by those of its
+ *  page, so they are not told in its picture. */
 export function switches(card: HTMLElement): { own: Switch[]; page: Switch[] } {
   const read = (els: Iterable<HTMLElement>) => [...els].filter(live).map(switchOf).filter((s): s is Switch => !!s)
-  return { own: read([...card.querySelectorAll<HTMLElement>(SWITCHES)].filter(e => cardOf(e) === card)), page: pageSwitches(mainOf(card)) }
+  return { own: read([...card.querySelectorAll<HTMLElement>(SWITCHES)].filter(e => cardOf(e) === card)), page: pageSwitches(mainOf(card)).map(s => card.querySelector('[data-alone]') ? { ...s, words: '' } : s) }
 }
 export const pageSwitches = (main: Element) =>
   [...main.querySelectorAll<HTMLElement>(SWITCHES)].filter(e => !e.closest('[data-aside]') && !e.closest(CARD)?.querySelector('.card-tools') && !(e.matches('.round-picker') && e.closest('header')) && live(e)).map(switchOf).filter((s): s is Switch => !!s)

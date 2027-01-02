@@ -37,6 +37,7 @@ pub mod ratings;
 pub mod pipeline;
 pub mod rewatch;
 pub mod rookies;
+pub mod same_car;
 pub mod season_skills;
 pub mod site_copy;
 pub mod skills;
