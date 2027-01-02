@@ -72,6 +72,7 @@ export function menuOf(tab: TabId, stay?: Stay | null): Group[] {
     case 'season': return [
       { label: 'The title', places: [
         { id: 'championship', label: 'Championship', line: 'Drivers, teams, engines, nations', say: 'The standings after any round, and who can still win the title.', to: '/championship', drawing: 'championship', load: load.championship },
+        { id: 'without-luck', label: 'Without luck', line: 'The title, had nothing gone wrong', say: 'Breakdowns, slow stops and safety cars taken out, and who is champion then.', to: '/season/without-luck', drawing: 'without-luck', load: load.withoutLuck },
       ] },
       { label: 'The year', places: [
         { id: 'races', label: 'Race by race', line: 'Every result of the season', say: 'Every race with its podium, and the ones still to come.', to: '/season/races', drawing: 'races', load: load.races },
@@ -120,7 +121,7 @@ export function placeOf(pathname: string): string | null {
   if (a === 'analysis') return c ?? 'race-pace'
   if (a === 'ratings') return b === 'all-time' || b === 'best-drives' ? b : c ? 'race-ratings' : 'season-ratings'
   if (a === 'history') return b === 'records' ? `record-${c ?? 'drivers'}` : b ?? 'seasons'
-  if (a === 'season') return 'races'
+  if (a === 'season') return b === 'without-luck' ? b : 'races'
   if (a === 'calendar') return b === 'build' ? 'build' : 'calendar'
   if (a === 'community') return b === 'calendars' ? 'fan-calendars' : null
   return a || null

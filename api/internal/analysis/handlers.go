@@ -496,6 +496,14 @@ func (s *Store) Routes(mux *http.ServeMux, wrap web.Wrap) {
 		}
 		return s.TurningPoints(r.Context(), season)
 	})
+	route("GET /api/v1/seasons/{season}/without-luck", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.WithoutLuck(r.Context(), season)
+	})
+	route("GET /api/v1/without-luck", func(r *http.Request) (any, error) { return s.LuckTitles(r.Context()) })
 	route("GET /api/v1/events/{event}/held-off", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {

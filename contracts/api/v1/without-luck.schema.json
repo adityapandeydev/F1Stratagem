@@ -1,0 +1,308 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "LuckDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "place": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "points": {
+          "type": "number"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "driver",
+        "place",
+        "points",
+        "step",
+        "team"
+      ],
+      "type": "object"
+    },
+    "LuckMoment": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "before": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "driver": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "gain": {
+          "type": "number"
+        },
+        "grid": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "integer"
+        },
+        "lap": {
+          "type": "integer"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "seconds": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "team": {
+          "type": "string"
+        },
+        "what": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "after",
+        "before",
+        "driver",
+        "event_key",
+        "gain",
+        "grid",
+        "kind",
+        "lap",
+        "laps",
+        "seconds",
+        "team",
+        "what"
+      ],
+      "type": "object"
+    },
+    "LuckRound": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_code": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_code",
+        "event_key",
+        "name",
+        "round"
+      ],
+      "type": "object"
+    },
+    "LuckSet": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/LuckySeason"
+          },
+          "type": "array"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/LuckySeason"
+          },
+          "type": "array"
+        },
+        "undone": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "drivers",
+        "teams",
+        "undone"
+      ],
+      "type": "object"
+    },
+    "LuckTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "place": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "points": {
+          "type": "number"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "place",
+        "points",
+        "team"
+      ],
+      "type": "object"
+    },
+    "LuckySeason": {
+      "additionalProperties": false,
+      "properties": {
+        "high": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "low": {
+          "type": "number"
+        },
+        "points": {
+          "type": "number"
+        },
+        "races": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "high",
+        "id",
+        "low",
+        "points",
+        "races",
+        "title"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "WithoutLuckResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/LuckDriver"
+          },
+          "type": "array"
+        },
+        "known": {
+          "type": "integer"
+        },
+        "moments": {
+          "items": {
+            "$ref": "#/$defs/LuckMoment"
+          },
+          "type": "array"
+        },
+        "over": {
+          "type": "boolean"
+        },
+        "rounds": {
+          "items": {
+            "$ref": "#/$defs/LuckRound"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "sets": {
+          "items": {
+            "$ref": "#/$defs/LuckSet"
+          },
+          "type": "array"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/LuckTeam"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "drivers",
+        "known",
+        "moments",
+        "over",
+        "rounds",
+        "season",
+        "sets",
+        "teams"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/WithoutLuckResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "without-luck"
+}

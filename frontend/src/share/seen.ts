@@ -19,7 +19,13 @@ export type Switch = { key: string; value: string; words: string; set: (value: s
 function switchOf(el: HTMLElement): Switch | null {
   if (el.matches('.seg')) {
     const label = el.getAttribute('aria-label'), on = el.querySelector('button[aria-pressed=true]')
-    if (!label || !on) return null
+    if (!label) return null
+    // several can be on at once
+    if (el.hasAttribute('data-many')) {
+      const all = [...el.querySelectorAll<HTMLButtonElement>('button')].filter(b => b.getAttribute('aria-disabled') !== 'true'), isOn = (b: Element) => b.getAttribute('aria-pressed') === 'true', of = all.filter(isOn).map(words)
+      return { key: label, value: of.join(', '), words: of.length === all.length ? '' : of.length ? `${label}: ${of.join(', ')}` : `${label}: nothing`, set: v => { const want = v.split(', '); all.filter(b => isOn(b) !== want.includes(words(b))).forEach(b => b.click()) } }
+    }
+    if (!on) return null
     // a choice for a part that no picture shows is not told in it
     return { key: label, value: words(on), words: el.closest('[data-screen]') ? '' : words(on), set: v => { [...el.querySelectorAll('button')].find(b => words(b) === v && !b.disabled)?.click() } }
   }

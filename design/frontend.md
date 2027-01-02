@@ -24,6 +24,7 @@ and globe is drawn by the site's own SVG and canvas code.
 |---|---|
 | `/` | **Weekend:** the current or next race weekend |
 | `/championship` | **Season:** standings by driver, constructor, engine and nation after any round, the leader's season and who can still win the title (from 1991), the championship race as points, gaps, places or all three together, points by team, engine and nationality |
+| `/season/without-luck` | Any season since 1996 with breakdowns, spoiled qualifyings, slow stops and safety cars taken out, each on or off; `?season=` |
 | `/season/races` | The season under way, race by race |
 | `/calendar` | The season's calendar and its route |
 | `/analysis/:season/:view` | **Analysis:** one of 15 views; `?race=` shows one race, otherwise the season |
@@ -53,7 +54,7 @@ Six tabs, each for one question, so that a page has one place:
 | Tab | Question | Menu |
 |---|---|---|
 | **Weekend** | What is happening now? | None, it is one page |
-| **Season** | Where does the season under way stand? | Championship; race by race, calendar |
+| **Season** | Where does the season under way stand? | The title: championship, without luck. The year: race by race, calendar |
 | **Analysis** | Why did a race or a season go as it did? | The views of the car, the race and the drivers, and the lap explorer |
 | **Ratings** | How good was each driver? | One season: season, race, head to head. All seasons: all time, best drives |
 | **History** | How do all seasons compare? | Browse: seasons and the directories. Compare: the views of every season |

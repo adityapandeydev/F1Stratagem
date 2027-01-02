@@ -1,0 +1,135 @@
+{
+  "$defs": {
+    "LuckTitle": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "$ref": "#/$defs/LuckTitleSide"
+        },
+        "known": {
+          "type": "integer"
+        },
+        "over": {
+          "type": "boolean"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "teams": {
+          "$ref": "#/$defs/LuckTitleSide"
+        }
+      },
+      "required": [
+        "drivers",
+        "known",
+        "over",
+        "season",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "LuckTitleName": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "name",
+        "team"
+      ],
+      "type": "object"
+    },
+    "LuckTitleSet": {
+      "additionalProperties": false,
+      "properties": {
+        "shares": {
+          "items": {
+            "$ref": "#/$defs/LuckTitleShare"
+          },
+          "type": "array"
+        },
+        "undone": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "shares",
+        "undone"
+      ],
+      "type": "object"
+    },
+    "LuckTitleShare": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "share": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "share"
+      ],
+      "type": "object"
+    },
+    "LuckTitleSide": {
+      "additionalProperties": false,
+      "properties": {
+        "champion": {
+          "type": "string"
+        },
+        "people": {
+          "items": {
+            "$ref": "#/$defs/LuckTitleName"
+          },
+          "type": "array"
+        },
+        "sets": {
+          "items": {
+            "$ref": "#/$defs/LuckTitleSet"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "champion",
+        "people",
+        "sets"
+      ],
+      "type": "object"
+    },
+    "LuckTitlesResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/LuckTitle"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "seasons"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/LuckTitlesResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "without-luck-titles"
+}

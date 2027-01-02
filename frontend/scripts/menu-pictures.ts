@@ -8,7 +8,7 @@ import { menuOf, tabs } from '../src/nav/places'
 /** Which part: `on` a selector (`n`: which of them), `x` and `y` from its corner, `w` how wide; `wait`: until a slow drawing is there. Without one: the first card's top. */
 type Part = { on?: string; n?: number; x?: number; y?: number; w?: number; wait?: number }
 const PART: Record<string, Part> = {
-  'season-championship': { y: 40, w: 620 }, 'season-races': { y: 90, w: 600 }, 'season-calendar': { w: 640, wait: 3500 },
+  'season-championship': { y: 40, w: 620 }, 'season-without-luck': { y: 78, w: 760, wait: 1200 }, 'season-races': { y: 90, w: 600 }, 'season-calendar': { w: 640, wait: 3500 },
   'analysis-race-pace': { y: 215, w: 560 }, 'analysis-qualifying-pace': { y: 215, w: 560 }, 'analysis-car-profile': { w: 640 }, 'analysis-circuit-fit': { y: 10, w: 640 },
   'analysis-top-speed': { y: 210, w: 560 }, 'analysis-reliability': { y: 18, w: 600 }, 'analysis-race-story': { n: 1, y: 80, w: 560 }, 'analysis-fastest-laps': { w: 620 },
   'analysis-overtaking': { y: 70, w: 560 }, 'analysis-strategies': { y: 80, w: 560 }, 'analysis-tyres': { x: 340, y: 60, w: 560 }, 'analysis-teammates': { x: 250, y: 80, w: 560 },
@@ -60,6 +60,8 @@ try {
       await rest(part.wait ?? 900)
       for (const theme of ['dark', 'light']) {
         await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] })
+        // drawn anew: moving groups of a drawing would keep the colours of the other theme in the picture
+        if (theme === 'light') await run(`(() => { const m = document.querySelector('main'); m.style.display = 'none'; void m.offsetHeight; m.style.display = '' })()`)
         await rest(theme === 'light' ? 2000 : 0)
         const box = await run(`(() => { const r = document.querySelectorAll(${JSON.stringify(part.on ?? 'main .card')})[${part.n ?? 0}]?.getBoundingClientRect(); return r && [r.x + scrollX, r.y + scrollY] })()`)
         if (!box) { console.error(`${p.name}: nothing to photograph`); break }

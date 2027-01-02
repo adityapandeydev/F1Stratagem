@@ -44,6 +44,7 @@ pub mod sprint_runs;
 pub mod team_quali;
 pub mod weekend_skills;
 pub mod win_chance;
+pub mod without_luck;
 pub mod store;
 pub mod swap;
 pub mod sweeps;

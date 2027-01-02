@@ -16,6 +16,7 @@ use crate::pipeline::fingerprint::fingerprint;
 use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
 use crate::rewatch::Rewatch;
 use crate::rows::Rows;
+pub(crate) use load::SERVED;
 use measure::{Best, Finding};
 
 /// The findings of a race that are kept.

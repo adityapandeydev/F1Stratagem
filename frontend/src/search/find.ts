@@ -28,6 +28,7 @@ const ALSO: Record<string, string> = {
 }
 const SITE: { id: string; name: string; sub: string; icon: View['icon']; to: string; also?: string }[] = [
   { id: 'championship', name: 'Championship', sub: 'The standings, race by race', icon: 'line', to: '/championship', also: 'points standings' },
+  { id: 'without-luck', name: 'Without luck', sub: 'The title, had nothing gone wrong', icon: 'line', to: '/season/without-luck', also: 'unlucky lucky misfortune breakdown breakdowns retirement dnf slow stop safety car what if champion' },
   { id: 'races', name: 'Race by race', sub: 'Every result of the season', icon: 'columns', to: '/season/races', also: 'results winners' },
   { id: 'calendar', name: 'Calendar', sub: 'The season, weekend by weekend', icon: 'dots', to: '/calendar', also: 'schedule next race' },
   { id: 'build', name: 'Build a season', sub: 'A calendar of your own', icon: 'dots', to: '/calendar/build', also: 'calendar builder' },

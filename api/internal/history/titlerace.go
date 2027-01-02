@@ -114,6 +114,12 @@ func titleRace(table []Standing, races, sprints int, points float64) *TitleRace 
 }
 
 // comingRaces: the races of the season's calendar after its latest published round.
+// Over: no race of the season comes after this round.
+func (s *Store) Over(ctx context.Context, season, round int) (bool, error) {
+	coming, err := s.comingRaces(ctx, season, round)
+	return err == nil && len(coming) == 0, err
+}
+
 func (s *Store) comingRaces(ctx context.Context, season, after int) ([]ComingRace, error) {
 	out := []ComingRace{}
 	rows, err := s.pool.Query(ctx, `

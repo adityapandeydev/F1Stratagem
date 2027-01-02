@@ -2,6 +2,7 @@
 export const load = {
   weekend: () => import('../pages/WeekendPage'),
   championship: () => import('../pages/ChampionshipPage'),
+  withoutLuck: () => import('../championship/luck/WithoutLuck'),
   races: () => import('../seasons/SeasonRaces'),
   calendar: () => import('../calendar/CalendarPage'),
   analysis: () => import('../analysis/AnalysisPage'),

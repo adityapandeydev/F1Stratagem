@@ -35,6 +35,7 @@ export const router = createBrowserRouter([
         page('/championship', load.championship, m => <m.ChampionshipRoute/>),
         { path: '/championships', element: <Navigate replace to="/championship"/> },
         page('/season/races', load.races, m => <m.SeasonRacesPage/>),
+        page('/season/without-luck', load.withoutLuck, m => <m.WithoutLuckPage/>),
         page('/analysis', load.analysis, m => <m.AnalysisIndex/>),
         analysisView('/analysis/:season'),
         analysisView('/analysis/:season/:view'),

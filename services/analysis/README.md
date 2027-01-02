@@ -70,6 +70,7 @@ Fifty-one kinds of output.
 | `races.rewatch` | How much every race is worth watching again: thrillers, comebacks, masterclasses ([design](../../design/analysis/rewatch.md)) | 1996 |
 | `races.held_off` | Who was attacked by whom on track, the chance of a pass, and the places lost ([design](../../design/analysis/held-off.md)) | 2018 |
 | `races.findings` | The five rarest things each race showed ([design](../../design/analysis/five-things.md)) | 2018 |
+| `season.without_luck` | The championships with luck taken out ([design](../../design/analysis/without-luck.md)) | 1996 |
 | `races.starts` | Standing starts ([design](../../design/analysis/starts.md)) | 2020 |
 | `races.safety_car_luck` | Who each neutralisation moved ([design](../../design/analysis/safety-car-luck.md)) | 2018 |
 | `cars.updates` | Parts declared to the FIA | 2024 |
@@ -127,6 +128,7 @@ Fifty-one kinds of output.
 | `win_chance` | The chance of winning after every lap: `races` what is known of each race, `model` the chances, `story` the turn |
 | `rewatch` | The races worth watching again; `pace` how far a winner was ahead in pure pace |
 | `findings` | The five things a race showed: `measure` the best of every kind, `load` what it reads |
+| `without_luck` | The championships with luck taken out: `load` finds the luck, `rerun` runs a race again without it |
 | `tyre_history` | Tyre wear by layout and physical tyre, for races that cannot measure their own |
 | `corners`, `envelope`, `pass_places`, `race_laps`, `circuit_maps` | Telemetry measurements |
 | `level::*` | Drivers and cars solved together: `speeds` what was measured, `skill` the driver skill of the site, `course` a season looked back on from its end, `results` what the all-time rating also hears |
@@ -150,6 +152,7 @@ Fifty-one kinds of output.
 | `catalog.json` | Every published measure: address, card family, session, first season |
 | `wording.json` | Reader-facing names and reasons |
 | `breakdown-parts.csv` | The part of the car each retirement reason belongs to |
+| `car-failures.csv` | Crashes a car caused and qualifyings it spoiled, each with its source |
 | `history/` | Settings of the 1996 to 2017 teammate gaps |
 
 Facts about the sport (scoring rules, penalties, engines, tyres, circuits, retirements, where the computed standings differ from the

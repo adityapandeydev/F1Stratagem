@@ -1,0 +1,20 @@
+event,session,driver,part,source
+2019-10,race,giovinazzi,Mechanical,packages/f1data lone-crashes.csv
+2020-09,race,stroll,Tyre,packages/f1data lone-crashes.csv
+2024-19,race,hamilton,Car,packages/f1data lone-crashes.csv
+2025-01,race,sainz,Engine,packages/f1data lone-crashes.csv
+2026-06,race,leclerc,Brakes,packages/f1data lone-crashes.csv
+2026-06,race,stroll,Engine braking,packages/f1data lone-crashes.csv
+2026-09,race,max_verstappen,Rear wing,packages/f1data lone-crashes.csv
+2026-15,race,bottas,Car,packages/f1data lone-crashes.csv
+2026-01,qualifying,max_verstappen,Rear axle locked,https://www.formula1.com/es-ES/latest/article/ive-never-experienced-something-like-that-before-verstappen-explains-cause.7FbveMhkOMzOukBufgeOPo
+2026-01,qualifying,sainz,Engine,https://en.wikipedia.org/wiki/2026_Australian_Grand_Prix
+2026-01,qualifying,stroll,Engine,https://en.wikipedia.org/wiki/2026_Australian_Grand_Prix
+2026-04,qualifying,bortoleto,Brakes,https://en.wikipedia.org/wiki/2026_Miami_Grand_Prix
+2026-08,qualifying,max_verstappen,Rear wing,https://www.autosport.com/f1/news/red-bull-takes-blame-for-verstappens-austrian-gp-qualifying-crash/10834243/
+2026-10,qualifying,hulkenberg,Hydraulics,https://en.wikipedia.org/wiki/2026_Belgian_Grand_Prix
+2026-11,qualifying,russell,Water leak,https://en.wikipedia.org/wiki/2026_Hungarian_Grand_Prix
+2026-14,qualifying,stroll,Water pressure,https://en.wikipedia.org/wiki/2026_Spanish_Grand_Prix
+2026-19,qualifying,alonso,Hybrid,https://en.wikipedia.org/wiki/2026_Mexico_City_Grand_Prix
+2026-20,qualifying,arvid_lindblad,Engine,https://en.wikipedia.org/wiki/2026_S%C3%A3o_Paulo_Grand_Prix
+2026-23,qualifying,bortoleto,Hydraulics,https://en.wikipedia.org/wiki/2026_Abu_Dhabi_Grand_Prix

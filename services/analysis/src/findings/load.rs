@@ -133,7 +133,7 @@ fn home(status: &str) -> bool {
 }
 
 /// A driver's first stop from the lap a penalty was given on: it was served there.
-const SERVED: &str = "select distinct x.session_id, x.driver_number, x.lap from (select e.session_id, e.driver_number, min(q.lap) lap from analysis.race_penalties e
+pub const SERVED: &str = "select distinct x.session_id, x.driver_number, x.lap from (select e.session_id, e.driver_number, min(q.lap) lap from analysis.race_penalties e
     join analysis.pit_stops q on q.output_id = any($2) and q.session_id = e.session_id and q.driver_number = e.driver_number and q.lap >= e.lap
     where e.output_id = any($1) and e.kind in ('time', 'drive_through', 'stop_go') group by e.session_id, e.driver_number, e.lap) x";
 

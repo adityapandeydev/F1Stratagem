@@ -122,7 +122,7 @@ GET /seasons/{season}/{part}
     car-and-drivers  driver-pace  teammates  saturday-sunday  development  circuit-fit  circuit-passing
     corners  corner-speeds  cornering-style  envelope  envelope/rounds  top-speeds  fastest-laps  traffic  following
     tyre-wear  pit-stops  undercuts  starts  race-events  car-updates  lap-explorer  turning-points
-    held-off  tenth
+    held-off  tenth  without-luck
 ```
 
 **A race weekend**
@@ -145,6 +145,7 @@ GET /champions                 GET /champions/drivers/{id}     GET /rookies
 GET /dominant-cars             GET /seasons/{season}/dominant-car
 GET /comebacks                 every winner by the lowest chance, every lost win, when each season's races were decided
 GET /rewatch                   every race by how much it is worth watching again, with the reasons and the result
+GET /without-luck              who wins every title since 1996 with luck taken out
 GET /findings?event=           the five rarest things a race showed, with everybody's chance of winning; the latest race without an event
 GET /teammate-pairs            GET /teammate-graph             GET /driver-compare
 GET /driver-swap               GET /driver-swap/{matrix | people | seasons/{season}}

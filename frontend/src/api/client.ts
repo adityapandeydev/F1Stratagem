@@ -46,6 +46,8 @@ import type { TeammateGraph } from './types/teammate-graph'
 import type { Champions } from './types/champions'
 import type { Comebacks } from './types/comebacks'
 import type { Rewatch } from './types/rewatch'
+import type { WithoutLuck } from './types/without-luck'
+import type { WithoutLuckTitles } from './types/without-luck-titles'
 import type { HeldOffRace } from './types/held-off-race'
 import type { HeldOffSeason } from './types/held-off-season'
 import type { TenthRace } from './types/tenth-race'
@@ -226,6 +228,8 @@ export const api = {
   tenthSeason: (season: number, signal?: AbortSignal) => getJson<TenthSeason>(`/api/v1/seasons/${season}/tenth`, signal),
   comebacks: (signal?: AbortSignal) => getJson<Comebacks>('/api/v1/comebacks', signal),
   // how much every race since 1996 is worth watching again
+  withoutLuck: (season: number, signal?: AbortSignal) => getJson<WithoutLuck>(`/api/v1/seasons/${season}/without-luck`, signal),
+  withoutLuckTitles: (signal?: AbortSignal) => getJson<WithoutLuckTitles>('/api/v1/without-luck', signal),
   rewatch: (signal?: AbortSignal) => getJson<Rewatch>('/api/v1/rewatch', signal),
   dominantCars: (signal?: AbortSignal) => getJson<DominantCars>('/api/v1/dominant-cars', signal),
   // one season's cars race by race, behind the best one
