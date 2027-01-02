@@ -19,7 +19,7 @@ export function RaceGrid({ year }: { year: number }) {
   const upcoming: Weekend[] = calendar.status === 'ok' && calendar.data ?
     calendar.data.weekends.filter(w => w.status !== 'cancelled' && w.round && !ran.some(r => r.event.round === w.round)) : []
   const named = (x?: { driver: { given_name: string; family_name: string } } | null) => x && `${x.driver.given_name} ${x.driver.family_name}`
-  return <Card className="champ-full race-section" eyebrow="Races" title={`${year}, race by race`} table={sheet(ran, { Round: r => r.event.round, 'Grand Prix': r => r.event.name, Date: r => r.event.date, Winner: r => named(r.podium[0]), Team: r => r.podium[0] && teamDisplayName(r.podium[0].constructor.name, year), Second: r => named(r.podium[1]), Third: r => named(r.podium[2]), Pole: r => named(r.pole), 'Fastest lap': r => named(r.fastest_lap), Time: r => r.fastest_lap?.time })}>
+  return <Card className="champ-full" eyebrow="Races" title={`${year}, race by race`} table={sheet(ran, { Round: r => r.event.round, 'Grand Prix': r => r.event.name, Date: r => r.event.date, Winner: r => named(r.podium[0]), Team: r => r.podium[0] && teamDisplayName(r.podium[0].constructor.name, year), Second: r => named(r.podium[1]), Third: r => named(r.podium[2]), Pole: r => named(r.pole), 'Fastest lap': r => named(r.fastest_lap), Time: r => r.fastest_lap?.time })}>
     {races.status === 'loading' ? <Loading shape="cards" rows={24}/>
       : races.status === 'error' && races.error.status !== 404 ? <ErrorState message="The races could not be loaded." retry={() => location.reload()}/>
       : !ran.length && !upcoming.length ? <Empty>No races of {year} have results yet.</Empty>

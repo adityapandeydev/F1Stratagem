@@ -65,7 +65,7 @@ export function RatingsControl() {
         {y != null && <p className="ctl-hint" style={{ marginTop: 10 }}>{y <= auto
           ? 'Published. A review shows on the site at once, also in the season.'
           : 'A race reaches the site once you approve it, or by itself five days after the race.'}</p>}
-        {data.status === 'loading' ? <Loading/> : data.status === 'error' ? <p className={`ctl-error ${ctlError}`}>Could not load the races.</p>
+        {data.status === 'loading' ? <Loading/> : data.status === 'error' ? <p className={ctlError}>Could not load the races.</p>
           : !races.length ? <p className={ctlEmpty}>No race of {y} is rated yet.</p>
           : <ul className="mt-1 upto-1400:gap-x-2 upto-1400:gap-y-0.5 upto-1400:grid upto-1400:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">{races.map(x => { const st = raceState(x)
             return <li key={x.round}><button className="px-2.5 gap-2 rounded-lg w-full h-(--row) grid grid-cols-[34px_minmax(0,1fr)_auto] items-center text-ink text-left relative hover:bg-[color:var(--surface-hover,var(--surface))] [&&]:aria-current:bg-[color:var(--surface-2,var(--surface))] aria-current:before:left-0 aria-current:before:inset-y-2.5 aria-current:before:rounded-[2px] aria-current:before:w-0.75 aria-current:before:absolute aria-current:before:bg-ink aria-current:before:content-['']" type="button" aria-current={view === 'race' && x.round === r} onClick={() => { setRound(x.round); setView('race') }}
@@ -154,7 +154,7 @@ function RaceReview({ season, round, onSeason, onChange }: { season: number; rou
       <div className={ctlTile}><b className={ctlTileB}>{r.reviews}{r.to_review > 0 && <span className="text-[#f5a524]"> · {r.to_review} open</span>}</b><span className="text-muted text-[12px]">your reviews{r.to_review > 0 && ' · no qualifying time: why?'}</span></div>
       <div className={ctlTile}><b className={ctlTileB}>{r.published ? 'Yes' : 'No'}</b><span className="text-muted text-[12px]">on the site</span></div>
     </div>
-    {error && <p className={`ctl-error ${ctlError}`} role="alert" style={{ marginBottom: 12 }}>{error}</p>}
+    {error && <p className={ctlError} role="alert" style={{ marginBottom: 12 }}>{error}</p>}
     <table className={`ctl-table is-drives ${ctlTable}`}>
       <thead><tr><th>Driver</th><th className="num">Rating</th>{cats.map(([k, l]) => <th key={k} className="num" {...tip(longName[k])}>{l}</th>)}<th/></tr></thead>
       <tbody>{data.drivers.map(x => <DriveRow key={x.driver.id} x={x} season={season} rules={data.rules} open={open === x.driver.id} busy={busy}
@@ -218,7 +218,7 @@ function DriveRow({ x, season, rules, open, busy, toggle, save }: {
           {of(draft.category) && <button type="button" className="ctl-btn" disabled={busy} onClick={async () => { if (await save(draft.category, '', null, '')) setDraft({ category: draft.category, reason: '', score: '', note: '' }) }}>Take back</button>}
           <button type="button" className={`ctl-btn ${primaryClass}`} disabled={busy || !!problem} {...tip(!!problem && { who: 'Cannot save yet', why: problem })} onClick={() => save(draft.category, draft.reason, custom ? value : null, draft.note)}>Save</button>
         </div>
-        {problem && draft.reason && <p className={`ctl-error ${ctlError}`}>{problem}</p>}
+        {problem && draft.reason && <p className={ctlError}>{problem}</p>}
         {effect === 'neutral' && <p className="ctl-hint">The {longName[draft.category].toLowerCase()} then says nothing about the driver, neither for nor against.</p>}
         {!x.rated && <p className="ctl-hint">A driver who did not finish: a race rating set by hand rates this race and counts in the season.</p>}
         {x.reviews.length > 0 && <ul className="gap-1 grid text-muted text-[12.5px]">{x.reviews.map(o => <li key={o.category}>

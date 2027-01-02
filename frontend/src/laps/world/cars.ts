@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Frame } from '../road'
 import { mirror, type Sky } from './sky'
 
-export type Model = { near: THREE.Group; far: THREE.Group }
+type Model = { near: THREE.Group; far: THREE.Group }
 export async function loadCar(): Promise<Model> { const l = new GLTFLoader(), [a, b] = await Promise.all([l.loadAsync('/models/car.glb'), l.loadAsync('/models/car-far.glb')]); return { near: a.scene as THREE.Group, far: b.scene as THREE.Group } }
 
 const BAND: Record<string, string> = { SOFT: '#e3202b', MEDIUM: '#f0c419', HARD: '#e8e8ea', INTERMEDIATE: '#2ea44f', WET: '#2a6fdb', HYPERSOFT: '#f4a6c0', ULTRASOFT: '#8e44ad', SUPERSOFT: '#e3202b', SUPERHARD: '#e67e22' }

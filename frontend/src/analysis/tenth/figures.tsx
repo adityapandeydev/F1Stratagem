@@ -22,7 +22,7 @@ export const Head = ({ title, say }: { title: ReactNode; say: ReactNode }) => <p
 export const Figures = ({ of }: { of: (readonly [string | number, string] | false | undefined)[] }) => <div className="flex flex-wrap gap-x-7.5 gap-y-3">{of.map(f => f && <p key={f[1]} className="grid gap-0.5 justify-items-end upto-700:justify-items-start">
   <b className={`${THIN} [&&]:font-[300] text-[27px] whitespace-nowrap upto-700:text-[24px]`}>{f[0]}</b><span className="text-muted text-[12px] whitespace-nowrap">{f[1]}</span></p>)}</div>
 
-export type Row = { id: string; name: string; team: string; no: number; value: number; big: string; small: string; about: TipParts }
+type Row = { id: string; name: string; team: string; no: number; value: number; big: string; small: string; about: TipParts }
 
 /** Everybody with the places the tenth was worth; a click picks the driver. */
 export function List({ rows, season, me, pick, all, setAll }: { rows: Row[]; season: number; me: string; pick: (id: string) => void; all: boolean; setAll: (all: boolean) => void }) {

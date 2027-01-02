@@ -35,7 +35,7 @@ export function FanCalendarPage() {
   const [line, setLine] = useState<number | null>(null)
   const [view, setView] = useState<View>('Region')
   const copy = (doc: object) => { localStorage.setItem('f1s.calendar.draft', JSON.stringify({ ...doc, title: '' })); navigate('/calendar/build') }
-  return <main className="championship builder fan">
+  return <main className="championship">
     <Loaded state={cal}>{c => <Loaded state={venues}>{v => {
       nameVenues(v.venues)
       const map = new Map(v.venues.map(x => [x.id, x]))

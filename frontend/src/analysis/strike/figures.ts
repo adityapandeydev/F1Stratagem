@@ -9,7 +9,7 @@ import { surname } from '../picked'
 
 export type Count = 'wins' | 'podiums' | 'poles' | 'points'
 export type Side = StrikeRate['drivers'][number]
-export type Person = Side['person']
+type Person = Side['person']
 /** A driver picked at the top of the page, with their colour (`tint` around it) and the name used where there is little room. */
 export type Pick = { d: StrikeCareer; short: string; style: CSSProperties }
 

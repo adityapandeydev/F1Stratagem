@@ -12,7 +12,7 @@ import { useWidth } from '../ui/width'
 
 export type Kind = 'drivers' | 'constructors' | 'engines' | 'nations'
 type Season = CareerSeason | EngineYear
-export type Figure = 'starts' | 'drivers' | 'wins' | 'podiums' | 'poles' | 'titles'
+type Figure = 'starts' | 'drivers' | 'wins' | 'podiums' | 'poles' | 'titles'
 
 const seasonsOf = (e: DirectoryEntry): Season[] => e.years.length ? e.years : e.seasons
 const teamOf = (e: DirectoryEntry, s: Season, kind: Kind) => kind === 'constructors' ? e.name : 'team' in s ? s.team?.name : undefined

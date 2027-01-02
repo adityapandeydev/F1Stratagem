@@ -56,7 +56,7 @@ export function SectionLeadersRow({ d, year, map, mapLoading }: { d: EventCorner
   const won = new Map<string, { x: CornerDriver; idx: number[] }>()
   own.forEach((x, i) => { if (!x) return; const w = won.get(x.driver.number) ?? { x, idx: [] }; w.idx.push(i); won.set(x.driver.number, w) })
   const winners = [...won.values()].sort((a, b) => b.idx.length - a.idx.length || a.x.lap_time_s - b.x.lap_time_s)
-  return <div className="cpx-lead gap-(--section-gap) grid grid-cols-[minmax(0,1.55fr)_minmax(300px,1fr)] [&&]:upto-1100:grid-cols-[minmax(0,1fr)]">
+  return <div className="gap-(--section-gap) grid grid-cols-[minmax(0,1.55fr)_minmax(300px,1fr)] [&&]:upto-1100:grid-cols-[minmax(0,1fr)]">
     <Card eyebrow="The lap" title="Who was quickest in each section" table={sheet(d.sections.map((s, i) => ({ s, x: own[i] })), { Section: r => sectionName(r.s), Kind: r => KIND_NAMES[r.s.kind], 'From (m)': r => r.s.start_m, 'To (m)': r => r.s.end_m, Quickest: r => r.x?.driver.code, Team: r => r.x && teamDisplayName(r.x.driver.team.name, year) })}
       actions={<Segments label="Colour by" options={['Drivers', 'Kind of section'] as const} value={colourBy} change={setColourBy}/>}>
       {map && map.kind !== 'outline' && map.points.length > 2

@@ -97,12 +97,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap web.Wrap) {
 		if err != nil {
 			return nil, err
 		}
-		switch m.Family {
-		case "skills":
-			return s.SkillsEvent(r.Context(), m, event)
-		default:
-			return s.PaceEvent(r.Context(), m, st, event)
-		}
+		return s.PaceEvent(r.Context(), m, st, event)
 	})
 	route("GET /api/v1/analysis/{measure}/seasons/{season}", func(r *http.Request) (any, error) {
 		m, _, err := measureOf(r, "seasons/{season}")
@@ -130,34 +125,12 @@ func (s *Store) Routes(mux *http.ServeMux, wrap web.Wrap) {
 		}
 		return s.PaceSeasonEvents(r.Context(), m, season)
 	})
-	route("GET /api/v1/analysis/{measure}/drivers/{id}", func(r *http.Request) (any, error) {
-		m, _, err := measureOf(r, "drivers/{id}")
-		if err != nil {
-			return nil, err
-		}
-		id := r.PathValue("id")
-		if !idRe.MatchString(id) {
-			return nil, invalid("id", "unknown driver id format")
-		}
-		season := 0
-		if v := r.URL.Query().Get("season"); v != "" {
-			n, err := strconv.Atoi(v)
-			if err != nil || n < 1950 || n > 2100 {
-				return nil, invalid("season", "season must be a year from 1950")
-			}
-			season = n
-		}
-		return s.SkillsDriver(r.Context(), m, id, season)
-	}, "season")
 	route("GET /api/v1/events/{event}/laps", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {
 			return nil, err
 		}
 		session := r.URL.Query().Get("session")
-		if session == "" {
-			return s.LapSessions(r.Context(), event)
-		}
 		if !lapSessions[session] {
 			return nil, invalid("session", "session must be race, sprint, qualifying or sprint_qualifying")
 		}

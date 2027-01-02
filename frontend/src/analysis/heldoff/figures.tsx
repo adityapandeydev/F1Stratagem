@@ -6,7 +6,7 @@ import { THIN } from '../turning/figures'
 
 /* What the two Held off cards share: how a figure is written, and the cars behind a driver in a row. */
 
-export type Starter = { driver: { id: string; name: string }; code: string; team: { name: string } }
+type Starter = { driver: { id: string; name: string }; code: string; team: { name: string } }
 /** Everybody in it, by id: the short name and the car. */
 export type People = Map<string, Starter & { short: string }>
 

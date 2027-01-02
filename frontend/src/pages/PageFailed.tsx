@@ -8,6 +8,6 @@ export function PageFailed() {
   const error = useRouteError()
   useTitle('Page could not be opened')
   console.error(error)
-  return <main className="stack"><Card share={false} title="This page could not be opened">
+  return <main><Card share={false} title="This page could not be opened">
     <ErrorState message="Check your connection and load it again." retry={() => location.reload()}/></Card></main>
 }

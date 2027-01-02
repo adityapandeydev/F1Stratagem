@@ -13,7 +13,7 @@ export type LiveDriver = {
   /** pit stops so far; the tyres on the car and their age in laps */
   pits: number | null; tyre: { compound: string | null; age: number | null } | null
 }
-export type Fastest = { driver: string; time: string; s: number } | null
+type Fastest = { driver: string; time: string; s: number } | null
 export type LiveSnapshot = {
   /** the feed's last message */
   received_at: string
@@ -35,8 +35,8 @@ export type LiveSnapshot = {
 export type WeekendSoFar = { meeting: string; sessions: { name: string; type: string; start: string; top: { code: string; name: string; team: string; best: string | null; gap: string | null }[]
   drivers: number; laps: number; air: number | null; wet: boolean }[] }
 /** Round of the season (counted from the schedule) and the circuit's facts. */
-export type EventInfo = { round: number; rounds: number; season: number; circuit: string; city: string; country: string; laps: number | null; length_km: number | null; turns: number | null }
-export type NextSession = { name: string; start_utc: string; meeting: string; location: string; country: string; round: number; season: number; event: EventInfo | null }
+type EventInfo = { round: number; rounds: number; season: number; circuit: string; city: string; country: string; laps: number | null; length_km: number | null; turns: number | null }
+type NextSession = { name: string; start_utc: string; meeting: string; location: string; country: string; round: number; season: number; event: EventInfo | null }
 
 /** A trail point: page time (ms), position x and y (feed units, 1/10 m), and the driver's completed laps when it arrived. */
 export type TrailPoint = { t: number; x: number; y: number; lap: number }

@@ -24,14 +24,14 @@ const inHundred = (v: number) => Math.round(v * 100)
 const GOLD = 'text-[#f7bd3a] light:text-[#9a6500]'
 const GOLD_LINE = 'border-[#f7bd3a] light:border-[#b87900]'
 
-export type YearRaces = { year: number; races: Race[] }
+type YearRaces = { year: number; races: Race[] }
 
 /** The simulation of some years; the earlier one stays while a change is worked out. */
 export const useSimulation = (years: YearRaces[]) => {
   const seasons = years.filter(y => y.races.length > 0).map(y => ({ year: y.year, races: y.races.map(r => ({ circuit: r.circuit, weekend: r.weekend })) }))
   return useApi<CalendarSimulation | null>(signal => seasons.length ? calendarApi.simulate({ seasons }, signal) : Promise.resolve(null), [JSON.stringify(seasons)])
 }
-export type SimulationState = ReturnType<typeof useSimulation>
+type SimulationState = ReturnType<typeof useSimulation>
 
 type Look = { style: CSSProperties; code: string; name: string }
 /** Each driver's colour: the team's, lighter for the second of a team. */

@@ -98,14 +98,14 @@ function Blocks({ d, shown, show }: Parameters<typeof CircuitYears>[0]) {
 
 function Tables({ d }: { d: HistoryCircuit }) {
   return <div className="gap-8 grid">
-    <div className="overflow-x-auto"><table className="standings-table race-table layouts-table">
+    <div className="overflow-x-auto"><table className="race-table">
       <thead><tr><th aria-label="Drawing"/><th>Layout</th><th>Years</th><th>Races</th><th>Lap</th><th>Turns</th><th>Direction</th><th>Map</th></tr></thead>
       <tbody>{[...d.layouts].reverse().map(l => <tr key={l.layout_id}>
         <td className="layout-thumb w-16"><Drawing id={l.drawing}/></td><td>{layoutName(l.layout_id)}</td><td>{span(l.first_season, l.last_season)}</td><td>{l.races}</td>
         <td>{l.length_km != null ? l.length_km.toFixed(3) + ' km' : '–'}</td><td>{l.turns ?? '–'}</td><td>{l.direction.replace('-', '')}</td>
         <td>{l.map === 'telemetry' ? 'Drawn' : <span {...tip({ who: 'No map', why: 'Maps are drawn from timing data, which starts in 2018.' })}>–</span>}</td></tr>)}</tbody>
     </table></div>
-    <div className="overflow-x-auto"><table className="standings-table race-table">
+    <div className="overflow-x-auto"><table className="race-table">
       <thead><tr><th>Year</th><th>Race</th><th>Winner</th><th>Team</th><th>Pole</th></tr></thead>
       <tbody>{d.races.map((r, i) => <tr key={r.event_key} className="standing-row tint" style={{ ...colour(r.winners[0]?.constructor.name, r.season), '--row-delay': Math.min(i, 20) * 18 + 'ms' } as CSSProperties}>
         <td><Link to={place(r)}>{r.season}</Link></td><td>{r.name}</td>

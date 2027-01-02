@@ -21,7 +21,7 @@ export type Turn = {
   who: number; margin: number
   /** for every lap: where its braking starts before the turn (m on the lap; null: it does not brake for it), its slowest point and
    *  speed, and where it is back on the throttle (flat: it never leaves it) */
-  laps: { brake: number | null; slowAt: number; slow: number; throttle: number | null; flat: boolean; time: number }[]
+  laps: { brake: number | null; slow: number; throttle: number | null; flat: boolean; time: number }[]
 }
 
 const G = 2  // metres between two points of the road
@@ -131,7 +131,7 @@ export class Road {
         if ((l.brake[k] ?? 0) > .5 && k >= before) { while (k > 0 && (l.brake[k - 1] ?? 0) > .5) k--; brake = l.d[k] }
         let q = slowAt; const lifts = (j: number) => l.throttle[j] < 60, begin = ix(Math.max(from, c.d - 150)); while (q > begin && !lifts(q)) q--
         const flat = !lifts(q); while (q < l.d.length - 1 && lifts(q) && l.d[q] < to + 150) q++
-        return { brake, slowAt: l.d[slowAt], slow: l.speed[slowAt], throttle: flat || lifts(q) ? null : l.d[q], flat, time: timeAt(l, to) - timeAt(l, from) }
+        return { brake, slow: l.speed[slowAt], throttle: flat || lifts(q) ? null : l.d[q], flat, time: timeAt(l, to) - timeAt(l, from) }
       })
       const order = laps.map((v, k) => [v.time, k]).sort((a, b) => a[0] - b[0])
       return { ...c, from, to, who: order[0][1], margin: order.length > 1 ? order[1][0] - order[0][0] : 0, laps }

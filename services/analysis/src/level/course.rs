@@ -22,7 +22,6 @@ pub struct Race {
 /// races, in points.
 pub struct Course {
     pub races: Vec<Race>,
-    pub starts: Vec<f64>,
     pub mean: Vec<[f64; 4]>,
     /// What was taken off every race of a season to get there.
     pub middle: [f64; 4],
@@ -127,7 +126,7 @@ pub fn course(steps: &[Step], later: Option<&Later>) -> Result<Option<(Course, L
     let own = (with * average.transpose()).select_columns(&kept);
     let together = M::from_fn(own.nrows(), own.ncols() + extra, |i, j| if j < own.ncols() { own[(i, j)] } else { beyond[(i, j - own.ncols())] });
     let first = &steps[0];
-    Ok(Some((Course { races, starts, mean, middle, cov: &average * cov * average.transpose(), later: average * across },
+    Ok(Some((Course { races, mean, middle, cov: &average * cov * average.transpose(), later: average * across },
         Later { cov: together, then: first.before.clone(), same: first.same.clone() })))
 }
 

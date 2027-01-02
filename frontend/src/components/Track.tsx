@@ -6,11 +6,11 @@ import { speedColor, tilt, zoneIndices, type Tilt } from './circuit'
 
 /** A stretch of the lap in one colour: `from` and `to` in parts of the lap (`to` below `from` runs across the line).
  *  Without a `tone` it takes the team colour of its `style`. */
-export type Stretch = { id: string | number; from: number; to: number; tone?: string; style?: CSSProperties; tip?: Tip; dim?: boolean }
+type Stretch = { id: string | number; from: number; to: number; tone?: string; style?: CSSProperties; tip?: Tip; dim?: boolean }
 /** A label on a pole beside the road. */
 export type Flag = { at: number; label: string; tone?: string; style?: CSSProperties; dim?: boolean; tip?: Tip }
 /** A column on the road, as high as its value. */
-export type Pin = { at: number; value: number; tip?: Tip }
+type Pin = { at: number; value: number; tip?: Tip }
 type Turn = { label: string; x: number; y: number }
 type XY = [number, number]
 

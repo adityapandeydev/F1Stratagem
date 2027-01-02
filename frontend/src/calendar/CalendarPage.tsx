@@ -39,7 +39,7 @@ export function CalendarPage() {
   const run = all.filter(s => s.w.status !== 'cancelled')
   const ahead = run.filter(s => s.w.status === 'upcoming').length
   const venues = builder.status === 'ok' ? new Map(builder.data.venues.map(v => [v.id, v])) : null
-  return <main className="championship calendar-page" aria-labelledby="calendar-title">
+  return <main className="championship" aria-labelledby="calendar-title">
     <header className="champ-heading">
       <div>
         <p className="eyebrow">Calendar · {year ?? ''} season{run.length ? ahead ? ` · ${ahead} to go` : run.some(s => s.w.status === 'run') ? ' · complete' : ' · planned' : ''}</p>

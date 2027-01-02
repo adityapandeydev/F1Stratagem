@@ -15,7 +15,6 @@ import { calendarApi, withoutRealYears, type CalendarDocument, type CalendarOrde
 import { SavedCalendars } from './SavedCalendars'
 import { useLatestCalendar } from './latest'
 import { nameVenues } from './names'
-import { primary } from './Stepper'
 import { circuitsFor, emptyPlan, fromDocument, fromSeason, regionShares, toDocument, type Plan, type Slot, type Venues } from './plan'
 import { zone, type Zone } from './CalendarViews'
 
@@ -27,9 +26,9 @@ function readDraft(): CalendarDocument | null {
   try { const d = withoutRealYears(JSON.parse(localStorage.getItem(DRAFT) ?? '')); return d && Array.isArray(d.permanent) && Array.isArray(d.rotations) ? { ...blank, ...d } : null } catch { return null }
 }
 
-export type Step = 1 | 2 | 3
+type Step = 1 | 2 | 3
 /** A season the order search found, shown before it is taken. */
-export type Offer = CalendarOrder & { kind: 'order' | 'fill' }
+type Offer = CalendarOrder & { kind: 'order' | 'fill' }
 /** What the three steps share. */
 export type Build = {
   plan: Plan; venues: Venues; rules: Rules; season: ReturnType<typeof useLatestCalendar>
@@ -44,7 +43,7 @@ export function BuilderPage() {
   const venues = useApi(signal => calendarApi.venues(signal), [])
   const saved = useApi(signal => savedId ? calendarApi.get(savedId, signal) : Promise.resolve(null), [savedId])
   if (saved.status === 'ok' && saved.data && !saved.data.mine) return <Navigate replace to={`/community/calendars/${savedId}`}/>
-  return <main className="championship builder" aria-labelledby="builder-title">
+  return <main className="championship" aria-labelledby="builder-title">
     <Loaded state={venues}>{v => <Loaded state={saved}>{s => (s?.id ?? null) === savedId &&
       <Builder key={savedId ?? 'draft'} rules={v.rules} list={v.venues} savedId={savedId} initial={s ? s.document : readDraft() ?? blank} initialStatus={s?.status ?? null}/>}</Loaded>}</Loaded>
   </main>

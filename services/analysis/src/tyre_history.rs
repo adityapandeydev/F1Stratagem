@@ -299,32 +299,32 @@ pub fn race_pace(
     }
 }
 
-/// Seasons' compound names check: every nominated compound has a physical tyre.
-pub fn unmapped() -> Vec<String> {
-    let specs: BTreeSet<(String, String)> = lines(SPECS)
-        .filter_map(|l| {
-            let f = fields(l, 2);
-            Some((f.first()?.to_string(), f.get(1)?.to_ascii_lowercase()))
-        })
-        .collect();
-    let mut out = vec![];
-    for l in lines(COMPOUNDS) {
-        let f = fields(l, 7);
-        if f.len() < 7 {
-            continue;
-        }
-        for c in &f[4..7] {
-            if !specs.contains(&(f[1].to_string(), c.to_ascii_lowercase())) {
-                out.push(format!("{} {c}", f[0]));
-            }
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Seasons' compound names check: every nominated compound has a physical tyre.
+    fn unmapped() -> Vec<String> {
+        let specs: BTreeSet<(String, String)> = lines(SPECS)
+            .filter_map(|l| {
+                let f = fields(l, 2);
+                Some((f.first()?.to_string(), f.get(1)?.to_ascii_lowercase()))
+            })
+            .collect();
+        let mut out = vec![];
+        for l in lines(COMPOUNDS) {
+            let f = fields(l, 7);
+            if f.len() < 7 {
+                continue;
+            }
+            for c in &f[4..7] {
+                if !specs.contains(&(f[1].to_string(), c.to_ascii_lowercase())) {
+                    out.push(format!("{} {c}", f[0]));
+                }
+            }
+        }
+        out
+    }
 
     #[test]
     fn every_nominated_compound_is_a_known_tyre() {

@@ -75,7 +75,6 @@
 .tr-table .pit-note { max-width: 280px; }
 
 /* Saturday vs Sunday */
-.analysis .pace-board + .card { margin-top: var(--section-gap); }
 
 /* car profile: four kinds of section, the validated categorical set (both modes; every use is labelled or has values) */
 .cp-k-slow { --k: #e24d8b; } .cp-k-medium { --k: #d28e05; } .cp-k-fast { --k: #00a888; } .cp-k-straight { --k: #338ced; } .cp-k-flat { --k: #8fc1f5; }

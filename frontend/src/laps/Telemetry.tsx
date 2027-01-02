@@ -57,7 +57,7 @@ export function Telemetry(p: Props) {
     {/* cursor: the first lap solid, the others dashed in their colour */}
     {p.laps.map((l, k) => { const x = cx(k), kk = Math.min(l.d.length - 1, Math.round(at[k] / (l.d[1] || 10)))
       const bands = p.stacked ? p.laps.length : 1, band = p.stacked ? k : 0
-      return <g key={l.id} className="lx-cursor">
+      return <g key={l.id}>
         <line x1={x} x2={x} y1={TOP - 8} y2={HEIGHT - 26} stroke={k === 0 ? 'var(--text)' : l.colour} strokeOpacity={k === 0 ? .75 : .7} strokeWidth={k === 0 ? 1.4 : 1.2} strokeDasharray={k === 0 ? undefined : '3 4'}/>
         <circle cx={x} cy={speedY.y(l.speed[kk], band, bands)} r={5} fill={l.colour} stroke="var(--map-bg)" strokeWidth={2.5}/>
       </g> })}

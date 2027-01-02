@@ -84,11 +84,11 @@ export function Skyline({ kind, r, careers, asOf, chosen, choose, byStarts }:
         {until > stop[0] && <path d={`M${at(stop)} ${Y(stop[2])}H${x2}`} className="stroke-(--c)" strokeWidth="2.2" strokeDasharray="2 6" strokeLinecap="round"/>}
       </g> })}
     {!careers && reigns.map((x, i) => { const s = steps(x, i), id = `step-${i}`, lastStep = x.steps[x.steps.length - 1]
-      return <g key={i} className={`${TEAM_TONE} cursor-pointer`} style={{ ...tint(kind, x.person), opacity: on && on !== x ? .22 : 1, transition: 'opacity .2s' }} onClick={() => choose(i)} {...tip({ who: named(kind, x.person), side: String(x.from.season), big: inWords(r.unit, x.value) })}>
+      return <g key={i} className={`${TEAM_TONE} cursor-pointer`} style={{ ...tint(kind, x.person), opacity: on && on !== x ? .22 : 1, transition: 'opacity .2s' }} onClick={() => choose(i)} {...tip({ who: named(kind, x.person), side: String(x.from.season), big: inWords(x.value) })}>
         <defs>{fade(id, true)}</defs><path d={s.area} fill={`url(#${id})`}/><path d={s.d.slice(0, s.d.lastIndexOf('H'))} fill="none" className="stroke-(--c)" strokeWidth="2.6" strokeLinejoin="round"/>
         <path d={`M${X(lastStep[0])} ${Y(lastStep[1] / years)}H${X(endOf(i))}`} className="stroke-(--c)" strokeWidth="2.2" strokeDasharray="2 6" strokeLinecap="round"/></g> })}
     {!byStarts && reigns.slice(1).map((x, i) => { const cx = X(x.at), cy = Y(x.steps[0][1] / years), crowded = X(x.at) - X(reigns[i].at) < 9 && i > 0
-      return !crowded && floor - cy > 30 && <g key={i} className={TEAM_TONE} style={tint(kind, x.person)} {...tip({ who: named(kind, x.person), side: 'takes the record', rows: [[gp(x.from), date(x.from)], ['Before', named(kind, reigns[i].person)], ['With', inWords(r.unit, { value: x.steps[0][1], years: null, days: null }) === String(x.steps[0][1]) || years === 1 ? fmt(x.steps[0][1]) : plain(r.unit, x.steps[0][1]) + ' years']] })}>
+      return !crowded && floor - cy > 30 && <g key={i} className={TEAM_TONE} style={tint(kind, x.person)} {...tip({ who: named(kind, x.person), side: 'takes the record', rows: [[gp(x.from), date(x.from)], ['Before', named(kind, reigns[i].person)], ['With', inWords({ value: x.steps[0][1], years: null, days: null }) === String(x.steps[0][1]) || years === 1 ? fmt(x.steps[0][1]) : plain(r.unit, x.steps[0][1]) + ' years']] })}>
         <circle cx={cx} cy={cy} r={phone ? 8 : 11} className="fill-(--c)" fillOpacity=".25"/><circle cx={cx} cy={cy} r={phone ? 4 : 5} fill="#fff" className="light:stroke-(--c) light:[stroke-width:1.5px]"/></g> })}
     <circle cx={tipX} cy={Y(value)} r="6" className="fill-canvas stroke-ink" strokeWidth="2.4"/>
     {chaser && <circle cx={at(end(chaser))} cy={Y(end(chaser)[2])} r="5" className={`${TEAM_TONE} fill-canvas stroke-(--c)`} style={tint(kind, chaser.person)} strokeWidth="2.4"/>}
@@ -97,7 +97,7 @@ export function Skyline({ kind, r, careers, asOf, chosen, choose, byStarts }:
   {!byStarts && <div className="relative h-8 mt-3.5" role="group" aria-label="Who held the record when">
     {reigns.map((x, i) => { const a = X(x.at), w = X(endOf(i)) - a, name = short(kind, x.person), room = w - 14, text = room > name.length * 7.4 ? name : room > 24 ? name.slice(0, 3).toUpperCase() : ''
       return <button key={i} type="button" aria-pressed={i === chosen} aria-label={`${named(kind, x.person)}, from ${x.from.season}`} onClick={() => choose(i)} {...about(kind, x.person)}
-        {...tip({ who: named(kind, x.person), side: `${x.from.season}${x.to ? x.to.season === x.from.season ? '' : `–${x.to.season}` : ' to today'}`, big: inWords(r.unit, x.value), go: 'see this reign' })}
+        {...tip({ who: named(kind, x.person), side: `${x.from.season}${x.to ? x.to.season === x.from.season ? '' : `–${x.to.season}` : ' to today'}`, big: inWords(x.value), go: 'see this reign' })}
         className={`${TEAM_TONE} absolute! inset-y-0 grid place-items-center overflow-hidden rounded-lg bg-(--c) ${kind === 'nations' ? 'text-canvas' : 'text-white'} text-[12.5px] font-bold cursor-pointer transition-opacity duration-200 ${on && i !== chosen ? 'opacity-35 hover:opacity-70' : ''}`}
         style={{ ...tint(kind, x.person), left: a, width: Math.max(3, w - (w > 12 ? 4 : 1)), borderRadius: Math.min(8, w / 3) }}>{text}</button> })}
   </div>}</div>

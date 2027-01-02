@@ -83,7 +83,7 @@ export function Blades({ sets, line, to, height, tips, names = 'upto-1200:text-[
 // ---- every drive as a small bar
 
 export type Form = { round: number; code: string; name: string; v: number | null; why: string }
-export type Span = { lo: number; hi: number }
+type Span = { lo: number; hi: number }
 export const spanOf = (forms: (Form[] | undefined)[]): Span => {
   const all = forms.flatMap(f => f ?? []).map(f => f.v).filter((v): v is number => v != null)
   return all.length ? { lo: Math.min(...all) - .5, hi: Math.max(...all) } : { lo: 7, hi: 10 }

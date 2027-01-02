@@ -114,7 +114,7 @@ function SeasonCards({ year, season, rounds, division, selectedTeam, attempt, re
   return <>
     {season.error && season.status !== 'empty' && <ErrorState message={season.error} retry={retry}/>}
     {season.status === 'empty' && <p className="state empty">No standings published for the {year} season yet.</p>}
-    <div className="champ-lead gap-(--section-gap) grid grid-cols-[minmax(295px,420fr)_minmax(0,1044fr)] animate-none [&&]:upto-780:grid-cols-[minmax(0,1fr)] motion-reduce:animate-none [&:nth-child(2)]:[animation-delay:60ms]">
+    <div className="gap-(--section-gap) grid grid-cols-[minmax(295px,420fr)_minmax(0,1044fr)] animate-none [&&]:upto-780:grid-cols-[minmax(0,1fr)] motion-reduce:animate-none [&:nth-child(2)]:[animation-delay:60ms]">
       <Leader entries={entries} rounds={rounds} coming={coming} division={division} year={year} loading={loading} odds={odds} simulated={simulated}/>
       <Progression key={division} entries={entries} rounds={rounds} year={year} division={division} loading={loading}/>
     </div>

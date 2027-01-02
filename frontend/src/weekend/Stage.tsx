@@ -60,7 +60,7 @@ const nice = (name?: string | null) => (name ?? '').split(' ').map(w => w.length
 const side = (deg: number) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8]
 const one = (v: number | null | undefined, unit: string, digits = 0) => v == null ? '–' : v.toFixed(digits) + unit
 
-export type StageProps = {
+type StageProps = {
   snap: LiveSnapshot | null; trails: Map<string, TrailPoint[]>; lag: RefObject<number | null>; lost: number | null
   season?: number; round?: number; rain: CircuitRain | null | undefined
   shades: Shades

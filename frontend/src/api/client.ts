@@ -1,6 +1,5 @@
 // The API client: one typed function per route of contracts/api/v1. Types are generated (bun run gen:api).
 import type { TitleChances } from './types/title-chances'
-import type { AnalysisCatalog } from './types/analysis-catalog'
 import type { AnalysisPaceEvent } from './types/analysis-pace-event'
 import type { AnalysisPaceSeason } from './types/analysis-pace-season'
 import type { AnalysisPaceSeasonEvents } from './types/analysis-pace-season-events'
@@ -118,15 +117,13 @@ const q = (params: Record<string, string | undefined>) => {
 }
 
 /** A swap to simulate: a seat, or without car and replacing a driver of another season in every car. */
-export type SwapAsk = { season: number; driver: string; from: number; car?: string; replacing?: string }
+type SwapAsk = { season: number; driver: string; from: number; car?: string; replacing?: string }
 
 export const api = {
   stats: (season: number, entity: 'driver' | 'constructor', asOf?: string, signal?: AbortSignal) =>
     getJson<SeasonStats>(`/api/v1/seasons/${season}/stats${q({ entity, as_of: asOf })}`, signal),
   results: (event: string, signal?: AbortSignal) => getJson<EventResults>(`/api/v1/events/${event}/results`, signal),
 
-  // analysis: the catalog lists every measure, its family and the routes it has (measure = the catalog key)
-  catalog: (signal?: AbortSignal) => getJson<AnalysisCatalog>('/api/v1/analysis', signal),
   paceEvent: (measure: string, event: string, signal?: AbortSignal) =>
     getJson<AnalysisPaceEvent>(`/api/v1/analysis/${measure}/events/${event}`, signal),
   paceSeason: (measure: string, season: number, asOf?: string, signal?: AbortSignal) =>

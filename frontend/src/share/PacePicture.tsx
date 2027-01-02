@@ -2,7 +2,7 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { Frame, by, type Picture } from './Picture'
 
-export type PaceBar = { team: string; value: number }
+type PaceBar = { team: string; value: number }
 
 /** Every team's gap to the quickest as bars, the quickest first. */
 export function pacePicture({ title, sub, when, line, year, rows, show }: {

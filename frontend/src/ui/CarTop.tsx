@@ -3,7 +3,7 @@ import { usePhone } from './phone'
 import { tip, type Tip } from './tip'
 
 /** One place on the car: how it is drawn (in the current colour), the point its label leads to, and which side the label stands on. */
-export type Zone = { id: string; name: string; draw: ReactNode; at: [x: number, y: number]; side: 'top' | 'bottom' }
+type Zone = { id: string; name: string; draw: ReactNode; at: [x: number, y: number]; side: 'top' | 'bottom' }
 /** What is said about a place: its colour, how bright it shines (0 to 1) and the figure on its label. */
 export type Lit = { colour: string; strength: number; value: number | string; tip?: Tip }
 

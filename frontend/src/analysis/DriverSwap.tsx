@@ -197,8 +197,8 @@ function Swap({ year, round, opts, people, search, set }: {
   if (!car) return <Card className="champ-full"><Empty>No cars with measured pace in {year} yet.</Empty></Card>
   const s = swap.status === 'ok' ? swap.data : null
   return <>
-    <section className="swap-bar gap-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,.82fr)] items-stretch [&&]:upto-1180:grid-cols-[minmax(0,1fr)]" aria-label="The swap">
-      <div className={`swap-pick swap-driver tint ${swapPick}`} style={colour(driver?.team.name, from)}>
+    <section className="gap-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,.82fr)] items-stretch [&&]:upto-1180:grid-cols-[minmax(0,1fr)]" aria-label="The swap">
+      <div className={`swap-pick tint ${swapPick}`} style={colour(driver?.team.name, from)}>
         <span className={swapNumber} aria-hidden="true">{driver?.number ?? '—'}</span>
         <div className="gap-1 grid min-w-0">
           <p className="eyebrow">Driver</p>
@@ -208,7 +208,7 @@ function Swap({ year, round, opts, people, search, set }: {
         </div>
       </div>
       <span className={`swap-arrow ${swapArrow}`} aria-hidden="true">→</span>
-      <div className={`swap-pick swap-car tint ${swapPick}`} style={colour(car.team.name, year)}>
+      <div className={`swap-pick tint ${swapPick}`} style={colour(car.team.name, year)}>
         <i className="rounded-sm self-stretch w-2 bg-(color:--series)" aria-hidden="true"/>
         <div className="gap-1 grid min-w-0">
           <p className="eyebrow">Car</p>
@@ -446,7 +446,7 @@ function BringsCard({ s }: { s: DriverSwap }) {
           <small className="text-muted text-[12.5px]">places gained per start vs {rep}</small><small className="text-quiet text-[11.5px]">each against his own teammates</small>
         </div>}
       </div>}
-      {s.exchange && <p className="swap-note swap-exchange">A straight exchange: <b>{s.exchange.driver.name}</b> drives {surname(s.driver.driver.name)}'s{' '}
+      {s.exchange && <p className="swap-note">A straight exchange: <b>{s.exchange.driver.name}</b> drives {surname(s.driver.driver.name)}'s{' '}
         {teamName(s.exchange.team.name, s.season)} in his place{d.exchange_rank != null || q.exchange_rank != null ? <> (pace order:{' '}
         {[d.exchange_rank != null ? `${ord(d.exchange_rank)} in the race` : null, q.exchange_rank != null ? `${ord(q.exchange_rank)} in qualifying` : null]
           .filter(Boolean).join(', ')})</> : null}.</p>}

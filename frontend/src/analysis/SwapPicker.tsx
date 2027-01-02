@@ -38,7 +38,7 @@ export function SearchPicker({ label, caption, show, value, choices, currentLabe
       ...[...byDecade.entries()].sort((a, b) => b[0] - a[0]).map(([d, options]) => ({ key: d, label: `Last raced in the ${d}s`, options: [...options].sort((x, y) => byLast(x.label).localeCompare(byLast(y.label))) }))]
   }, [choices, query, currentLabel])
   const pick = (k: string) => { onChange(k); setOpen(false); setQuery('') }
-  return <div className="round-picker search-picker" ref={root}
+  return <div className="round-picker" ref={root}
     onKeyDown={e => { if (e.key === 'Escape' && open) { e.preventDefault(); setOpen(false) } }}>
     <button className="round-trigger" type="button" aria-controls={id} aria-expanded={open} aria-label={label + ', ' + caption} onClick={() => setOpen(!open)}>
       {show ?? caption}

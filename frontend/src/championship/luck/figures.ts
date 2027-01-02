@@ -54,9 +54,9 @@ const FAILED: Record<string, string> = {
 }
 const place = (n: number | null) => n === 1 ? 'in the lead' : n ? `in ${nth(n)}` : ''
 const NEUTRALS: Record<string, string> = { sc: 'safety car', vsc: 'virtual safety car', red: 'red flag' }
-export const neutral = (what: string) => NEUTRALS[what.split(':')[0]] ?? 'safety car'
+const neutral = (what: string) => NEUTRALS[what.split(':')[0]] ?? 'safety car'
 
-export type Told = { where: string; head: string; text: string }
+type Told = { where: string; head: string; text: string }
 export function tell(m: LuckMoment, d: WithoutLuck, name: string): Told {
   const at = race(d.rounds.find(r => r.event_key === m.event_key)?.name ?? ''), left = m.laps - m.lap
   const cap = (s: string) => s && s[0].toUpperCase() + s.slice(1)

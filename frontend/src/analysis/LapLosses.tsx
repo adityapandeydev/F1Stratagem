@@ -91,7 +91,7 @@ function Table({ data, rows, year, qualifying }: { data: EventFastestLaps; rows:
                 {v != null ? sec(v) : '–'}</td> })}
             <td className={'fl-num' + (best(r.ideal, b.ideal) ? ' fl-best' : '')}>{r.ideal != null ? lapTime(r.ideal) : '–'}</td>
             <td className="fl-num">{r.ideal != null ? <span className="gap-2 inline-flex items-center justify-end"><span className="inline-block w-15 h-1.5"><i className="rounded-[3px] block h-full min-w-0.5 bg-[#e8892b]" style={{ width: `${Math.min(100, Math.max(0, l.time_s - r.ideal) / leftMax * 100)}%` }}/></span>{Math.max(0, l.time_s - r.ideal).toFixed(3)}</span> : '–'}</td>
-          </> : <td colSpan={10} className="tg-none">{r.note}</td>}
+          </> : <td colSpan={10}>{r.note}</td>}
           <td className={'fl-num' + (best(r.st, b.st) ? ' fl-best' : '')}>{r.st != null ? `${r.st} km/h` : '–'}</td>
         </tr> })}</tbody>
     </table></div>

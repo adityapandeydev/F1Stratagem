@@ -167,57 +167,7 @@ type PaceSeasonEventsResponse struct {
 	Events  []PaceSeasonEvent `json:"events"`
 }
 
-// ---- skills family ------------------------------------------------------------------
-
-// SkillRow is a driver's skill before a weekend, from teammate comparisons made before it (percent of lap time; lower
-// is quicker). Seen false: no prior estimate (never compared with a teammate before), and the skill fields are null.
-type SkillRow struct {
-	Driver             DriverRef `json:"driver"`
-	Team               *TeamRef  `json:"team"`
-	Seen               bool      `json:"seen"`
-	Comparisons        int       `json:"comparisons"`
-	SkillPct           *float64  `json:"skill_pct"`
-	SkillSDPct         *float64  `json:"skill_sd_pct"`
-	WetAdjustmentPct   *float64  `json:"wet_adjustment_pct"`
-	WetAdjustmentSDPct *float64  `json:"wet_adjustment_sd_pct"`
-}
-
-type SkillsEventResponse struct {
-	Measure MeasureRef    `json:"measure"`
-	Event   history.Event `json:"event"`
-	Rows    []SkillRow    `json:"rows"`
-}
-
-type SkillPoint struct {
-	Event              string   `json:"event_key"`
-	Season             int      `json:"season"`
-	Team               *TeamRef `json:"team"`
-	Seen               bool     `json:"seen"`
-	Comparisons        int      `json:"comparisons"`
-	SkillPct           *float64 `json:"skill_pct"`
-	SkillSDPct         *float64 `json:"skill_sd_pct"`
-	WetAdjustmentPct   *float64 `json:"wet_adjustment_pct"`
-	WetAdjustmentSDPct *float64 `json:"wet_adjustment_sd_pct"`
-}
-
-type SkillsDriverResponse struct {
-	Measure MeasureRef   `json:"measure"`
-	Driver  DriverRef    `json:"driver"`
-	Points  []SkillPoint `json:"points"`
-}
-
 // ---- laps ---------------------------------------------------------------------------
-
-type LapSession struct {
-	Session string `json:"session"`
-	Laps    int    `json:"laps"`
-	Drivers int    `json:"drivers"`
-}
-
-type LapSessionsResponse struct {
-	Event    history.Event `json:"event"`
-	Sessions []LapSession  `json:"sessions"`
-}
 
 // LapsResponse holds a session's laps column by column: entry i of every column is lap i. Times in seconds. Drivers are in
 // the official finishing order.

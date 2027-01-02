@@ -23,7 +23,7 @@ export const tabs: Tab[] = [
 
 /** The season and race an analysis was last read for: another view keeps them. */
 export type Stay = { year: number; round?: number }
-export function stayOf(pathname: string, search: string): Stay | null {
+function stayOf(pathname: string, search: string): Stay | null {
   const q = new URLSearchParams(search), lap = pathname === '/laps' && q.get('e')?.match(/^(\d{4})-(\d{2})$/)
   if (lap) return { year: Number(lap[1]), round: Number(lap[2]) }
   const m = pathname.match(/^\/analysis\/(\d{4})(?:\/|$)/)
@@ -33,7 +33,7 @@ export function stayOf(pathname: string, search: string): Stay | null {
 /** The address of a view. Those of all seasons need no season; without one named, the others open on the newest. */
 export const viewPath = (v: View, stay?: Stay | null) => v.group === 'Compare' ? `/history/${v.id}` : v.group === 'All seasons' ? `/ratings/${v.id}`
   : stay ? `/analysis/${stay.year}/${v.id}${stay.round ? `?race=${stay.round}` : ''}` : `/analysis?view=${v.id}`
-export const viewPlace = (v: View, stay?: Stay | null): Place => ({ id: v.id, label: v.label, line: v.line, say: v.say, to: viewPath(v, stay), drawing: v.id as DrawingId, load: () => readyView(v.id) })
+const viewPlace = (v: View, stay?: Stay | null): Place => ({ id: v.id, label: v.label, line: v.line, say: v.say, to: viewPath(v, stay), drawing: v.id as DrawingId, load: () => readyView(v.id) })
 const placesOf = (group: View['group'], stay?: Stay | null) => views.filter(v => v.group === group).map(v => viewPlace(v, stay))
 
 /** The first season with measured laps. */

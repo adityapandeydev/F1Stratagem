@@ -43,11 +43,11 @@ export function PassPlacesCard({ d, session }: { d: EventRaceEvents; session: 'r
   const what = all ? `${p.layout.races} ${session}s on this layout, ${p.layout.first_season} to ${d.event.season}` : `the ${d.event.name}`
   return card(<>
     <div className="gap-6 grid grid-cols-[minmax(0,1.6fr)_minmax(260px,1fr)] items-center [&&]:upto-860:grid-cols-[1fr]">
-      <div className="pp-map">
+      <div>
         {map.status === 'loading' ? <div className="rounded-xl h-[min(460px,52vw)] bg-[color:var(--hatch,var(--panel))] [&&]:upto-860:h-[72vw]"/> : map.status === 'error' ? <Empty>No map of this layout.</Empty>
           : <PassMap map={map.data} zones={zones} marks={marks}/>}
       </div>
-      <div className="pp-list">
+      <div>
         <p className={ppSub}>{placed} of {passes} passes placed · {what}</p>
         <table className="rows-pill pp-table w-full">
           <thead><tr><th>Turn</th><th>Passes</th><th className="w-[50%]">Share</th></tr></thead>

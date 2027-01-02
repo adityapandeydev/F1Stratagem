@@ -31,7 +31,7 @@ export function Quickest({ kind, all }: { kind: Kind; all: Records['quickest'] }
     return { dx, dy, anchor, bad: thick.filter(([a, b]) => a > l - 4 && a < l + w + 4 && b > y + dy - 14 && b < y + dy + 22).length + (l < L || l + w > W ? 1e3 : 0) } }).sort((a, b) => a.bad - b.bad)[0]
   /** Whether no words stand there yet; from then on these do. */
   const free = (l: number, t: number, w: number) => { const b = [l - 4, t - 14, l + w + 4, t + 22], ok = !taken.some(k => b[0] < k[2] && k[0] < b[2] && b[1] < k[3] && k[1] < b[3]); if (ok) taken.push(b); return ok }
-  const top = q.marks[q.marks.length - 1], grid = q.marks.filter((m, i) => i > 0 || q.marks.length < 4), across = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(s => far / s <= (phone ? 4 : 6))!
+  const top = q.marks[q.marks.length - 1], grid = q.marks.filter((_, i) => i > 0 || q.marks.length < 4), across = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(s => far / s <= (phone ? 4 : 6))!
   return <Card eyebrow={kind === 'drivers' ? 'Fewest starts' : 'Fewest races'} title={top ? `The quickest way to ${SAID[top] ?? fmt(top)} ${what}` : `The quickest to every number of ${what}`} className="flex flex-col [&>[data-notes]]:mt-auto [&>[data-notes]]:pt-4 upto-700:[&>.card-head]:grid"
     actions={<Segments label="Count" options={options} value={WORDS[q.counted]} change={set}/>}
     table={sheet(q.best, { Number: (_, i) => i + 1, Counted: () => what, Quickest: b => named(kind, q.careers[b].person), [kind === 'drivers' ? 'Starts' : 'Races']: (b, i) => q.careers[b].starts[i] })}>

@@ -164,7 +164,7 @@ export function QualifyingResult({ season, keyed, link }: At) {
     <Podium season={season} best={rows.filter(r => r.position != null).slice(0, 3).map((r, i) => { const c = cars.find(c => c.rows.some(x => x.driver.id === r.driver.id))
       return { mark: i ? MARKS[i] : 'Pole position', name: fullName(r.driver), team: r.constructor.name, sub: [teamDisplayName(r.constructor.name, season), c && ended(c)].filter(Boolean).join(' · '), big: r.q3 ?? r.q2 ?? r.q1 ?? 'No time' } })}/>
     <Card eyebrow="Qualifying" title="Every driver's times" actions={link}>
-      <div className="overflow-auto [scrollbar-width:thin]"><table className="standings-table race-table rows-pill">
+      <div className="overflow-auto [scrollbar-width:thin]"><table className="race-table rows-pill">
         <thead><tr><th>Pos</th><th>Driver</th><th>Team</th>{parts.map(q => <th key={q}>{parts.length === 1 ? 'Time' : q.toUpperCase()}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => <tr key={r.driver.id + i} data-driver={r.driver.id} className="standing-row tint" style={colour(r.constructor.name, season)}>
           <td>{r.position ?? '–'}</td>

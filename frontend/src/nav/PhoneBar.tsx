@@ -18,7 +18,7 @@ export function PhoneBar({ active }: { active: TabId | null }) {
   useEffect(() => setOpen(null), [key])
   return createPortal(<>
     {tab && <Sheet key={tab.id} tab={tab} at={active === tab.id ? placeOf(pathname) : null} close={() => setOpen(null)}/>}
-    <nav ref={group} aria-label="Main navigation" className="phone-bar fixed z-31 inset-x-2.5 bottom-[calc(10px_+_env(safe-area-inset-bottom))] p-1 rounded-3xl border border-dialog-line flex bg-(image:--nav-panel) shadow-[0_18px_44px_-12px_rgb(0_0_0/.6)]">
+    <nav ref={group} aria-label="Main navigation" className="fixed z-31 inset-x-2.5 bottom-[calc(10px_+_env(safe-area-inset-bottom))] p-1 rounded-3xl border border-dialog-line flex bg-(image:--nav-panel) shadow-[0_18px_44px_-12px_rgb(0_0_0/.6)]">
       <span ref={pill} aria-hidden="true" className="absolute rounded-[20px] pointer-events-none bg-pressed"/>
       {tabs.map(t => {
         const inside = <><Drawing id={t.drawing} className="transition-opacity duration-200"/><span>{t.label}</span></>, here = t.id === active ? 'page' as const : undefined

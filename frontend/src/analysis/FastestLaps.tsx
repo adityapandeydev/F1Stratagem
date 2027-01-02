@@ -97,7 +97,7 @@ function Parts({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year
         <td><Name r={r} year={year}/></td>
         {parts.map((p, i) => { const t = time(r, p), prev = i > 0 ? time(r, parts[i - 1]) : undefined
           return <td key={p} className="fl-num"><span className={t != null && t === partBest.get(p) ? 'fl-best' : undefined}>{t != null ? lapTime(t) : '–'}</span>
-            {t != null && prev != null && <small className={'block text-[11px] text-muted [&.gain]:text-ink' + (t < prev ? ' gain' : ' loss')}>{plus(t - prev)}</small>}</td> })}
+            {t != null && prev != null && <small className={'block text-[11px] text-muted [&.gain]:text-ink' + (t < prev ? ' gain' : '')}>{plus(t - prev)}</small>}</td> })}
       </tr>)}</tbody>
     </table></div>}
     <Method m={fastestParts} c={{ table: view === 'Table' }}/>

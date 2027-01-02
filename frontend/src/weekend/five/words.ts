@@ -4,7 +4,7 @@ import { at, KIND, nth } from '../../analysis/turning/figures'
 import { ordinal, TYRE_NAMES } from '../../analysis/Tyre'
 import { capital, word } from '../number'
 
-export type Found = Findings['findings'][number]
+type Found = Findings['findings'][number]
 export type Race = Findings['race']
 export type Driver = Race['drivers'][number]
 /** A finding with its drivers, its picture's facts and its words. */

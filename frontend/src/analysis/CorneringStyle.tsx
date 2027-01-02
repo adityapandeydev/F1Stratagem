@@ -130,7 +130,7 @@ function CloseUp({ d, year, session }: { d: EventCorneringStyle; year: number; s
   return <Card className={'champ-full ' + cstCard} eyebrow={eyebrow} title={title}>
     {head}
     <svg className="w-full h-auto block" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${labels[d.sections.indexOf(sec)]}: speed and throttle of ${pair[0].driver.code} and ${pair[1].driver.code}`}>
-      {ticks.map(v => <g key={v}><line x1={m.l} x2={W - m.r} y1={Y(v)} y2={Y(v)} className="cst-grid-line stroke-line"/><text x={m.l - 8} y={Y(v) + 4} textAnchor="end" className="text-[12px] fill-muted">{v}</text></g>)}
+      {ticks.map(v => <g key={v}><line x1={m.l} x2={W - m.r} y1={Y(v)} y2={Y(v)} className="stroke-line"/><text x={m.l - 8} y={Y(v) + 4} textAnchor="end" className="text-[12px] fill-muted">{v}</text></g>)}
       <rect x={X(a)} y={m.t} width={X(b) - X(a)} height={H - m.t - m.b} className="fill-[color-mix(in_srgb,var(--worse)_6%,transparent)]"/>
       <text x={X(a) + 8} y={m.t + 14} className="text-[12px] fill-muted">{sec.turns.length > 1 ? `Turns ${sec.turns[0]}–${sec.turns[sec.turns.length - 1]}` : `Turn ${sec.turns[0] ?? ''}`} · {sec.kind} corner section</text>
       {tr.map((t, k) => { const st = colour(t.driver.team.name, year, shade.get(pair[k].driver.id)), mk = marks[k], yb = H - m.b + 20 + k * 26

@@ -34,7 +34,7 @@ export function trackDays(w: Weekend): [number, number] {
 }
 
 /** What the page says while no weekend runs: the next one, seen from far or near. */
-export type Coming = { eyebrow: string; name: string; days: string; circuit: string; event?: string; at: number; first?: string }
+type Coming = { eyebrow: string; name: string; days: string; circuit: string; event?: string; at: number; first?: string }
 
 export function comingWeekend({ weekend: w, rounds, season }: NextWeekend): Coming {
   const first = w.sessions[0]?.name
@@ -68,7 +68,7 @@ export function Hero({ coming, next, rains, clock, setClock }: { coming: Coming;
         <div className="gap-2 flex items-center [&_[data-notes]]:mt-0"><span className="text-muted text-[12.5px]">{rainSource(rains)}</span><Method m={weekendRain}/></div>
         {place && <div data-aside=""><Segments label="Times" options={CLOCKS} value={clock} change={setClock}/></div>}
       </div>
-      <section aria-label="The sessions of the weekend" className="wk-strip relative rounded-3xl border border-line overflow-hidden grid grid-flow-col auto-cols-fr upto-960:grid-flow-row bg-[linear-gradient(180deg,rgb(24_27_38/78%),rgb(10_11_17/86%))] light:bg-[linear-gradient(180deg,#f5f5f8,#eeeff5)]">
+      <section aria-label="The sessions of the weekend" className="relative rounded-3xl border border-line overflow-hidden grid grid-flow-col auto-cols-fr upto-960:grid-flow-row bg-[linear-gradient(180deg,rgb(24_27_38/78%),rgb(10_11_17/86%))] light:bg-[linear-gradient(180deg,#f5f5f8,#eeeff5)]">
         {sessions.map((s, i) => { const rain = rains.get(s.start_utc)
           return <div key={s.start_utc} className="relative min-h-39.5 px-6 pt-4 pb-4 flex flex-col border-line not-first:border-l upto-960:min-h-0 upto-960:py-4 upto-960:flex-row upto-960:items-center upto-960:justify-between upto-960:gap-4 upto-960:not-first:border-l-0 upto-960:not-first:border-t">
             {rain && <RainDrawing chance={rain.chance}/>}

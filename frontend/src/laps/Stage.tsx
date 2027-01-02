@@ -9,7 +9,7 @@ import { Flat2D } from './flat2d'
 import { RAMP, type Mode, type Road, type Turn } from './road'
 import type { Scene } from './world/World'
 
-export type Kind = '2d' | '3d'
+type Kind = '2d' | '3d'
 const VIEW = 'f1s.laps.view'
 const CAMS: [Cam, string][] = [['ride', 'Ride along'], ['ghost', 'Ghost car'], ['whole', 'Whole lap'], ['corner', 'Freeze a corner']]
 const MODES: [Mode, string][] = [['faster', 'Faster driver'], ['speed', 'Speed'], ['gear', 'Gear'], ['braking', 'Braking']]

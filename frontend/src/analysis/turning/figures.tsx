@@ -65,7 +65,6 @@ export function runSays(r: ChanceRun, neutral: Neutralisation[], names: Names): 
 export const lapsOf = (r: { from: number; to: number }) => r.from === r.to ? `Lap ${r.from}` : `Laps ${r.from} to ${r.to}`
 
 /** How the chances did on races they had not seen: of about 70 in 100, how many came true. */
-export const trust = (checks: ChanceCheck[]) => checks.filter(c => c.said > .05)
 export const near = (checks: ChanceCheck[], v: number) => checks.reduce<ChanceCheck | undefined>((a, c) => !a || Math.abs(c.said - v) < Math.abs(a.said - v) ? c : a, undefined)
 
 /** A chequered strip in a drawing. */

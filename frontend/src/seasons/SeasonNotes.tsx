@@ -32,7 +32,7 @@ export function SeasonNotes({ year }: { year: number }) {
   if (state.status !== 'ok') return null
   const shown = state.data.championships.filter(noteworthy)
   if (!shown.length) return null
-  return <Card className="champ-full season-notes" eyebrow="Notes on the standings" title="How this season was scored">
+  return <Card className="champ-full" eyebrow="Notes on the standings" title="How this season was scored">
     <div className="notes-grid gap-x-6 gap-y-4 grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))]">{shown.map(c => <section className="gap-2 grid content-start" key={c.championship}>
       <h3 className="text-[15px] font-bold">{titles[c.championship] ?? c.championship}</h3>
       <p className="font-semibold">{c.rules}</p>

@@ -121,7 +121,7 @@ export function LapExplorerPage() {
   const title = d ? `${d.event.season} ${d.event.name}` : `${season ?? ''}`
   const stay = d ? { year: d.event.season, round: d.event.round } : staying(), on = d?.event.event_key
   useEffect(() => { if (d) stayOn({ year: d.event.season, round: d.event.round }) }, [on])
-  return <main className="championship lx" aria-labelledby="lx-title">
+  return <main className="championship" aria-labelledby="lx-title">
     <header className="champ-heading">
       <div>
         <p className="eyebrow">{title}{shown.length ? ` · ${shown.map(x => SESSION_NAMES[x]).join(' against ')}` : ''}</p>

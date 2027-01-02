@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLeave } from '../motion/leave'
 
-export type FilterChoice = { id: string; label: string; detail?: string; short?: string }
+type FilterChoice = { id: string; label: string; detail?: string; short?: string }
 
 /** The bar at the bottom of a phone screen that holds the pickers of a page scrolled past its heading. */
 function dockHost(): HTMLElement {

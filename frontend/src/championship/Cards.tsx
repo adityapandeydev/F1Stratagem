@@ -51,7 +51,7 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
     </Card>
     <Card eyebrow="Nations" title="Points by driver nationality" table={sheet(nations, { Place: (_, i) => i + 1, Nation: n => n.name, Points: n => n.points })}>
       {loading ? <Loading shape="bars"/> : !nations.length ? <Empty>No nationality breakdown available.</Empty> :
-        <><ol ref={nationsList} className="nation-list" aria-label="Points by driver nationality">{(allNations ? nations : nations.slice(0,NATIONS)).map((n,i) => {
+        <><ol ref={nationsList} aria-label="Points by driver nationality">{(allNations ? nations : nations.slice(0,NATIONS)).map((n,i) => {
           const count = drivers.filter(d => d.country === n.name).length
           return <RankedBar key={n.id} rank={n.position ?? i+1} name={<span className="gap-2 flex items-center flex-wrap">
             <span className="nationality px-1.5 py-0.75 rounded-md text-[10px] bg-surface text-muted">{n.name}</span><small className="text-[11px] text-quiet font-[450]">{count} {count === 1 ? 'driver' : 'drivers'}</small></span>}

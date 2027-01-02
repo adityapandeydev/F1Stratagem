@@ -37,7 +37,7 @@ export const useNotSaved = () => useSyncExternalStore(subscribe, () => failed)
 
 export const sidePath = (side: Side, id: string, circuit?: string) =>
   `/api/v1/garage/${side === 'driver' ? 'drivers' : 'constructors'}/${encodeURIComponent(id)}${circuit ? `?circuit=${encodeURIComponent(circuit)}` : ''}`
-export function pickOf(side: Side, s: GarageSide): Picked {
+function pickOf(side: Side, s: GarageSide): Picked {
   const name = side === 'driver' ? s.family_name || s.name : teamDisplayName(s.name, s.season)
   return { id: s.id, name, code: side === 'driver' ? s.code ?? code(name) : teamCode(name), team: side === 'driver' ? s.team?.name ?? '' : s.name, season: s.season }
 }

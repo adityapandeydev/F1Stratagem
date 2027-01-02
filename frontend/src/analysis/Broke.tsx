@@ -11,7 +11,7 @@ import { GROUPS, Legend, percent, share, type Group } from './breakdowns'
 import type { Sheet } from '../share/sheet'
 import { count } from './Tyre'
 
-export type Out = { car: ReliabilityCar; team: string; engine: string; at: number }
+type Out = { car: ReliabilityCar; team: string; engine: string; at: number }
 /** "after 41 laps", "before the start" */
 export const when = (c: ReliabilityCar) => !c.started ? 'before the start' : c.laps ? `after ${count(c.laps, 'lap')}` : 'on the first lap'
 

@@ -21,11 +21,11 @@ export const about = (kind: Kind, p: RecordPerson) => kind === 'drivers' ? { 'da
 
 const many = (n: number, one: string) => `${fmt(n)} ${one}${n === 1 ? '' : 's'}`
 /** A figure as it is read: the number, and what stands small beside it. */
-export function figure(unit: string, v: RecordValue): [big: string, small: string] {
+export function figure(v: RecordValue): [big: string, small: string] {
   if (v.years == null || v.days == null) return [fmt(v.value), '']
   return [String(v.years), `${v.years === 1 ? 'year' : 'years'} ${many(v.days, 'day')}`]
 }
-export const inWords = (unit: string, v: RecordValue) => figure(unit, v).filter(Boolean).join(' ')
+export const inWords = (v: RecordValue) => figure(v).filter(Boolean).join(' ')
 /** The unit an axis or a short line shows: full years of an age. */
 export const plain = (unit: string, value: number) => unit === 'age' || unit === 'span' ? String(Math.floor(value / 365.25)) : fmt(value)
 
@@ -36,7 +36,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', ye
 export const date = (e: Event) => DAY.format(new Date(e.date + 'T00:00:00Z'))
 
 /** What the figure was done with, at or in, or how long it has stood. */
-export function detail(kind: Kind, r: Entry, p: RecordPlace = r.holder): string {
+export function detail(r: Entry, p: RecordPlace = r.holder): string {
   if (p.with) return p.with.kind === 'team' ? teamDisplayName(p.with.name, p.event.season) : p.with.name
   if (p.from) return p.from.season === p.event.season ? `${gp(p.from)} to ${gp(p.event)} ${p.event.season}` : `${p.from.season} to ${p.event.season}`
   if (r.unit === 'age' || r.lowest) return `${gp(p.event)} ${p.event.season}`

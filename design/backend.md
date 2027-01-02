@@ -109,7 +109,6 @@ All under `/api/v1`. Event keys are `YYYY-RR` (`2024-05`).
 GET /analysis                                       the catalog of published measures
 GET /analysis/{measure}/seasons/{season}            a season's table        (+ /events for every round)
 GET /analysis/{measure}/events/{event}              one weekend's card
-GET /analysis/{measure}/drivers/{id}                one driver
 ```
 
 **A season**

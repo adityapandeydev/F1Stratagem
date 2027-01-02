@@ -1,4 +1,4 @@
-import { groups, views, type View } from '../analysis/views'
+import { views, type View } from '../analysis/views'
 import { viewPath } from '../nav/places'
 import type { SearchCircuit, SearchDriver, SearchIndex, SearchRace, SearchTeam } from '../api/types/search-index'
 import { BY_AREA } from '../methods'
@@ -8,7 +8,7 @@ import { best, slips, wordsOf } from './words'
 /** Laps, telemetry and ratings begin here. */
 const MEASURED = 2018, GRAPH = 1996, CHANCES = 1996
 
-export type Page = { label: string; to: string }
+type Page = { label: string; to: string }
 /** The small picture before a result. */
 export type Tile = { number: string; team?: string; season: number } | { drawing: string | null } | { icon: View['icon'] | 'method' }
 export type Hit = { id: string; group: string; tag: string; name: string; sub: string; tile: Tile; pages: Page[]; score: number

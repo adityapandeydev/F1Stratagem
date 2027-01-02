@@ -114,7 +114,7 @@ function Table({ d, year }: { d: EventPitStops; year: number }) {
       <td className="fl-num">{p.lap}</td>
       <td><span className="pace-team tint" style={colour(p.driver.team.name, year)}><i/>{p.driver.code}<small>{teamDisplayName(p.driver.team.name, year)}</small></span></td>
       <td className="fl-num">{p.stop}</td>
-      <td><span className="pit-tyres gap-2 inline-flex items-center"><Tyre compound={p.compound_from}/><span className="text-muted">→</span><Tyre compound={p.compound_to} used={p.fresh_tyre === false}/></span></td>
+      <td><span className="gap-2 inline-flex items-center"><Tyre compound={p.compound_from}/><span className="text-muted">→</span><Tyre compound={p.compound_to} used={p.fresh_tyre === false}/></span></td>
       <td className="fl-num">{p.pit_lane_s != null ? s1(p.pit_lane_s) : '–'}{apart(p) && <small className="block text-muted text-[11px] whitespace-normal max-w-60">{why(p)}</small>}</td>
       <td className="fl-num">{p.loss_s != null ? s1(p.loss_s) : <small className="pit-note">{p.note}</small>}</td>
       <td><span className={'px-2 py-0.5 rounded-pill border border-line inline-block text-[11.5px] text-muted [&.sc]:border-muted [&.sc]:text-ink [&.vsc]:border-muted [&.vsc]:text-ink [&.red]:border-muted [&.red]:text-ink ' + p.condition}>{CONDITIONS[p.condition] ?? p.condition}</span></td>

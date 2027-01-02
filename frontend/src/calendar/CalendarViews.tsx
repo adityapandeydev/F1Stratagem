@@ -166,7 +166,7 @@ export function WeekStrip({ all, venues }: { all: Stop[]; venues: Map<string, Ve
         ...c ? [['Climate', `${c.status === 'ok' ? 'fine' : c.status}${c.why?.[0] ? ` (${c.why[0]})` : ''}`], ['Typical high', `${Math.round(c.tmax_median)} °C`], ['Days with rain', `${Math.round(c.rain_day_share * 100)} %`]] as const : []],
       foot: also.length ? `also: ${also.map(y => y.w.name + (y.w.status === 'cancelled' ? ' (cancelled)' : '')).join(', ')}` : undefined }
   }
-  return <Card className="champ-full cs-strip-card" eyebrow="The season, weekend by weekend" title={`${day(dated[0].w.date, { day: 'numeric', month: 'long' })} – ${day(dated[dated.length - 1].w.date, { day: 'numeric', month: 'long', year: 'numeric' })}`}
+  return <Card className="champ-full" eyebrow="The season, weekend by weekend" title={`${day(dated[0].w.date, { day: 'numeric', month: 'long' })} – ${day(dated[dated.length - 1].w.date, { day: 'numeric', month: 'long', year: 'numeric' })}`}
     actions={<Segments label="Colour by" options={['Region', 'Travel', 'Climate'] as const} value={view} change={setView}/>}>
     <div data-least="860" className="pb-1 overflow-x-auto"><div className="gap-x-1 gap-y-2 grid grid-cols-[repeat(var(--n),minmax(22px,1fr))] min-w-[760px]" style={{ '--n': n } as CSSProperties}>
       {Array.from({ length: n }, (_, k) => { const d = sunday(k), prev = k ? sunday(k - 1) : ''
@@ -201,7 +201,7 @@ export function Changes({ all }: { all: Stop[] }) {
     for (let j = k - 1; j >= 0; j--) if (!change(dated[j])) { keep.add(j); break }
     for (let j = k + 1; j < dated.length; j++) if (!change(dated[j])) { keep.add(j); break } })
   const rows = dated.filter((_, k) => keep.has(k))
-  return <Card className="cs-changes" eyebrow="Changes" title="Planned against raced" table={sheet(rows, { 'Planned round': x => x.w.planned_round, Round: x => x.w.round, Weekend: x => x.w.name, Circuit: x => x.w.circuit.name, Country: x => x.w.circuit.country, 'Race day': x => x.w.date, Change: x => x.w.status === 'cancelled' ? 'cancelled' : x.w.origin === 'added' ? 'added' : null })}
+  return <Card eyebrow="Changes" title="Planned against raced" table={sheet(rows, { 'Planned round': x => x.w.planned_round, Round: x => x.w.round, Weekend: x => x.w.name, Circuit: x => x.w.circuit.name, Country: x => x.w.circuit.country, 'Race day': x => x.w.date, Change: x => x.w.status === 'cancelled' ? 'cancelled' : x.w.origin === 'added' ? 'added' : null })}
     actions={renumbered ? <span className="chip">{plural(renumbered, 'round')} renumbered</span> : undefined}>
     {rows.length ? <>
       <div className="pt-1 pb-2 border-b border-b-line grid grid-cols-[1fr_40px_1fr]"><small className={smallStyle}>First published</small><span/><small className={smallStyle}>Raced</small></div>

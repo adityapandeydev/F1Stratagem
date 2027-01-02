@@ -10,30 +10,6 @@ import (
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
-// LapSessions: the sessions of an event with lap data.
-func (s *Store) LapSessions(ctx context.Context, event string) (LapSessionsResponse, error) {
-	ev, err := s.history.EventByKey(ctx, event)
-	if err != nil {
-		return LapSessionsResponse{}, err
-	}
-	rows, err := s.pool.Query(ctx, `
-		select session, count(*), count(distinct driver_number) from analysis.laps_current where event_key = $1
-		group by session order by min(lap_end_s) nulls last, session`, event)
-	if err != nil {
-		return LapSessionsResponse{}, err
-	}
-	defer rows.Close()
-	out := LapSessionsResponse{Event: ev, Sessions: []LapSession{}}
-	for rows.Next() {
-		var l LapSession
-		if err := rows.Scan(&l.Session, &l.Laps, &l.Drivers); err != nil {
-			return out, err
-		}
-		out.Sessions = append(out.Sessions, l)
-	}
-	return out, rows.Err()
-}
-
 // A lap is compared with the field when at least this many cars drove it clean, and a driver over the race when at least
 // this many of their own clean laps were.
 const fieldCars, fieldLaps = 5, 5

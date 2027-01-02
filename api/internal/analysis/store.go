@@ -88,7 +88,7 @@ type site struct {
 
 // routesOf lists the routes a family serves.
 func routesOf(family string, eventCards, seasonCards bool) []string {
-	var r []string
+	r := []string{}
 	switch family {
 	case "pace":
 		if eventCards {
@@ -97,8 +97,6 @@ func routesOf(family string, eventCards, seasonCards bool) []string {
 		if seasonCards {
 			r = append(r, "seasons/{season}", "seasons/{season}/events")
 		}
-	case "skills":
-		r = append(r, "events/{event}", "drivers/{id}")
 	}
 	return r
 }

@@ -35,7 +35,7 @@ export async function openWorld(canvas: HTMLCanvasElement, road: Road, colours: 
   await w.prepare(); tell('Setting the light', 1); return w
 }
 
-export class World implements Drawing {
+class World implements Drawing {
   private r: THREE.WebGLRenderer; private s = new THREE.Scene; private cam = new THREE.PerspectiveCamera(50, 1, .3, 14000); private eye2 = new THREE.PerspectiveCamera(46, 1, 1, 9000)
   private C: V3[]; private laps: Lap[]; private cars: Car[]; private strobes: THREE.InstancedMesh[][]; private marks: THREE.InstancedMesh[][]
   private painted: Painted; private things: Things; private dome: THREE.Mesh; private sun: THREE.DirectionalLight

@@ -36,7 +36,7 @@ export function GarageBadge() {
   </div>
 }
 
-export const DoorIcon = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.500 20V9.500L12 4l8.500 5.500V20M7.500 20v-8h9v8M7.500 16h9"/></svg>
+const DoorIcon = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3.500 20V9.500L12 4l8.500 5.500V20M7.500 20v-8h9v8M7.500 16h9"/></svg>
 
 /** The line that leads to the page from what the account button opens, on screens where the header has no badge. */
 export function GarageLine({ onClick, className = '' }: { onClick: () => void; className?: string }) {

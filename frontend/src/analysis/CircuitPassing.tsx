@@ -123,7 +123,7 @@ function Circuits({ d, selected, open }: { d: SeasonCircuitPassing; selected: st
   return <Card className="champ-full" eyebrow={`${d.season} circuits · every race since 2018`} title="Where is it hard to pass?" table={hardToPassTable(d)}
     actions={<Segments label="Order" options={ORDERS} value={order} change={setOrder}/>}>
     <p className="card-sub">Passes on track at every race since 2018, at the circuits of {d.season}. Click a circuit to open it below.</p>
-    <div className="oc-list">
+    <div>
       <div className="px-3 pt-0 pb-2 gap-3 grid grid-cols-[34px_128px_minmax(0,1fr)_76px_46px_62px] items-center text-muted text-[10.5px] font-bold tracking-[.08em] uppercase upto-700:pt-0 [&&]:upto-700:px-2 [&&]:upto-700:pb-0 [&&]:upto-700:gap-x-2 [&&]:upto-700:gap-y-0 [&&]:upto-700:grid-cols-[26px_minmax(0,1fr)_66px_38px_56px] [&&]:upto-700:tracking-[.04em]" aria-hidden="true"><span className={ocHeadSpan}/><span className={ocHeadSpan}>Circuit</span>
         <span className="relative h-3.5 upto-700:hidden [&:nth-child(n+4)]:text-right [&:nth-child(n+4)]:tabular-nums [&:nth-child(n+4)]:whitespace-nowrap upto-700:[&:nth-child(n+4)]:text-right">{Array.from({ length: end / step + 1 }, (_, k) => k * step).map(v => <small className="absolute transform-[translateX(-50%)] text-[10.5px] font-semibold tracking-normal" key={v} style={{ left: `${v / end * 100}%` }}>{v}</small>)}</span>
         <span className={ocHeadSpan}>Usual</span><span className={ocHeadSpan}>{d.season}</span><span className={ocHeadSpan}>vs {d.season - 1}</span></div>

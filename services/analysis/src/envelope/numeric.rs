@@ -189,24 +189,6 @@ pub fn median(values: &[f64]) -> f64 {
     }
 }
 
-/// Linear-interpolation quantile of the values (sorted copy).
-pub fn quantile(values: &[f64], q: f64) -> f64 {
-    let mut v = values.to_vec();
-    v.sort_by(f64::total_cmp);
-    let n = v.len();
-    let virtual_index = (n as f64 - 1.0) * q;
-    let previous = (virtual_index.floor() as usize).min(n - 1);
-    let next = (previous + 1).min(n - 1);
-    let gamma = virtual_index - previous as f64;
-    let (a, b) = (v[previous], v[next]);
-    let diff = b - a;
-    if gamma >= 0.5 {
-        b - diff * (1.0 - gamma)
-    } else {
-        a + diff * gamma
-    }
-}
-
 /// Number of grid points of `0, step, 2 step, ...` below `stop`.
 pub fn arange_len(stop: f64, step: f64) -> usize {
     let n = (stop / step).ceil();
@@ -245,12 +227,10 @@ mod tests {
     }
 
     #[test]
-    fn medians_and_quantiles() {
+    fn medians() {
         assert_eq!(median(&[3.0, 1.0, 2.0]), 2.0);
         assert_eq!(median(&[4.0, 1.0, 2.0, 3.0]), 2.5);
         assert!(median(&[f64::NAN]).is_nan());
-        assert_eq!(quantile(&[1.0, 2.0, 3.0, 4.0, 5.0], 0.5), 3.0);
-        assert!((quantile(&[0.0, 10.0], 0.05) - 0.5).abs() < 1e-12);
     }
 
     #[test]

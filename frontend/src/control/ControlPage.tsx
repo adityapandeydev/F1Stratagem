@@ -76,7 +76,7 @@ function SignOut({ onOut }: { onOut: () => void }) {
     try { await control.logout(); onOut() } catch { setFailed(true); setBusy(false) }
   }
   return <>
-    {failed && <p className={`ctl-error ${ctlError}`} role="alert">You are still signed in: signing out failed.</p>}
+    {failed && <p className={ctlError} role="alert">You are still signed in: signing out failed.</p>}
     <button type="button" className="ctl-btn ghost bg-transparent" disabled={busy} onClick={out}>{busy ? 'Signing out…' : failed ? 'Try again' : 'Sign out'}</button>
   </>
 }
@@ -98,8 +98,8 @@ function Login({ onIn, note }: { onIn: () => void; note: string | null }) {
       <label className="text-muted text-[12.5px] font-semibold" htmlFor="ctl-pw">Password</label>
       <input id="ctl-pw" className="ctl-input h-11 text-[15px] focus:border-ink focus:[outline:none] placeholder:text-[color:var(--quiet,var(--muted))]" type="password" autoComplete="current-password" autoFocus value={password}
         onChange={e => setPassword(e.target.value)}/>
-      {error && <p className={`ctl-error ${ctlError}`} role="alert">{error}</p>}
-      <button type="submit" className="ctl-btn wide border-(color:--tab-ink) h-10.5 bg-transparent bg-(image:--tab-ink) text-tab-ink-text w-full hover:enabled:border-muted" disabled={busy || !password}>{busy ? 'Checking…' : 'Sign in'}</button>
+      {error && <p className={ctlError} role="alert">{error}</p>}
+      <button type="submit" className="ctl-btn border-(color:--tab-ink) h-10.5 bg-transparent bg-(image:--tab-ink) text-tab-ink-text w-full hover:enabled:border-muted" disabled={busy || !password}>{busy ? 'Checking…' : 'Sign in'}</button>
     </form>
   </main>
 }

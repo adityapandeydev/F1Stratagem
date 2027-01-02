@@ -21,18 +21,18 @@ export function Wall({ kind, records, open, choose }: { kind: Kind; records: Ent
   return <Card eyebrow="Every record" title={`${records.length} records, each opens above`} className="upto-700:[&>.card-head]:grid"
     actions={<input type="search" aria-label="Search a record or a name" placeholder="Search a record or a name" value={query} onChange={e => setQuery(e.target.value)}
       className="px-4.5 rounded-pill border border-line w-62 h-9.5 bg-surface text-ink text-[13px] [outline:none] transition-[border-color] duration-200 focus:border-[color-mix(in_srgb,var(--text)_35%,var(--line))] focus-visible:[outline:2px_solid_#aab3ff] upto-700:w-full"/>}
-    table={sheet(found, { Record: r => r.title, Group: r => r.group, Holder: r => named(kind, r.holder.person), Figure: r => inWords(r.unit, r.holder.value), With: r => detail(kind, r), 'Held since': r => `${r.since.name} ${r.since.season}`, 'Second source': r => r.second ? `${named(kind, r.second.person)} ${inWords(r.unit, r.second.value)}` : null })}>
+    table={sheet(found, { Record: r => r.title, Group: r => r.group, Holder: r => named(kind, r.holder.person), Figure: r => inWords(r.holder.value), With: r => detail(r), 'Held since': r => `${r.since.name} ${r.since.season}`, 'Second source': r => r.second ? `${named(kind, r.second.person)} ${inWords(r.second.value)}` : null })}>
     <div role="group" aria-label="Kind of record" className="mb-4.5 gap-2 flex flex-wrap upto-700:flex-nowrap upto-700:overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{groups.map(g =>
       <button key={g} type="button" aria-pressed={g === group} onClick={() => setGroup(g)} className="px-3.75 py-2 rounded-pill border border-line flex-none bg-transparent text-muted text-[13px] font-[650] whitespace-nowrap cursor-pointer transition-[background,color] duration-200 hover:text-ink hover:bg-surface aria-pressed:bg-(image:--tab-ink) aria-pressed:text-tab-ink-text aria-pressed:border-transparent">{g}</button>)}</div>
-    <div className="gap-3.5 grid grid-cols-4 upto-1280:grid-cols-3 upto-900:grid-cols-2 upto-700:gap-2.5">{shown.map(r => { const [big, small] = figure(r.unit, r.holder.value), on = r.id === open
+    <div className="gap-3.5 grid grid-cols-4 upto-1280:grid-cols-3 upto-900:grid-cols-2 upto-700:gap-2.5">{shown.map(r => { const [big, small] = figure(r.holder.value), on = r.id === open
       return <button key={r.id} type="button" aria-pressed={on} onClick={() => choose(r.id)} {...about(kind, r.holder.person)}
         className={`relative px-5 pt-4.5 pb-18.5 rounded-[20px] border bg-surface-2 text-left text-ink overflow-hidden cursor-pointer flex flex-col items-start transition-[border-color,box-shadow,background] duration-200 upto-700:px-3.5 upto-700:pt-3.5 upto-700:pb-16.5 ${on ? 'border-[#27a08f] shadow-[0_0_34px_-8px_#27a08f]' : 'border-line hover:border-ink-26 hover:bg-surface'}`}>
         <span className="eyebrow block">{r.group}</span>
         {r.second && <span className="absolute top-4 right-4 size-6 rounded-circle border border-[rgb(242_169_0/55%)] bg-[rgb(242_169_0/12%)] grid place-items-center text-[#f7bd3a] light:text-[#b87900] text-[12px] font-bold"
-          {...tip({ who: 'The sources do not agree', rows: [['Here', `${named(kind, r.holder.person)} ${inWords(r.unit, r.holder.value)}`], ['Second source', `${named(kind, r.second.person)} ${inWords(r.unit, r.second.value)}`]] })}>!</span>}
+          {...tip({ who: 'The sources do not agree', rows: [['Here', `${named(kind, r.holder.person)} ${inWords(r.holder.value)}`], ['Second source', `${named(kind, r.second.person)} ${inWords(r.second.value)}`]] })}>!</span>}
         <b className="block mt-1.25 mb-2 text-[14.5px] font-bold leading-snug">{r.title}</b>
         <span className="block text-[46px] font-extralight tracking-[-.045em] leading-none tabular-nums upto-700:text-[36px]">{big}<small className="ml-1.5 text-muted text-[17px] font-normal tracking-normal upto-700:text-[12.5px]">{small || outOf(r)}</small></span>
-        <b className="block mt-2 text-[14px] font-bold">{named(kind, r.holder.person)}</b><span className="block text-muted text-[13.5px] leading-normal">{detail(kind, r)}</span>
+        <b className="block mt-2 text-[14px] font-bold">{named(kind, r.holder.person)}</b><span className="block text-muted text-[13.5px] leading-normal">{detail(r)}</span>
         <Mini kind={kind} r={r}/></button> })}</div>
     {found.length > shown.length && <button type="button" className="px-4 py-2 mx-auto mt-4.5 rounded-pill border border-line block bg-surface text-ink text-[13px] font-[650] cursor-pointer hover:bg-pressed" onClick={() => setMore(true)}>Show all {found.length}</button>}
     {!shown.length && <p className="state empty">No record matches this search.</p>}
@@ -43,7 +43,7 @@ const ORDER = ['Wins', 'Poles', 'Podiums', 'Points', 'Titles', 'Streaks', 'Ages'
 
 /** What is counted differently elsewhere, for the "!" of a card. */
 export const notes = (kind: Kind, list: Entry[]) => [
-  ...list.filter(r => r.second).map(r => [r.title, `${named(kind, r.holder.person)} ${inWords(r.unit, r.holder.value)} here; with the results of the second source ${named(kind, r.second!.person)} ${inWords(r.unit, r.second!.value)}. The two do not count the same cars as having started. Here a start is counted as the official records count it.`] as const),
+  ...list.filter(r => r.second).map(r => [r.title, `${named(kind, r.holder.person)} ${inWords(r.holder.value)} here; with the results of the second source ${named(kind, r.second!.person)} ${inWords(r.second!.value)}. The two do not count the same cars as having started. Here a start is counted as the official records count it.`] as const),
   kind !== 'drivers' && list.some(r => r.group === 'Points') && ['Points', kind === 'constructors' ? "The points of every car, also in the seasons in which only a team's best car, or only its best results, counted for the championship. So they can be more than the official total." : 'The points of every car or driver that belongs here, as scored at the time.'] as const,
   kind === 'constructors' && ['One constructor, several names', 'A chassis counts for one constructor whatever engine it had: Lotus with Climax, BRM and Ford engines is Lotus. A team that was sold and renamed is a new constructor.'] as const,
 ]

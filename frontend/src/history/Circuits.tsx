@@ -124,11 +124,11 @@ function MapCard({ circuit, drawn, layout, setLayout }: { circuit: CircuitEntry;
       change={k => setLayout(names.get(k))}/>}
     {map && kinds.length > 0 && <Segments label="Zones" options={options} value={shownZone} change={setZone}/>}
   </>}>
-    {circuit.map === 'none' ? <div className="track-well circuit-well"><Drawing id={circuit.drawing} className="large"/>
+    {circuit.map === 'none' ? <div className="track-well"><Drawing id={circuit.drawing} className="large"/>
         <p data-screen="" className="track-source">F1DB's drawing of the latest layout (CC BY 4.0): no timing data exists for this circuit (it starts in 2018), so no speed, turns or pit lane</p></div>
       : state.status === 'loading' ? <Loading shape="map"/>
       : state.status === 'error' ? <ErrorState message="The map could not be loaded." retry={() => location.reload()}/>
-      : map && <div className="track-well circuit-well"><Track map={map} hills pit speed={map.kind !== 'outline'} label={`Map of ${circuit.name}`} zones={map.zones.filter(z => z.kind === zoneKind)}
+      : map && <div className="track-well"><Track map={map} hills pit speed={map.kind !== 'outline'} label={`Map of ${circuit.name}`} zones={map.zones.filter(z => z.kind === zoneKind)}
           flags={hills && hills.range >= 1 ? [{ at: hills.top, label: 'highest point', tone: 'var(--track-line)' }] : undefined}/>
         {map.kind !== 'outline' && <p className="px-4 pb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted"><span className="speed-key inline-flex items-center">80 <i/> 330 km/h</span>
           {zoneKind && <span>thin line: {zoneKind === 'drs' ? 'DRS' : 'straight mode'} zones</span>}<span>dashed: pit lane</span>

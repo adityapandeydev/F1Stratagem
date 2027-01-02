@@ -85,7 +85,7 @@ export function shape(weeks: number[]) {
   for (const w of WEEKENDS) { if (inSummer(w) && !taken.has(w)) cur.push(w); else cur = []; if (cur.length > rest.length) rest = [...cur] }
   return { runs, rest }
 }
-export type Why = 'row' | 'triple' | 'summer' | 'cold'
+type Why = 'row' | 'triple' | 'summer' | 'cold'
 export const WHY: Record<Why, string> = { row: 'a fourth race in a row', triple: 'a triple-header needs two free weekends after it', summer: 'the summer break needs four free weekends in July and August', cold: 'snow or frost there on this weekend' }
 export function brokenBy(weeks: number[], rules: Rules): Why[] {
   const { runs, rest } = shape(weeks), out: Why[] = []

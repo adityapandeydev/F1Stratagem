@@ -4,8 +4,8 @@ import { useSyncExternalStore } from 'react'
 import { ApiError, getJson } from '../api/client'
 
 export type Account = { id: number; display_name: string; email: string; created_at: string; role: string }
-export type AccountState = { status: 'loading' | 'out' | 'in'; user?: Account; csrf?: string }
-export type DialogMode = 'in' | 'new' | 'panel' | 'password'
+type AccountState = { status: 'loading' | 'out' | 'in'; user?: Account; csrf?: string }
+type DialogMode = 'in' | 'new' | 'panel' | 'password'
 type Dialog = { open: boolean; mode: DialogMode; reason?: string; resolve?: (signedIn: boolean) => void }
 
 let account: AccountState = { status: 'loading' }

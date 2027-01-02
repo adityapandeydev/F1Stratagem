@@ -137,9 +137,6 @@ pub struct Adjustment {
     pub tr: Transition,
     pub improvement: Option<f64>,
     pub se: f64,
-    /// "session" (its own bubble), "calibration" (era fallback) or "unavailable".
-    pub source: &'static str,
-    pub own_drivers: usize,
     /// Comparable sessions the statistics came from (production: earlier dry sessions of the era with >= 2 bubble drivers).
     pub calibration_sessions: usize,
     /// The documented default spread was used.
@@ -189,14 +186,14 @@ impl Calibration {
                 let (meds, devs) = self.pool(k.era, tr, |s, class| class == "dry" && s.0 < key.0);
                 let ready = meds.len() >= MIN_CAL;
                 let ind = if ready && devs.len() > 1 { sd1(&devs) } else { DEFAULT_DRIVER_SD };
-                let (a, se, source, building) = if g.len() >= 2 {
-                    (Some(median(&g)), ind / (g.len() as f64).sqrt(), "session", !ready)
+                let (a, se, building) = if g.len() >= 2 {
+                    (Some(median(&g)), ind / (g.len() as f64).sqrt(), !ready)
                 } else if ready {
-                    (Some(median(&meds)), sd1(&meds), "calibration", false)
+                    (Some(median(&meds)), sd1(&meds), false)
                 } else {
-                    (None, DEFAULT_MEDIAN_SD, "unavailable", true)
+                    (None, DEFAULT_MEDIAN_SD, true)
                 };
-                Adjustment { tr: tr.clone(), improvement: a, se, source, own_drivers: g.len(), calibration_sessions: meds.len(), building }
+                Adjustment { tr: tr.clone(), improvement: a, se, calibration_sessions: meds.len(), building }
             })
             .collect()
     }
@@ -272,7 +269,6 @@ pub struct SessionResult {
     pub entered_teams: usize,
     pub cars: Vec<CarRow>,
     pub drivers: Vec<DriverRow>,
-    pub adjustments: Vec<Adjustment>,
     pub ingredients: Option<QualiIngredients>,
 }
 
@@ -377,7 +373,7 @@ pub fn session(
     let entered: BTreeSet<String> = v.iter().map(|r| r.team.clone()).collect();
     let mut res = SessionResult { event: ev.clone(), session: ses.clone(), class: info.class.clone(), basis: None, entered_teams: entered.len(),
                                   cars: Vec::new(), drivers: Vec::new(),
-                                  adjustments: knock.as_ref().map(|(_, a)| a.clone()).unwrap_or_default(), ingredients: None };
+                                  ingredients: None };
     if info.class == "unknown" {
         res.cars.extend(entered.iter().map(|team| CarRow {
             team: team.clone(), unmeasured: Some("segment conditions unknown".into()), ..Default::default()

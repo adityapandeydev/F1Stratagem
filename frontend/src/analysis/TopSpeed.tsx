@@ -64,7 +64,7 @@ function SeasonTopSpeeds({ year }: { year: number }) {
       <Tile label="Quickest to slowest" big={(first.delta_kmh - last.delta_kmh).toFixed(1)} unit="km/h" say={`${name(first)} to ${name(last)}, a usual session`} tone="var(--blue)"/>
       <TradeTiles rows={trades} year={year}/></TopTiles>
     {view === 'Chart' ? <StraightCorner rows={trades} year={year} middle={{ at: 0, label: 'median' }} left={{ title: 'On the straight', text: `top speed against the median ${of}` }} right={{ title: 'In the corners', text: `speed lost to the quickest ${of}` }}/>
-      : <div className="mt-5 tg-table-wrap"><table className="tg-table ts-table">
+      : <div className="mt-5 tg-table-wrap"><table className="tg-table">
         <thead><tr><th>#</th><th>{who === 'Teams' ? 'Team' : 'Driver'}</th><th>Against the median</th><th>Highest</th><th>Slower in the corners</th><th>Sessions</th></tr></thead>
         <tbody>{rows.map((r, i) => <tr key={trades[i].key}><td className="fl-num">{i + 1}</td>
           <td><span className="pace-team tint" style={colour(r.team.name, year, trades[i].step)}><i/>{name(r)}{r.driver && <small>{teamDisplayName(r.team.name, year)}</small>}</span></td>
@@ -144,7 +144,7 @@ function RaceTopSpeeds({ year, round, race }: { year: number; round: number; rac
       actions={<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
       {!trade && <div className="mb-6"><TopTiles>{tiles}</TopTiles></div>}
       {view === 'Chart' ? <LapSwarm rows={rows} year={year} steps={steps} quali={quali} by={by} setBy={setBy} top={top}/> : <>
-      <div className="tg-table-wrap"><table className="tg-table ts-table">
+      <div className="tg-table-wrap"><table className="tg-table">
         <thead><tr><th>#</th><th>Driver</th>
           <SortHead id="free" by={by} set={setBy}>Best, no tow</SortHead><SortHead id="best" by={by} set={setBy}>Best</SortHead>
           <SortHead id="median" by={by} set={setBy}>Median</SortHead>
@@ -206,7 +206,7 @@ function RaceTrade({ pts, rows, year, steps, session, tiles }: { pts: ReturnType
     actions={<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
     <TopTiles>{tiles}</TopTiles>
     {view === 'Chart' ? <StraightCorner rows={trades} year={year} middle={{ at: median(trades.map(t => t.straight))!, label: 'median' }} left={{ title: 'On the straight', text: 'best top speed without a tow' }} right={{ title: 'In the corners', text: 'average speed at the slowest point' }}/>
-      : <div className="mt-5 tg-table-wrap"><table className="tg-table ts-table"><thead><tr><th>#</th><th>Driver</th><th>Top speed, no tow</th><th>In the corners</th><th>Place there</th></tr></thead>
+      : <div className="mt-5 tg-table-wrap"><table className="tg-table"><thead><tr><th>#</th><th>Driver</th><th>Top speed, no tow</th><th>In the corners</th><th>Place there</th></tr></thead>
         <tbody>{ranked.map(({ r, s, c }) => <tr key={r.key}><td className="fl-num">{s}</td><td><span className="pace-team tint" style={colour(r.team, year, r.step)}><i/>{r.name}<small>{r.small}</small></span></td>
           <td className={'fl-num' + (s === 1 ? ' fl-best' : '')}>{r.straightText}</td><td className={'fl-num' + (c === 1 ? ' fl-best' : '')}>{r.cornerText}</td><td className="fl-num">{c}</td></tr>)}</tbody></table></div>}
     <Method m={tsDrag}/>
@@ -224,7 +224,7 @@ function LapSwarm({ rows, year, steps, quali, by, setBy, top }: { rows: TopSpeed
   const ticks = Array.from({ length: Math.floor(hi / tick) - Math.ceil(lo / tick) + 1 }, (_, i) => (Math.ceil(lo / tick) + i) * tick)
   const bestFree = top(r => r.best_free), best = top(r => r.best)
   return <div className="ts-swarm overflow-x-auto [--cols:minmax(110px,170px)_minmax(0,1fr)_62px_52px_84px]">
-    <div className="ts-swarm-head pb-2 gap-3 grid grid-cols-[var(--cols)] items-center min-w-[640px] text-[11px]"><span/><span className="pace-legend"><span><i className={`ts-free ${tsKey}`}/>clear air</span>
+    <div className="pb-2 gap-3 grid grid-cols-[var(--cols)] items-center min-w-[640px] text-[11px]"><span/><span className="pace-legend"><span><i className={`ts-free ${tsKey}`}/>clear air</span>
       <span><i className={`ts-towed ${tsKeyClass}`}/>within 1 s of the car ahead</span><span><i className="mr-1.5 rounded-[1px] w-0.5 h-3 bg-ink inline-block"/>median in clear air</span></span>
       <SortHead as="div" className="text-right font-medium" id="free" by={by} set={setBy}>No tow</SortHead><SortHead as="div" className="text-right font-medium" id="best" by={by} set={setBy}>Best</SortHead>
       {quali ? <SortHead as="div" className="text-right font-medium" id="rpm" by={by} set={setBy}>Gear · rpm</SortHead> : <SortHead as="div" className="text-right font-medium" id="median" by={by} set={setBy}>Median</SortHead>}</div>

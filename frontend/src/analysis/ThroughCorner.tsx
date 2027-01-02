@@ -19,7 +19,7 @@ export const LEVEL_M = 10
 /** A teammate is named only when ahead in at least this share of the comparisons. */
 const CLEAR = 0.6
 
-export const signed = (v: number, digits = 1) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(digits)
+const signed = (v: number, digits = 1) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(digits)
 /** Teal for better, rose for worse; nothing within `tol` of zero. */
 const tone = (v: number, tol: number) => Math.abs(v) < tol ? '' : v > 0 ? ' v-better' : ' v-worse'
 const back = (v: number | null) => v == null ? 'not measured' : Math.abs(v) < LEVEL_M ? 'level' : v < 0 ? 'sooner' : 'later'

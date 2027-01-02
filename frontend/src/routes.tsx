@@ -8,7 +8,7 @@ import { PageFailed } from './pages/PageFailed'
 
 /** A page fetched when it is opened; the page before it stays until then. */
 function page<M>(path: string, load: () => Promise<M>, show: (m: M) => ReactNode): RouteObject {
-  return { path, lazy: () => load().then(m => ({ Component: (() => show(m)) as ComponentType })), hydrateFallbackElement: <main className="stack min-h-[80vh]" aria-busy="true"/> }
+  return { path, lazy: () => load().then(m => ({ Component: (() => show(m)) as ComponentType })), hydrateFallbackElement: <main className="min-h-[80vh]" aria-busy="true"/> }
 }
 
 /** The analysis page, opened once the code of the view it is asked for is in too. */
