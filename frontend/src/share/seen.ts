@@ -50,7 +50,7 @@ export const pageSwitches = (main: Element) =>
 /** Every card of a page, in order. */
 export const cards = (main: Element) => [...main.querySelectorAll<HTMLElement>(CARD)].filter(c => live(c) && !c.parentElement?.closest(CARD) && !!c.querySelector('.card-tools'))
 
-/** What the page is about: its season or race, then its name. */
+/** What the page is about: its season or race, then its name. A card about another race than its page says so itself: `data-when`, its parts apart by |. */
 function pageWords(main: Element): string[] {
   const h1 = main.querySelector('h1'), own = [...(h1?.childNodes ?? [])].filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.nodeValue).join('').trim()
   const eyebrow = words(main.querySelector('header .eyebrow, .eyebrow')).replace(/^(Analysis|History|Calendar|Championship)\s*·\s*|^←\s*/i, '')
@@ -122,7 +122,7 @@ function lineOf(card: HTMLElement): string {
 }
 
 export function see(card: HTMLElement): Seen {
-  const eyebrow = words(card.querySelector('.card-head .eyebrow, .eyebrow')), { own, page } = switches(card), when = pageWords(mainOf(card))
+  const eyebrow = words(card.querySelector('.card-head .eyebrow, .eyebrow')), { own, page } = switches(card), when = card.querySelector<HTMLElement>('[data-when]')?.dataset.when?.split('|') ?? pageWords(mainOf(card))
   const title = nameOf(card) || eyebrow || when[1]
   const plain = (s: string) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}+]+/gu, ' ').trim()} `, told = plain([title, eyebrow, ...when].join(' '))
   const filters = [...new Set([...own, ...page].map(s => s.words).filter(w => w && !told.includes(plain(w))))]

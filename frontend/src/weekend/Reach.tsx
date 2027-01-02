@@ -15,15 +15,13 @@ import { Shape } from '../ui/Shape'
 import { tip } from '../ui/tip'
 import { useWidth } from '../ui/width'
 import type { NextWeekend } from './calendar'
+import { capital, word } from './number'
 
 type Chance = RecordReach['chances'][number]
 type Now = RecordReach['now'][number]
 type Racer = Chance['racer']
 
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']
-const word = (n: number) => WORDS[n] ?? fmt(n)
 const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${word(n)} times`
-const capital = (s: string) => s[0].toUpperCase() + s.slice(1)
 
 /** What is counted: one of it, several, how it is done at one race, and what the holder has to do for it to fall. */
 const COUNTED: Record<string, [one: string, many: string, by: string, spared: (n: number) => string]> = {

@@ -235,6 +235,7 @@ cd frontend; bun run build                  # type check and production build
 | [Held off](design/analysis/held-off.md) | Who kept other cars behind on track, against the passes that were likely |
 | [What a tenth was worth](design/analysis/tenth.md) | The places 0.1 s more would have gained in qualifying, since 1996 |
 | [Rewatch](design/analysis/rewatch.md) | Every race since 1996 by how much it is worth watching again |
+| [Five things the race showed](design/analysis/five-things.md) | The five rarest findings of a race, out of fourteen kinds |
 | [Telemetry](design/analysis/telemetry.md) | Straights and corners, car envelope, cornering style, lap traces, circuit maps |
 | [Circuit fit](design/analysis/circuit-fit.md) | What each car is good at and where that helps |
 | [Overtaking by circuit](design/analysis/circuit-passing.md) | Where it is hard to pass |

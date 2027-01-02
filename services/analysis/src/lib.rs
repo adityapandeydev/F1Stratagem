@@ -22,6 +22,7 @@ pub mod dominant_cars;
 pub mod envelope;
 pub mod careers;
 pub mod fastest_drivers;
+pub mod findings;
 pub mod teammate_pairs;
 pub mod full_skills;
 pub mod held_up;

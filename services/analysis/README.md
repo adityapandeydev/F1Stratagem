@@ -69,6 +69,7 @@ Fifty-one kinds of output.
 | `races.win_chance` | Every driver's chance of winning after every lap, the turning point, comebacks and lost wins ([design](../../design/analysis/turning-point.md)) | 1996 |
 | `races.rewatch` | How much every race is worth watching again: thrillers, comebacks, masterclasses ([design](../../design/analysis/rewatch.md)) | 1996 |
 | `races.held_off` | Who was attacked by whom on track, the chance of a pass, and the places lost ([design](../../design/analysis/held-off.md)) | 2018 |
+| `races.findings` | The five rarest things each race showed ([design](../../design/analysis/five-things.md)) | 2018 |
 | `races.starts` | Standing starts ([design](../../design/analysis/starts.md)) | 2020 |
 | `races.safety_car_luck` | Who each neutralisation moved ([design](../../design/analysis/safety-car-luck.md)) | 2018 |
 | `cars.updates` | Parts declared to the FIA | 2024 |
@@ -125,6 +126,7 @@ Fifty-one kinds of output.
 | `pace`, `held_up`, `sprint_runs` | The race pace fit; what the laps behind other cars say; sprints on dry and wet tyres |
 | `win_chance` | The chance of winning after every lap: `races` what is known of each race, `model` the chances, `story` the turn |
 | `rewatch` | The races worth watching again; `pace` how far a winner was ahead in pure pace |
+| `findings` | The five things a race showed: `measure` the best of every kind, `load` what it reads |
 | `tyre_history` | Tyre wear by layout and physical tyre, for races that cannot measure their own |
 | `corners`, `envelope`, `pass_places`, `race_laps`, `circuit_maps` | Telemetry measurements |
 | `level::*` | Drivers and cars solved together: `speeds` what was measured, `skill` the driver skill of the site, `course` a season looked back on from its end, `results` what the all-time rating also hears |

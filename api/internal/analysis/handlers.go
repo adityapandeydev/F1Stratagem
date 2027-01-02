@@ -21,7 +21,10 @@ func invalid(name, format string, args ...any) error {
 }
 
 func eventParam(r *http.Request) (string, error) {
-	key := r.PathValue("event")
+	return eventKey(r.PathValue("event"))
+}
+
+func eventKey(key string) (string, error) {
 	if !eventKeyRe.MatchString(key) {
 		return "", invalid("event", "the event must be a key like 2024-05")
 	}
@@ -527,6 +530,16 @@ func (s *Store) Routes(mux *http.ServeMux, wrap web.Wrap) {
 	route("GET /api/v1/rewatch", func(r *http.Request) (any, error) {
 		return s.Rewatch(r.Context())
 	})
+	// the latest race, or the one of ?event=
+	route("GET /api/v1/findings", func(r *http.Request) (any, error) {
+		event := r.URL.Query().Get("event")
+		if event != "" {
+			if _, err := eventKey(event); err != nil {
+				return nil, err
+			}
+		}
+		return s.Findings(r.Context(), event)
+	}, "event")
 	route("GET /api/v1/dominant-cars", func(r *http.Request) (any, error) {
 		return s.DominantCars(r.Context())
 	})

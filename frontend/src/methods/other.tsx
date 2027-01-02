@@ -107,6 +107,14 @@ export const titleForecast = method({ id: 'title-forecast', area: 'Weekend', car
   ['The champion', 'Shown as soon as nobody else can reach the leader on points any more. The ring has one part for each race of the season.'],
   ['When it is made', 'Before each weekend and after each race.'],
   ['What it does not know', 'Upgrades to come, and penalties not yet given.']] })
+export const fiveThings = method({ id: 'five-things', area: 'Weekend', card: 'Five things', at: '/', parts: () => [
+  ['The five', 'The five rarest of fourteen kinds of finding, the best of each kind in the race: how late it was decided, a fall from pole, places lost or won within a few laps, a climb through the field, an attack held off, a place won in the pits or behind the safety car, pace, time lost in traffic, a long stint, a slow stop, cars that did not finish, and the number of passes. Nobody is in more than two of them.'],
+  ['One race in …', 'Of the races so far that can be compared, this one included, so many had something as large or larger. Results, places and chances are compared since 1996; laps, tyres, pit stops and passes since 2018. Without the line, more than half the races had as much.'],
+  ['The river', 'The chance of winning after every lap, as on the Turning point card: one colour for each driver, the winner at the foot. All who never had a chance of 2 % are one grey band.'],
+  ['The numbers', 'Each stands on the lap it happened on. What is about the whole race has no lap and stands last.'],
+  ['Places lost in three laps', 'At least two places, and only on the track: not with a stop, not while the field is slowed, and only by a driver who got to the flag.'],
+  ['Places won by a stop', 'What the same stop costs at racing speed is the usual stop of that race. A stop at which a penalty was served is not counted.'],
+  ['When it changes', 'After every Grand Prix, once its laps are in. Until the next race it stays.']] })
 export const recordReach = method({ id: 'record-reach', area: 'Weekend', card: 'Records within reach', at: '/', parts: () => [
   ['The light', 'The first race where the record can have a new holder: the driver does it at every race from now on, and a holder who still races adds nothing. Sprint wins count only at sprint weekends.'],
   ['The dotted line', "Where it would happen at the driver's average of the last 24 starts. A holder who still adds to the record moves it at their own average. Without a circle at its end: not this season."],
