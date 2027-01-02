@@ -2,7 +2,10 @@
 //!
 //! A car's place counts the stops it still had to make: a car that has not stopped yet is not really ahead of one that has.
 //! Before: at the moment the neutralisation started, each car's gap to the first car on its last completed lap plus every
-//! stop it still made afterwards, at the race's usual cost of a stop under green (the median of its green stops, long stops and stops with a penalty left out). After:
+//! stop it still made afterwards, at the race's usual cost of a stop under green (the median of its green stops, long stops and stops with a penalty left out).
+//! Three kinds of stop were never owed and are left out of that count: under the neutralisation every one after a car's first (a second red
+//! flag gives free tyres again), one in the last 15 % of the race by a car that had stopped before (few stop that late under green: the tyres
+//! were cheap or free), and a stop within 8 laps of fresh tyres when a red flag gave them (a problem, no plan) or a penalty was served at it. After:
 //! the same at the end of the first green lap after it, with only the stops it still made from then on. A car in the pit
 //! lane as either lap ended has paid only part of that stop: it still owes the part that falls on the out-lap (the median
 //! of the race's green stops). A stop under the neutralisation that cost less than the usual green time shows as places
@@ -43,6 +46,8 @@ pub const LATE_SHARE: f64 = 0.95;
 pub const MAX_LAPS_DOWN: u32 = 3;
 /// A stop this many laps before the neutralisation started is a stop just made.
 pub const JUST_STOPPED_LAPS: u32 = 8;
+/// A car that has stopped before owes no further stop from this share of the race on.
+pub const SETTLED_SHARE: f64 = 0.85;
 /// A car that still stopped more than this many times after it is not compared.
 pub const MAX_STOPS_AFTER: i32 = 2;
 /// Fewer cars than this: the neutralisation is not measured.
@@ -224,8 +229,15 @@ pub fn luck(session: &[Lap], all_stops: &[Stop], classified: &HashSet<String>, t
         } else {
             Took::Earlier
         };
+        let first_under = mine.iter().filter(|s| during(s)).map(|s| s.lap).min();
+        let settled = share >= SETTLED_SHARE && mine.iter().any(|s| !later(s) && !during(s));
+        let was_owed = |s: &&&Stop| match first_under {
+            Some(f) if during(s) => s.lap == f && !settled,
+            Some(_) => !later(s) || s.lap >= green_lap + JUST_STOPPED_LAPS || n.kind != "red" && !s.penalty,
+            None => true,
+        };
         // the time still to lose in the pits at the end of a lap: whole stops after it, the out-lap's part of one on it
-        let owed = |lap: u32| mine.iter().map(|s| if s.lap > lap { g } else if s.lap == lap { rest } else { 0.0 }).sum::<f64>();
+        let owed = |lap: u32| mine.iter().filter(was_owed).map(|s| if s.lap > lap { g } else if s.lap == lap { rest } else { 0.0 }).sum::<f64>();
         let gap = end[&(d, k)] - first[&k];
         let gap1 = end[&(d, green_lap)] - first[&green_lap];
         let left = mine.iter().filter(|s| s.lap > green_lap).count() as i32;
@@ -509,6 +521,41 @@ mod tests {
         }
         let l = luck(&behind, &stops, &all(&laps), 50, false, &sc(), Some(20), Some(23));
         assert_eq!((gap(&l, "E").took, gap(&l, "E").stops_after, l.neutral_stops), (Took::Under, 0, 3));
+    }
+
+    /// Tyres changed twice under one red flag: one stop was still owed before it, as for a car that changed them once.
+    #[test]
+    fn a_second_change_under_it_was_never_owed() {
+        let (laps, mut stops) = race();
+        let once = luck(&laps, &stops, &all(&laps), 50, false, &sc(), Some(20), Some(23));
+        let at = stops.iter().find(|s| s.driver == "C").unwrap().lap;
+        stops.push(stop("C", at + 1, "red", 20.0));
+        let twice = luck(&laps, &stops, &all(&laps), 50, false, &sc(), Some(20), Some(23));
+        let places = |l: &Luck| l.cars.iter().map(|c| (c.driver.clone(), c.before, c.after)).collect::<Vec<_>>();
+        assert_eq!(places(&once), places(&twice));
+        // after a red flag a stop seven laps later is a problem, one twenty laps later a plan; after a safety car both may be one
+        let again = |kind: &'static str, lap: u32| {
+            let mut more = stops.clone();
+            more.push(stop("C", lap, "green", 20.0));
+            luck(&laps, &more, &all(&laps), 50, false, &Neutral { kind, ..sc() }, Some(20), Some(23)).cars.iter().find(|c| c.driver == "C").unwrap().gap_after_s
+        };
+        assert!((again("red", 44) - again("red", 31) - 20.0).abs() < 1e-9);
+        assert_eq!(again("sc", 44), again("sc", 31));
+    }
+
+    /// Free tyres near the end for a car that had stopped before: it owed nothing, one that had not stopped did.
+    #[test]
+    fn nothing_is_owed_near_the_end() {
+        let (laps, stops) = race();
+        let gap = |total: u32| luck(&laps, &stops, &all(&laps), total, false, &sc(), Some(20), Some(23)).cars.iter().map(|c| (c.driver.clone(), c.gap_before_s)).collect::<BTreeMap<_, _>>();
+        let mut before = stops.clone();
+        before.push(stop("C", 5, "green", 20.0));
+        let late = luck(&laps, &before, &all(&laps), 22, false, &sc(), Some(20), Some(21));
+        let early = luck(&laps, &before, &all(&laps), 50, false, &sc(), Some(20), Some(21));
+        let of = |l: &Luck, d: &str| l.cars.iter().find(|c| c.driver == d).unwrap().gap_before_s;
+        assert_eq!(late.reason, "");
+        assert!((of(&early, "C") - of(&early, "A") - (of(&late, "C") - of(&late, "A")) - 20.0).abs() < 1e-9);
+        assert_eq!(gap(50)["A"], 0.0);
     }
 
     #[test]

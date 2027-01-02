@@ -19,6 +19,10 @@ A car's place counts the stops it still had to make: a car that has not stopped 
    $\displaystyle \text{counted gap} = \text{gap} + \text{stops to come} \cdot \text{cost}$
 
    A car 15 s ahead that still owes a stop of 22 s is really 7 s behind.
+   Some stops were never owed, because without the neutralisation the car would simply have stayed out. They are not counted: of several stops
+   under it all but the first (a second red flag gives free tyres again); one in the last 15 % of the race by a car that had stopped before (hardly
+   anybody stops that late without a cheap chance); and a stop within 8 laps of the fresh tyres a red flag allowed, or with a penalty served at it
+   (a problem, not a plan).
 3. After: the same at the end of the first green lap after it, with only the stops it made from then on.
 4. Places are counted from 1 among the cars compared, and seconds from the first of them.
 
